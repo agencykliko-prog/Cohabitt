@@ -1,0 +1,17 @@
+# Identifiants de démonstration du centre de contrôle : ne jamais publier
+ACCES-ADMIN-DEMO.md
+
+# Documents de travail (cahier des charges, maquettes, logo source)
+*.docx
+~$*
+*.pdf
+379f5731bc8065f833f212f6d8eeea54.png
+
+# Outils locaux
+.claude/
+.impeccable/
+CLAUDE.md
+
+# Système
+.DS_Store
+Thumbs.db

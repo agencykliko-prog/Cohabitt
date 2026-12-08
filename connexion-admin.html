@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Connexion — Centre de contrôle Coloc</title>
+  <meta name="theme-color" content="#42251D">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="admin.css?v=10">
+  <script src="admin-auth.js?v=10"></script>
+  <script>
+    // Déjà connecté : direction le centre de contrôle
+    if (COLOC_AUTH.session()) location.replace(new URLSearchParams(location.search).get('next') || 'admin.html');
+  </script>
+</head>
+<body class="admin auth">
+
+<main class="auth__wrap">
+  <section class="auth__brand" aria-hidden="true">
+    <img src="assets/coloc-logo-light.png" alt="" width="150" height="34" class="auth__logo">
+    <div class="auth__brand-mid">
+      <img src="assets/coloc-mark.png" alt="" width="120" height="120" class="auth__mark">
+      <p class="auth__quote">Chaque annonce en ligne,<br>chaque colocataire rassuré.</p>
+    </div>
+    <p class="auth__small">Centre de contrôle · accès réservé à l’équipe Coloc</p>
+  </section>
+
+  <section class="auth__panel">
+    <form class="auth__form" id="loginForm" novalidate>
+      <img src="assets/coloc-logo.png" alt="Coloc" width="130" height="30" class="auth__logo-sm">
+      <h1 class="auth__title">Connexion</h1>
+      <p class="auth__lead">Accédez au centre de contrôle avec votre compte administrateur.</p>
+
+      <p class="auth__notice" id="notice" role="status" hidden></p>
+
+      <label class="field">
+        <span>Adresse e-mail</span>
+        <input type="email" name="email" id="email" autocomplete="username" placeholder="prenom@coloc.ci" required>
+      </label>
+
+      <label class="field">
+        <span>Mot de passe</span>
+        <div class="pwd">
+          <input type="password" name="password" id="password" autocomplete="current-password" required>
+          <button type="button" class="pwd__toggle" id="togglePwd" aria-label="Afficher le mot de passe" aria-pressed="false"><i data-lucide="eye"></i></button>
+        </div>
+        <small class="caps" id="caps" hidden><i data-lucide="arrow-big-up"></i> Majuscules activées</small>
+      </label>
+
+      <div class="auth__row">
+        <label class="check"><input type="checkbox" name="remember" id="remember"><span>Rester connecté 7 jours</span></label>
+        <a href="#" class="auth__link" id="forgot">Mot de passe oublié ?</a>
+      </div>
+
+      <p class="form-msg is-error" id="err" role="alert"></p>
+
+      <button class="btn btn--dark btn--lg btn--block" type="submit" id="submit">
+        <span id="submitLabel">Se connecter</span><i data-lucide="arrow-right"></i>
+      </button>
+
+      <p class="auth__foot"><i data-lucide="shield-check"></i> Pour votre sécurité, la session se ferme après 8 h.</p>
+      <a href="index.html" class="auth__back">← Retour au site</a>
+    </form>
+  </section>
+</main>
+
+<script src="assets/icons.js?v=1"></script>
+<script>
+  const $ = s => document.querySelector(s);
+  const params = new URLSearchParams(location.search);
+  const form = $('#loginForm'), err = $('#err'), btn = $('#submit'), notice = $('#notice');
+  window.lucide && lucide.createIcons();
+
+  if (params.get('out')) { notice.hidden = false; notice.textContent = 'Vous êtes déconnecté.'; }
+  else if (params.get('next')) { notice.hidden = false; notice.textContent = 'Connectez-vous pour accéder au centre de contrôle.'; }
+
+  $('#togglePwd').addEventListener('click', e => {
+    const b = e.currentTarget, p = $('#password'), show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(show));
+    b.setAttribute('aria-label', show ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+    b.innerHTML = `<i data-lucide="${show ? 'eye-off' : 'eye'}"></i>`;
+    window.lucide && lucide.createIcons();
+    p.focus();
+  });
+  $('#password').addEventListener('keyup', e => { $('#caps').hidden = !(e.getModifierState && e.getModifierState('CapsLock')); });
+  ['email', 'password'].forEach(id => $('#' + id).addEventListener('input', () => { $('#' + id).classList.remove('is-invalid'); err.textContent = ''; }));
+  $('#forgot').addEventListener('click', e => {
+    e.preventDefault();
+    notice.hidden = false;
+    notice.textContent = 'Demandez à un administrateur principal de réinitialiser votre accès.';
+  });
+
+  let timer;
+  function lockCountdown(sec) {
+    btn.disabled = true;
+    clearInterval(timer);
+    const tick = () => {
+      err.textContent = `Trop d’essais. Réessayez dans ${sec} s.`;
+      $('#submitLabel').textContent = `Patientez ${sec} s`;
+      if (sec-- <= 0) { clearInterval(timer); btn.disabled = false; err.textContent = ''; $('#submitLabel').textContent = 'Se connecter'; }
+    };
+    tick(); timer = setInterval(tick, 1000);
+  }
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = $('#email'), pwd = $('#password');
+    const bad = [];
+    if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) bad.push(email);
+    if (!pwd.value) bad.push(pwd);
+    bad.forEach(x => x.classList.add('is-invalid'));
+    if (bad.length) { err.textContent = bad[0] === email ? 'Entrez une adresse e-mail valide.' : 'Entrez votre mot de passe.'; bad[0].focus(); return; }
+
+    btn.classList.add('is-loading'); $('#submitLabel').textContent = 'Vérification…';
+    const res = await COLOC_AUTH.login(email.value, pwd.value, $('#remember').checked);
+    btn.classList.remove('is-loading');
+    if (res.ok) {
+      $('#submitLabel').textContent = 'Connexion réussie';
+      const next = params.get('next');
+      location.replace(next && /^admin\.html/.test(decodeURIComponent(next)) ? decodeURIComponent(next) : 'admin.html');
+      return;
+    }
+    $('#submitLabel').textContent = 'Se connecter';
+    pwd.value = ''; pwd.classList.add('is-invalid'); pwd.focus();
+    if (res.locked) return lockCountdown(res.locked);
+    err.textContent = `E-mail ou mot de passe incorrect.${res.left ? ` Encore ${res.left} essai${res.left > 1 ? 's' : ''} avant un blocage d’une minute.` : ''}`;
+    form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+  });
+</script>
+</body>
+</html>

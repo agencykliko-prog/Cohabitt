@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Centre de contrôle — Coloc</title>
+  <meta name="theme-color" content="#42251D">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="admin.css?v=12">
+  <script src="admin-auth.js?v=10"></script>
+  <script>document.documentElement.classList.add('auth-check'); var COLOC_SESSION = COLOC_AUTH.guard(); if (COLOC_SESSION) document.documentElement.classList.remove('auth-check');</script>
+</head>
+<body class="admin">
+
+<a class="skip" href="#view">Aller au contenu</a>
+
+<div class="cc">
+  <!-- ============ BARRE LATÉRALE ============ -->
+  <aside class="cc-side" aria-label="Navigation du centre de contrôle">
+    <a href="index.html" class="cc-side__logo" title="Voir le site"><img src="assets/coloc-logo-light.png" alt="Coloc" width="120" height="27"></a>
+    <p class="cc-side__label">Centre de contrôle</p>
+    <nav class="cc-nav" id="nav">
+      <a href="#vue" data-view="vue"><i data-lucide="layout-dashboard"></i><span>Vue d’ensemble</span></a>
+      <a href="#annonces" data-view="annonces"><i data-lucide="home"></i><span>Annonces</span><em data-count="annonces"></em></a>
+      <a href="#utilisateurs" data-view="utilisateurs"><i data-lucide="users"></i><span>Utilisateurs</span><em data-count="utilisateurs"></em></a>
+      <a href="#paiements" data-view="paiements"><i data-lucide="wallet"></i><span>Paiements</span></a>
+      <a href="#signalements" data-view="signalements"><i data-lucide="flag"></i><span>Signalements</span><em data-count="signalements"></em></a>
+      <a href="#reglages" data-view="reglages"><i data-lucide="settings-2"></i><span>Réglages</span></a>
+    </nav>
+    <div class="cc-side__foot">
+      <span class="cc-me"><span class="cc-me__av" id="meAv">KD</span><span><strong id="meName">Kouadio D.</strong><small id="meRole">Administrateur</small></span></span>
+      <a href="index.html" class="cc-side__site"><i data-lucide="external-link"></i> Voir le site</a>
+      <button type="button" class="cc-side__out" data-logout><i data-lucide="log-out"></i> Se déconnecter</button>
+    </div>
+  </aside>
+
+  <!-- ============ CONTENU ============ -->
+  <div class="cc-main">
+    <header class="cc-top">
+      <div>
+        <p class="cc-top__crumb" id="crumb">Centre de contrôle</p>
+        <h1 class="cc-top__title" id="title">Vue d’ensemble</h1>
+      </div>
+      <div class="cc-top__right">
+        <span class="cc-demo" title="Les données affichées sont fictives et enregistrées dans ce navigateur."><i data-lucide="flask-conical"></i> Données de démonstration</span>
+        <button type="button" class="btn btn--ghost btn--sm cc-top__out" data-logout aria-label="Se déconnecter"><i data-lucide="log-out"></i><span>Déconnexion</span></button>
+      </div>
+    </header>
+    <main id="view" class="cc-view" tabindex="-1"></main>
+  </div>
+</div>
+
+<!-- Panneau de détail -->
+<dialog class="cc-panel" id="panel" aria-labelledby="panelTitle">
+  <div class="cc-panel__inner">
+    <header class="cc-panel__head">
+      <h2 id="panelTitle">Détail</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+    <div class="cc-panel__body" id="panelBody"></div>
+    <footer class="cc-panel__foot" id="panelFoot"></footer>
+  </div>
+</dialog>
+
+<!-- Confirmation -->
+<dialog class="modal modal--sm" id="confirm" aria-labelledby="cfTitle">
+  <form class="modal__inner" id="cfForm" method="dialog">
+    <header class="modal__head">
+      <div><h2 class="modal__title" id="cfTitle">Confirmer</h2></div>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+    <div class="modal__body" id="cfBody"></div>
+    <footer class="modal__foot">
+      <button class="btn btn--ghost" type="button" data-close>Annuler</button>
+      <button class="btn btn--dark" type="submit" id="cfOk">Confirmer</button>
+    </footer>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/icons.js?v=1"></script>
+<script src="admin.js?v=14"></script>
+</body>
+</html>

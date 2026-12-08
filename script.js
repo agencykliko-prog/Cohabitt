@@ -1,0 +1,1611 @@
+document.documentElement.classList.add('js');
+
+/* ==========================================================
+   À RENSEIGNER : numéro WhatsApp officiel de Coloc
+   (format international, sans + ni espaces, ex. "2250700000000").
+   Tant qu'il est vide, WhatsApp s'ouvre et laisse choisir le contact.
+   ========================================================== */
+const MONCOLOC_WHATSAPP = '';
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const fmt = n => new Intl.NumberFormat('fr-FR').format(Math.round(n)).replace(/ | /g, ' ');
+const icons = () => window.lucide && lucide.createIcons();
+const wa = text => `https://wa.me/${MONCOLOC_WHATSAPP}?text=${encodeURIComponent(text)}`;
+const photo = (id, w = 900, h = 675) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&h=${h}&q=72`;
+const src = (p, w, h) => p.src || photo(p.id, w, h);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ==========================================================
+   GRILLE TARIFAIRE (FCFA) — création de compte gratuite, paiement à la carte
+   ========================================================== */
+const OFFERS = {
+  own: [   // propriétaires
+    { key: 'own3', label: 'Pack découverte', note: '3 annonces', amount: 1000, credits: 3 },
+    { key: 'own10', label: 'Pack standard', note: '10 annonces', amount: 2000, credits: 10 },
+    { key: 'ownPro', label: 'Pack professionnel', note: 'Annonces illimitées pendant 14 jours', amount: 5000, days: 14, tag: 'Recommandé' },
+  ],
+  sk: [    // personnes qui cherchent des colocataires
+    { key: 'sk2', label: 'Pack découverte', note: '2 annonces', amount: 1000, credits: 2 },
+    { key: 'sk5', label: 'Pack standard', note: '5 annonces', amount: 2000, credits: 5 },
+  ],
+  contact: [ // personnes qui cherchent un logement
+    { key: 'c3', label: 'Pack découverte', note: '3 contacts d’annonceurs', amount: 1000, credits: 3 },
+    { key: 'week', label: 'Pass semaine', note: 'Contacts illimités pendant 7 jours', amount: 2500, days: 7 },
+  ],
+};
+const LISTING_DAYS = 30;   // durée de vie d'une annonce, renouvelable
+/* Règles : un crédit n'est décompté qu'au moment de la publication ; une annonce refusée
+   par la modération rend son crédit ; une annonce supprimée par son auteur n'est pas remboursée ;
+   un annonceur déjà débloqué ne se paie jamais deux fois ; le pass semaine dure 7 jours calendaires. */
+/* Paiement : tant qu'aucune intégration Wave (côté serveur) n'est branchée,
+   les paiements sont simulés et signalés comme tels à l'écran. */
+const PAYMENT_DEMO = true;
+const store = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+/* ---------- Toast ---------- */
+const toastEl = $('#toast');
+let toastT;
+function toast(msg, icon = 'circle-check') {
+  toastEl.innerHTML = `<i data-lucide="${icon}"></i><span>${msg}</span>`;
+  icons();
+  toastEl.classList.add('is-on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => toastEl.classList.remove('is-on'), 3200);
+}
+
+/* ---------- Data ---------- */
+const P = {
+  salon: ['1613575831056-0acd5da8f085', '1665249934445-1de680641f50', '1650137938625-11576502aecd', '1629042306558-7d1e15cc02fa', '1630699144867-37acec97df5a', '1638454795595-0a0abf68614d'],
+  chambre: ['1616486029423-aaa4789e8c9a', '1600210491305-7396500b5b31', '1612152605347-f93296cb657d', '1631048501786-4e97f20eac71', '1560448205-4d9b3e6bb6db', '1640109478916-f445f8f19b11', '1560184897-502a475f7a0d', '1560448075-57d0285fc59b'],
+  cuisine: ['1484154218962-a197022b5858', '1630699144641-72fa7a6b8aa1', '1610527003928-47afd5f470c6', '1560448075-cbc16bb4af8e', '1759691337957-ebc9ed54dc44', '1759691554646-8155da2172ee'],
+  sdb: ['1584622650111-993a426fbf0a', '1631889993959-41b4e9c6e3c5', '1620626011761-996317b8d101', '1733426107854-ee00a25d72a7'],
+};
+const tour = (s, c1, c2, k, b) => [
+  { room: 'Salon', id: P.salon[s] },
+  { room: 'Votre chambre', id: P.chambre[c1] },
+  { room: 'Chambre 2', id: P.chambre[c2] },
+  { room: 'Cuisine', id: P.cuisine[k] },
+  { room: 'Salle de bain', id: P.sdb[b] },
+];
+
+// dispo : 0 = maintenant, 1 = ce mois-ci, 2 = le mois prochain ; age = heures depuis publication
+const LISTINGS = [
+  { id: 'riviera-3p', owner: 'o-mariam', title: 'Appartement 3 pièces lumineux', type: 'Appartement', pieces: 3, ville: 'Abidjan', commune: 'Cocody', quartier: 'Riviera', loyer: 300000, chambres: 3, places: 1, dispo: 0, age: 2,
+    caution: 2, avance: 2, charges: 15000, tags: ['meuble', 'clim', 'cuisine'],
+    desc: 'Grand salon traversant, balcon côté jardin. Deux colocataires déjà sur place : une étudiante en master et un jeune comptable.',
+    near: [['graduation-cap', 'INP-HB Abidjan · 12 min'], ['bus', 'Bus SOTRA · 2 min à pied'], ['shopping-basket', 'Marché de la Riviera · 5 min']],
+    agent: 'Mariam K.', visite: '28 nov.', photos: tour(1, 0, 3, 0, 0) },
+  { id: 'cocody-villa', owner: 'o-yao', title: 'Villa 5 pièces avec cour', type: 'Villa', pieces: 5, ville: 'Abidjan', commune: 'Cocody', quartier: 'Deux-Plateaux', loyer: 480000, chambres: 4, places: 2, dispo: 1, age: 9,
+    caution: 2, avance: 2, charges: 20000, tags: ['meuble', 'clim', 'internet', 'parking', 'cuisine'],
+    desc: 'Villa calme avec cour, gardien 24 h/24 et groupe électrogène. Idéal pour étudiants et jeunes salariés.',
+    near: [['graduation-cap', 'UFHB · 8 min'], ['bus', 'Gbaka · 3 min à pied'], ['hospital', 'CHU de Cocody · 10 min']],
+    agent: 'Yao A.', visite: '2 déc.', photos: tour(0, 1, 5, 1, 1) },
+  { id: 'marcory-3p', owner: 'o-mariam', title: 'Appartement 3 pièces proche du centre', type: 'Appartement', pieces: 3, ville: 'Abidjan', commune: 'Marcory', quartier: 'Zone 4', loyer: 240000, chambres: 3, places: 2, dispo: 0, age: 20,
+    caution: 2, avance: 1, charges: 10000, tags: ['meuble', 'internet', 'cuisine'],
+    desc: 'Appartement au 2ᵉ étage, rénové cette année. Fibre installée, cuisine équipée partagée.',
+    near: [['graduation-cap', 'Universités du Plateau · 20 min'], ['bus', 'Bus SOTRA · 1 min'], ['shopping-cart', 'Supermarché · 4 min']],
+    agent: 'Mariam K.', visite: '25 nov.', photos: tour(3, 2, 6, 2, 2) },
+  { id: 'angre-duplex', owner: 'o-koffi', title: 'Duplex 5 pièces avec terrasse', type: 'Duplex', pieces: 5, ville: 'Abidjan', commune: 'Cocody', quartier: 'Angré', loyer: 520000, chambres: 4, places: 3, dispo: 2, age: 40,
+    caution: 2, avance: 2, charges: 25000, tags: ['clim', 'internet', 'parking'],
+    desc: 'Duplex récent, chaque chambre a sa salle d’eau. Grande terrasse au dernier étage pour les soirées.',
+    near: [['graduation-cap', 'UFHB · 15 min'], ['bus', 'Wôrô-wôrô · 4 min'], ['dumbbell', 'Salle de sport · 3 min']],
+    agent: 'Koffi B.', visite: '20 nov.', photos: tour(2, 3, 4, 4, 3) },
+  { id: 'yop-2p', owner: 'o-awa', title: 'Appartement 2 pièces calme', type: 'Appartement', pieces: 2, ville: 'Abidjan', commune: 'Yopougon', quartier: 'Niangon', loyer: 140000, chambres: 2, places: 1, dispo: 1, age: 70,
+    caution: 2, avance: 1, charges: 8000, tags: ['cuisine'],
+    desc: 'Petit appartement simple et bien entretenu, quartier résidentiel. Une colocataire infirmière cherche sa binôme.',
+    near: [['graduation-cap', 'Université · 25 min'], ['bus', 'Gbaka · 2 min'], ['shopping-basket', 'Marché · 6 min']],
+    agent: 'Koffi B.', visite: '18 nov.', photos: tour(4, 4, 7, 3, 0) },
+  { id: 'plateau-4p', owner: 'o-yao', title: 'Appartement 4 pièces vue lagune', type: 'Appartement', pieces: 4, ville: 'Abidjan', commune: 'Plateau', quartier: '', loyer: 450000, chambres: 3, places: 2, dispo: 2, age: 96,
+    caution: 2, avance: 2, charges: 20000, tags: ['meuble', 'clim', 'internet', 'parking', 'cuisine'],
+    desc: 'Immeuble avec ascenseur et sécurité. Vue sur la lagune Ébrié depuis le salon.',
+    near: [['briefcase', 'Bureaux du Plateau · 5 min'], ['ship', 'Bateau-bus · 6 min'], ['bus', 'Bus SOTRA · 3 min']],
+    agent: 'Yao A.', visite: '15 nov.', photos: tour(5, 7, 2, 5, 1) },
+  { id: 'bouake-4p', owner: 'o-serge', title: 'Maison 4 pièces près de l’université', type: 'Maison', pieces: 4, ville: 'Bouaké', commune: '', quartier: 'Air France', loyer: 150000, chambres: 3, places: 2, dispo: 0, age: 30,
+    caution: 2, avance: 1, charges: 5000, tags: ['meuble', 'cuisine', 'parking'],
+    desc: 'Maison avec cour fermée, au calme. Parfait pour des étudiants de l’université Alassane Ouattara.',
+    near: [['graduation-cap', 'Université Alassane Ouattara · 10 min'], ['bus', 'Taxi-moto · 1 min'], ['shopping-basket', 'Grand marché · 12 min']],
+    agent: 'Awa T.', visite: '29 nov.', photos: tour(4, 6, 0, 3, 2) },
+  // Annonces de propriétaires : logement mis en location
+  { id: 'riviera-studio', owner: 'o-ines', kind: 'location', role: 'proprietaire', title: 'Studio meublé à Riviera 3', type: 'Studio', pieces: 1, ville: 'Abidjan', commune: 'Cocody', quartier: 'Riviera 3', loyer: 120000, coloc: false, occupants: 1, chambres: 1, places: 1, dispo: 0, age: 5,
+    caution: 2, avance: 1, tags: ['meuble', 'clim', 'internet'],
+    desc: 'Studio refait à neuf au 1er étage d’une résidence calme avec gardien. Compteur d’électricité individuel.',
+    near: [['bus', 'Gbaka · 3 min à pied'], ['shopping-cart', 'Supermarché · 5 min']],
+    photos: [{ room: 'Pièce principale', id: P.chambre[1] }, { room: 'Coin cuisine', id: P.cuisine[2] }, { room: 'Salle d’eau', id: P.sdb[1] }] },
+  { id: 'koumassi-chambre', owner: 'o-moussa', kind: 'location', role: 'proprietaire', title: 'Chambre dans une villa familiale', type: 'Chambre', pieces: 1, ville: 'Abidjan', commune: 'Koumassi', quartier: 'Remblais', loyer: 60000, coloc: false, occupants: 1, chambres: 1, places: 1, dispo: 1, age: 30,
+    caution: 1, avance: 1, tags: ['meuble', 'internet'],
+    desc: 'Grande chambre avec douche privée dans une villa calme. Accès à la cuisine et à la cour.',
+    near: [['bus', 'Bus SOTRA · 4 min'], ['shopping-basket', 'Marché de Koumassi · 8 min']],
+    photos: [{ room: 'Chambre', id: P.chambre[5] }, { room: 'Douche', id: P.sdb[2] }, { room: 'Cuisine partagée', id: P.cuisine[3] }] },
+  { id: 'angre-4p-proprio', owner: 'o-ines', kind: 'location', role: 'proprietaire', title: 'Appartement 4 pièces, colocation acceptée', type: 'Appartement', pieces: 4, ville: 'Abidjan', commune: 'Cocody', quartier: 'Angré 7ᵉ tranche', loyer: 360000, coloc: true, occupants: 3, chambres: 3, places: 3, dispo: 0, age: 14,
+    caution: 2, avance: 2, tags: ['clim', 'parking', 'cuisine'],
+    desc: 'Appartement neuf de 3 chambres, chacune avec sa salle d’eau. Idéal pour 3 colocataires.',
+    near: [['graduation-cap', 'UFHB · 15 min'], ['bus', 'Wôrô-wôrô · 2 min']],
+    photos: tour(5, 2, 7, 4, 3) },
+  // Annonces de personnes qui cherchent des colocataires pour louer ensemble
+  { id: 'sk-aicha', owner: 'o-aicha', kind: 'recherche', role: 'locataire', title: 'Étudiante cherche 2 colocataires à Cocody', prenom: 'Aïcha', years: 22, activite: 'Étudiant(e)', wantType: 'Appartement', wantPieces: 3,
+    ville: 'Abidjan', commune: 'Cocody', quartier: '', budget: 70000, besoin: 2, loyer: 210000, chambres: 3, places: 2, dispo: 1, age: 6,
+    habits: ['nonfumeur', 'calme', 'ordonne'], genre: 'Des femmes', tags: [], near: [], photos: [],
+    desc: 'En master à l’UFHB. Je cherche deux colocataires sérieuses pour louer un 3 pièces ensemble près de la fac.' },
+  { id: 'sk-kevin', owner: 'o-kevin', kind: 'recherche', role: 'locataire', title: 'Jeune salarié cherche 1 colocataire à Marcory', prenom: 'Kévin', years: 27, activite: 'Salarié(e)', wantType: 'Appartement', wantPieces: 2,
+    ville: 'Abidjan', commune: 'Marcory', quartier: 'Zone 4', budget: 90000, besoin: 1, loyer: 180000, chambres: 2, places: 1, dispo: 0, age: 52,
+    habits: ['sport', 'ordonne', 'cuisine'], genre: '', tags: [], near: [], photos: [],
+    desc: 'Comptable, je travaille à la Zone 4. Je cherche un colocataire pour partager un 2 pièces, ambiance calme en semaine.' },
+];
+const lieu = l => [l.quartier, l.commune, l.ville !== 'Abidjan' || !l.commune ? l.ville : ''].filter(Boolean).join(', ');
+const lieuCourt = l => l.quartier ? `${l.quartier}, ${l.commune || l.ville}` : (l.commune || l.ville);
+const pieces = n => `${n} pièce${n > 1 ? 's' : ''}`;
+const AMEN = [
+  ['meuble', 'Meublé', 'sofa'],
+  ['clim', 'Climatisation', 'snowflake'],
+  ['internet', 'Internet', 'wifi'],
+  ['parking', 'Parking', 'car'],
+  ['cuisine', 'Cuisine équipée', 'cooking-pot'],
+];
+const DISPO = ['Dispo maintenant', 'Dispo ce mois-ci', 'Dispo le mois prochain'];
+const isSeek = l => l.kind === 'recherche';
+const isRent = l => l.kind === 'location';
+// Montant de comparaison « par personne et par mois » (recherche, budget, tri)
+const per = l => isSeek(l) ? l.budget : isRent(l) ? (l.coloc ? l.loyer / l.occupants : l.loyer) : l.loyer / l.chambres;
+const HABITS = { nonfumeur: ['Non-fumeur', 'cigarette-off'], calme: ['Calme', 'moon'], ordonne: ['Ordonné(e)', 'sparkles'], cuisine: ['Aime cuisiner', 'chef-hat'], sport: ['Sportif(ve)', 'dumbbell'] };
+const WHEN = ['Dès maintenant', 'Ce mois-ci', 'Le mois prochain'];
+const typeTxt = l => ['Studio', 'Chambre'].includes(l.type) ? l.type : `${l.type} ${pieces(l.pieces)}`;
+const KIND_LABEL = l => isSeek(l) ? 'Cherche colocataires' : isRent(l) ? (l.coloc ? 'À louer · colocation' : 'À louer') : 'Place en colocation';
+const ago = h => h < 1 ? 'à l’instant' : h < 24 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} j`;
+
+/* ---------- Header + full-screen menu ---------- */
+const nav = $('.nav');
+const burger = $('.burger');
+const menu = $('#menu');
+const logo = $('.nav__logo img');
+addEventListener('scroll', () => nav.classList.toggle('is-scrolled', scrollY > 8), { passive: true });
+
+function setMenu(open) {
+  const r = burger.getBoundingClientRect();
+  menu.style.setProperty('--mx', `${r.left + r.width / 2}px`);
+  menu.style.setProperty('--my', `${r.top + r.height / 2}px`);
+  document.body.classList.toggle('menu-open', open);
+  document.body.classList.toggle('is-locked', open);
+  burger.setAttribute('aria-expanded', String(open));
+  burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+  menu.setAttribute('aria-hidden', String(!open));
+  menu.inert = !open;
+  logo.src = open ? 'assets/coloc-logo-light.webp' : 'assets/coloc-logo.webp';
+  if (open) setTimeout(() => $('.menu__nav a').focus({ preventScroll: true }), 350);
+}
+menu.inert = true;
+burger.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+$$('.menu a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+
+
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { setMenu(false); burger.focus(); } });
+
+/* ---------- Search sentence ---------- */
+const sQ = $('#sQuartier'), sB = $('#sBudget'), sD = $('#sDispo');
+const measurer = document.createElement('span');
+measurer.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;pointer-events:none';
+document.body.appendChild(measurer);
+function fitToken(sel) {
+  const cs = getComputedStyle(sel);
+  measurer.style.font = cs.font;
+  measurer.style.letterSpacing = cs.letterSpacing;
+  measurer.textContent = sel.options[sel.selectedIndex].text;
+  sel.style.width = `calc(${measurer.getBoundingClientRect().width}px + .62em)`;
+}
+const fitAll = () => [sQ, sB, sD].forEach(fitToken);
+
+let sortBy = 'recent';
+let kindF = 'all';
+function filtered() {
+  const q = sQ.value, b = +sB.value, d = +sD.value;
+  const [kind, place] = q.split(':');
+  const res = LISTINGS.filter(l => getStatus(l.id).s !== 'loue' && !(l.until && l.until < Date.now()) && (kindF === 'all' || (kindF === 'recherche') === isSeek(l)) && (!q || (kind === 'c' ? l.commune === place : l.ville === place)) && (!b || per(l) <= b) && l.dispo <= d);
+  return res.sort((a, z) => sortBy === 'prix' ? per(a) - per(z) : a.age - z.age);
+}
+
+/* ---------- Count-up ---------- */
+function countTo(el, to) {
+  const from = +el.textContent || 0;
+  if (reduceMotion || from === to) { el.textContent = to; return; }
+  const t0 = performance.now();
+  const step = now => {
+    const p = Math.min(1, (now - t0) / 450);
+    el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* ---------- Cards ---------- */
+const grid = $('#grid');
+// Photos d'exemple : taille adaptée à l'écran (moins de données sur mobile et en connexion lente)
+const CAN_HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
+const CARD_SIZES = '(max-width: 600px) 92vw, (max-width: 1024px) 46vw, 380px';
+const imgAttrs = p => p.src ? `src="${p.src}"`
+  : `src="${photo(p.id, 800, 600)}" srcset="${photo(p.id, 480, 360)} 480w, ${photo(p.id, 800, 600)} 800w" sizes="${CARD_SIZES}"`;
+// Colocataire : la carte affiche l'initiale du prénom ; sa photo n'apparaît qu'en miniature dans « Voir le profil »
+const seekInitial = (l, cls) => `<span class="${cls}">${esc((l.prenom || '?').charAt(0).toUpperCase())}</span>`;
+const seekAvatar = (l, cls, w) => l.photos.length
+  ? `<img class="${cls} is-photo" src="${src(l.photos[0], w, w)}" alt="Photo de ${esc(l.prenom || 'l’annonceur')}" loading="lazy" decoding="async" width="${w}" height="${w}">`
+  : `<span class="${cls}">${esc((l.prenom || '?').charAt(0))}</span>`;
+const cardMedia = l => isSeek(l)
+  ? `<span class="card__seek">${seekInitial(l, 'card__seek-av')}<span class="card__seek-txt">Cherche ${l.besoin} colocataire${l.besoin > 1 ? 's' : ''}</span><span class="card__seek-sub">${esc(l.prenom)}, ${l.years} ans · ${esc(l.activite)}</span></span>`
+  : `<img ${imgAttrs(l.photos[0])} alt="" loading="lazy" decoding="async" width="800" height="600">
+      ${l.photos[1] && CAN_HOVER ? `<img ${imgAttrs(l.photos[1])} alt="" loading="lazy" decoding="async" width="800" height="600">` : ''}
+      <span class="card__count"><i data-lucide="images"></i>${l.photos.length}</span>`;
+const cardMeta = l => isSeek(l)
+  ? [l.wantType ? `${l.wantType} ${l.wantPieces ? pieces(l.wantPieces) : ''}`.trim() : 'Tout type de logement', `${l.besoin} place${l.besoin > 1 ? 's' : ''} à pourvoir`, WHEN[l.dispo]]
+  : isRent(l)
+  ? [typeTxt(l), l.coloc ? `colocation jusqu’à ${l.occupants}` : 'location seule', DISPO[l.dispo]]
+  : [pieces(l.pieces), `${l.places} place${l.places > 1 ? 's' : ''} sur ${l.chambres}`, DISPO[l.dispo]];
+const cardPrice = l => isSeek(l)
+  ? `<strong>${fmt(l.budget)} F</strong><span>/ mois max</span><small>budget par personne</small>`
+  : isRent(l)
+  ? `<strong>${fmt(l.loyer)} F</strong><span>/ mois</span><small>${l.coloc ? `soit ≈ ${fmt(per(l))} F / pers. à ${l.occupants}` : `caution ${l.caution} mois · avance ${l.avance} mois`}</small>`
+  : `<strong>${fmt(per(l))} F</strong><span>/ mois</span><small>par personne · total ${fmt(l.loyer)} F</small>`;
+const card = (l, i) => `
+  <article class="card card--${isSeek(l) ? 'seek' : isRent(l) ? 'rent' : 'coloc'}" style="--i:${i}">
+    <button class="card__media" type="button" data-open="${l.id}" aria-label="${isSeek(l) ? 'Voir l’annonce' : 'Visiter en photos'} : ${esc(l.title)}, ${esc(lieuCourt(l))}">
+      ${cardMedia(l)}
+      <span class="card__avail">${statusBadge(l, true)}</span>
+      <span class="card__flag">${KIND_LABEL(l)}</span>
+    </button>
+    <div class="card__body">
+      <p class="card__place"><span>${isSeek(l) ? 'Recherche à ' : ''}${esc(lieuCourt(l))}</span><span class="card__ago${l.age < 48 ? ' is-new' : ''}">${l.age < 48 ? 'Nouveau · ' : ''}${ago(l.age)}</span></p>
+      <h3 class="card__title">${esc(l.title)}</h3>
+      <p class="card__meta">${cardMeta(l).map(m => `<span>${esc(m)}</span>`).join('')}</p>
+      <div class="card__foot">
+        <p class="card__price">${cardPrice(l)}</p>
+        <button class="card__open" type="button" data-open="${l.id}">${isSeek(l) ? 'Voir le profil' : 'Voir l’annonce'} <i data-lucide="arrow-up-right"></i></button>
+      </div>
+    </div>
+  </article>`;
+
+function renderLive() {
+  const free = LISTINGS.reduce((n, l) => n + l.places, 0);
+  const fresh = LISTINGS.filter(l => l.age < 24 * 7).length;
+  const cities = new Set(LISTINGS.map(l => l.ville)).size;
+  if (!$('#liveLine')) return;
+  $('#liveLine').innerHTML = `
+    <a href="#annonces" class="live__stat"><strong>${free}</strong> place${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''}</a>
+    <a href="#nouveautes" class="live__stat"><strong>${fresh}</strong> nouvelle${fresh > 1 ? 's' : ''} cette semaine</a>
+    <span class="live__stat"><strong>${cities}</strong> ville${cities > 1 ? 's' : ''}</span>`;
+}
+function syncQuick() { $$('.quick__chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.q === sQ.value))); }
+$$('.quick__chip').forEach(c => c.addEventListener('click', () => {
+  sQ.value = sQ.value === c.dataset.q ? '' : c.dataset.q;
+  sQ.dispatchEvent(new Event('change'));
+}));
+function render() {
+  renderLive(); syncQuick(); if (typeof syncTokens === 'function') syncTokens();
+  const res = filtered();
+  grid.innerHTML = res.map(card).join('');
+  grid.removeAttribute('aria-busy');
+  $('#empty').hidden = res.length > 0;
+  countTo($('#count'), res.length);
+  countTo($('#resCount'), res.length);
+  $('#countWord').textContent = res.length > 1 ? 'annonces' : 'annonce';
+  $('#resWord').textContent = res.length > 1 ? 'annonces' : 'annonce';
+  icons();
+}
+
+[sQ, sB, sD].forEach(sel => sel.addEventListener('change', () => {
+  fitToken(sel);
+  const t = sel.closest('.token');
+  t.classList.remove('is-pulse'); void t.offsetWidth; t.classList.add('is-pulse');
+  render();
+}));
+$('#search').addEventListener('submit', e => e.preventDefault());
+$('#clear').addEventListener('click', () => { sQ.value = ''; sB.value = '0'; sD.value = '9'; fitAll(); render(); });
+$$('.kinds button').forEach(b => b.addEventListener('click', () => {
+  kindF = b.dataset.kind;
+  $$('.kinds button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+  render();
+}));
+$$('.sort button').forEach(b => b.addEventListener('click', () => {
+  sortBy = b.dataset.sort;
+  $$('.sort button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+  render();
+}));
+$('#menuNew').textContent = LISTINGS.filter(l => l.age < 48).length;
+
+/* ---------- Apartment sheet + photo tour ---------- */
+const sheet = $('#sheet');
+const track = $('#track');
+const thumbs = $('#thumbs');
+let cur = null, idx = 0;
+
+function go(i) {
+  if (!cur || !cur.photos.length) return;
+  idx = Math.max(0, Math.min(cur.photos.length - 1, i));
+  track.style.transform = `translateX(${-idx * 100}%)`;
+  $('#room').textContent = cur.photos[idx].room;
+  $('#index').textContent = `${idx + 1} / ${cur.photos.length}`;
+  $('#prev').disabled = idx === 0;
+  $('#next').disabled = idx === cur.photos.length - 1;
+  $$('.thumb', thumbs).forEach((t, k) => {
+    t.setAttribute('aria-selected', String(k === idx));
+    if (k === idx) t.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+  });
+}
+
+function openSheet(id) {
+  cur = LISTINGS.find(l => l.id === id);
+  if (!cur) return;
+  const l = cur;
+  const seek = isSeek(l), noPh = seek || !l.photos.length;
+  $('#tour').hidden = noPh;
+  $('#seeker').hidden = !noPh;
+  sheet.classList.toggle('sheet--seek', noPh);
+  if (noPh) {
+    $('#skAvatar').outerHTML = seekAvatar(l, 'seeker__avatar', 256).replace('class="seeker__avatar', 'id="skAvatar" class="seeker__avatar');
+    $('#skName').textContent = `${l.prenom}, ${l.years} ans`;
+    $('#skWant').textContent = `Cherche ${l.besoin} colocataire${l.besoin > 1 ? 's' : ''} pour louer ensemble`;
+    $('#skChips').innerHTML = [['briefcase', l.activite], ['wallet', `${fmt(l.budget)} F / mois max`], ['calendar-days', WHEN[l.dispo]], ['map-pin', lieuCourt(l)]]
+      .map(([ic, t]) => `<li><i data-lucide="${ic}"></i>${esc(t)}</li>`).join('');
+  } else {
+    track.innerHTML = l.photos.map((p, k) => `<img src="${src(p, 1400, 1050)}" alt="${p.room}, ${esc(l.title)}, ${esc(lieuCourt(l))}" ${k ? 'loading="lazy"' : ''} draggable="false">`).join('');
+    thumbs.innerHTML = l.photos.map((p, k) => `<button class="thumb" role="tab" type="button" data-i="${k}"><img src="${src(p, 200, 134)}" alt="">${p.room}</button>`).join('');
+  }
+  $('#sPlace').textContent = seek ? `Recherche à ${lieu(l)} · ${WHEN[l.dispo]}` : `${lieu(l)} · ${DISPO[l.dispo]}`;
+  $('#sStatus').innerHTML = statusBadge(l);
+  $('#sheetTitle').textContent = l.title;
+  const who = seek ? 'Cherche des colocataires' : isRent(l) || l.role === 'proprietaire' ? 'Propriétaire' : 'Colocation';
+  $('#sVerified').innerHTML = `<i data-lucide="${seek ? 'users' : 'key-round'}"></i> ${who} · publiée ${ago(l.age)}`;
+  $('#sPer').textContent = fmt(seek ? l.budget : isRent(l) ? l.loyer : per(l));
+  $('#sUnit').textContent = seek ? 'FCFA / pers. / mois max' : isRent(l) ? 'FCFA / mois' : 'FCFA / pers. / mois';
+  $('#sSplit').innerHTML = seek
+    ? Array.from({ length: l.besoin + 1 }, (_, k) => `<i class="${k ? '' : 'is-taken'}"></i>`).join('') + `<span>${l.besoin} place${l.besoin > 1 ? 's' : ''} à pourvoir</span>`
+    : isRent(l)
+    ? (l.coloc ? Array.from({ length: l.occupants }, () => '<i></i>').join('') + `<span>≈ ${fmt(per(l))} F / pers. à ${l.occupants}</span>` : '')
+    : Array.from({ length: l.chambres }, (_, k) => `<i class="${k < l.chambres - l.places ? 'is-taken' : k === l.chambres - l.places ? 'is-you' : ''}"></i>`).join('') + `<span>${l.places} place${l.places > 1 ? 's' : ''} sur ${l.chambres}</span>`;
+  const entree = n => `${fmt(l.loyer * n)} FCFA`;
+  $('#sRows').innerHTML = seek
+    ? `<dt>Budget max par personne</dt><dd>${fmt(l.budget)} FCFA / mois</dd>
+       <dt>Logement recherché</dt><dd>${esc(l.wantType || 'Peu importe')}${l.wantPieces ? ` · ${pieces(l.wantPieces)}` : ''}</dd>
+       <dt>Colocataires recherchés</dt><dd>${l.besoin}</dd>
+       <dt>Loyer total visé</dt><dd>≈ ${fmt(l.budget * (l.besoin + 1))} FCFA</dd>
+       <dt>Profil</dt><dd>${l.years} ans · ${esc(l.activite)}</dd>
+       <dt>Recherche plutôt</dt><dd>${esc(l.genre || 'Peu importe')}</dd>`
+    : isRent(l)
+    ? `<dt>Loyer mensuel</dt><dd>${fmt(l.loyer)} FCFA</dd>
+       <dt>Logement</dt><dd>${esc(typeTxt(l))}</dd>
+       <dt>À l’entrée <small>${l.caution} mois caution + ${l.avance} mois avance</small></dt><dd>${entree(l.caution + l.avance)}</dd>
+       <dt>Colocation</dt><dd>${l.coloc ? `Acceptée, jusqu’à ${l.occupants}` : 'Non'}</dd>
+       <dt>Publiée par</dt><dd>Le propriétaire</dd>`
+    : l.caution
+    ? `<dt>Loyer total du logement</dt><dd>${fmt(l.loyer)} FCFA</dd>
+       <dt>Logement</dt><dd>${esc(l.type)} · ${pieces(l.pieces)}</dd>
+       <dt>Partagé entre</dt><dd>${l.chambres} colocataires</dd>
+       <dt>Charges par personne</dt><dd>${fmt(l.charges)} FCFA</dd>
+       <dt>Votre entrée <small>${l.caution} mois caution + ${l.avance} mois avance</small></dt><dd>${fmt(per(l) * (l.caution + l.avance))} FCFA</dd>`
+    : `<dt>Loyer total du logement</dt><dd>${fmt(l.loyer)} FCFA</dd>
+       <dt>Logement</dt><dd>${esc(l.type)} · ${pieces(l.pieces)}</dd>
+       <dt>Partagé entre</dt><dd>${l.chambres} colocataires</dd>
+       <dt>Publiée par</dt><dd>${l.role === 'proprietaire' ? 'Le propriétaire' : 'Un locataire'}</dd>`;
+  $('#sDesc').textContent = l.desc;
+  $('#sAmenH').textContent = seek ? 'Ses habitudes' : 'Dans le logement';
+  $('#sAmen').innerHTML = seek
+    ? (l.habits || []).map(k => `<li><i data-lucide="${HABITS[k][1]}"></i>${HABITS[k][0]}</li>`).join('') || '<li class="is-off">Non précisées</li>'
+    : AMEN.map(([k, label, ic]) => {
+    const on = l.tags.includes(k);
+    return `<li class="${on ? '' : 'is-off'}"><i data-lucide="${ic}"></i>${label}<span class="sr-only">${on ? ' : oui' : ' : non'}</span></li>`;
+  }).join('');
+  $('#sNear').innerHTML = l.near.map(([ic, t]) => `<li><i data-lucide="${ic}"></i>${t}</li>`).join('');
+  $('#sNear').previousElementSibling.hidden = $('#sNear').hidden = !l.near.length;
+  renderContact();
+  icons();
+  if (!noPh) go(0);
+  history.replaceState(null, '', `#${l.id}`);
+  sheet.showModal();
+  document.body.classList.add('is-locked');
+  $('.info', sheet).scrollTop = 0;
+}
+function closeSheet() { sheet.close(); }
+sheet.addEventListener('close', () => {
+  document.body.classList.remove('is-locked');
+  history.replaceState(null, '', location.pathname + location.search);
+});
+$('#close').addEventListener('click', closeSheet);
+sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
+$('#prev').addEventListener('click', () => go(idx - 1));
+$('#next').addEventListener('click', () => go(idx + 1));
+thumbs.addEventListener('click', e => { const t = e.target.closest('.thumb'); if (t) go(+t.dataset.i); });
+sheet.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') { go(idx + 1); e.preventDefault(); }
+  if (e.key === 'ArrowLeft') { go(idx - 1); e.preventDefault(); }
+});
+// swipe
+let sx = null, sy = null;
+const stage = $('#stage');
+stage.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+stage.addEventListener('pointerup', e => {
+  if (sx === null) return;
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(idx + (dx < 0 ? 1 : -1));
+  sx = null;
+});
+$('#shareBtn').addEventListener('click', async () => {
+  const url = `${location.origin}${location.pathname}#${cur.id}`;
+  const data = { title: `${cur.title} · Coloc`, text: `${cur.title}, ${lieuCourt(cur)} · ${fmt(per(cur))} FCFA / pers.`, url };
+  try {
+    if (navigator.share) await navigator.share(data);
+    else { await navigator.clipboard.writeText(url); toast('Lien copié'); }
+  } catch { /* partage annulé */ }
+});
+grid.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openSheet(b.dataset.open); });
+
+/* ---------- Portefeuille : crédits d'annonces et de contacts, par numéro ---------- */
+const EMPTY_WALLET = { own: 0, ownUntil: 0, sk: 0, contacts: 0, weekUntil: 0 };
+const wallet = (tel = (account() || {}).tel) => ({ ...EMPTY_WALLET, ...((store.get('mc_wallet', {}) || {})[tel] || {}) });
+function saveWallet(tel, w) { const all = store.get('mc_wallet', {}) || {}; all[tel] = w; store.set('mc_wallet', all); }
+function addOffer(tel, group, o) {
+  const w = wallet(tel);
+  const f = { own: ['own', 'ownUntil'], sk: ['sk', null], contact: ['contacts', 'weekUntil'] }[group];
+  if (o.days) w[f[1]] = Math.max(Date.now(), w[f[1]]) + o.days * 864e5;
+  else w[f[0]] += o.credits;
+  saveWallet(tel, w);
+}
+const dateFr = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+const plural2 = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+/* ---------- Contacts : un annonceur débloqué ne se paie jamais deux fois ---------- */
+const unlocked = new Set(store.get('mc_unlocked', []));
+const unlockedOwners = new Set(store.get('mc_unlocked_owners', []));
+const ownerKey = l => l.tel || l.owner || l.id;
+const isUnlocked = l => unlocked.has(l.id) || unlockedOwners.has(ownerKey(l)) || !!(l.tel && (account() || {}).tel === l.tel);
+function contactState() {
+  const w = wallet();
+  if (w.weekUntil > Date.now()) return { week: w.weekUntil };
+  return { left: w.contacts };
+}
+function renderContact() {
+  const l = cur;
+  const open = isUnlocked(l);
+  const st = account() ? contactState() : { left: 0 };
+  const verb = isSeek(l) ? 'Contacter' : 'Visiter ou contacter';
+  $('#sContact').hidden = !open;
+  $('#visitBtn').hidden = open;
+  $('#passNote').hidden = open;
+  $('#visitLabel').textContent = st.week ? `${verb} · inclus` : st.left ? `${verb} · 1 contact` : `${verb} · dès 1 000 F`;
+  $('#passNote').innerHTML = st.week
+    ? `<i data-lucide="ticket"></i> Pass semaine actif jusqu’au <strong>${dateFr(st.week)}</strong> : contacts illimités.`
+    : st.left
+    ? `<i data-lucide="ticket"></i> Il vous reste <strong>${plural2(st.left, 'contact')}</strong>.`
+    : `<i data-lucide="ticket"></i> 3 contacts pour 1 000 F, ou illimité 7 jours pour 2 500 F. Un annonceur ne se paie qu’une fois.`;
+  if (typeof renderResa === 'function') renderResa();
+  if (!open) return;
+  // Annonces publiées sur le site : contact direct de l'annonceur.
+  // Annonces d'exemple : mise en relation via Coloc.
+  const direct = l.tel ? `https://wa.me/225${l.tel}?text=` : null;
+  const msg = t => direct ? direct + encodeURIComponent(t) : wa(t);
+  $('#sWho').innerHTML = l.tel
+    ? `${esc(l.contact)}<small>+225 ${l.tel.replace(/(\d{2})(?=\d)/g, '$1 ')} · WhatsApp</small>`
+    : `${esc(l.contact || (isSeek(l) ? l.prenom : 'L’annonceur'))}<small>Mise en relation par Coloc sur WhatsApp</small>`;
+  $('#contactWa').href = msg(isSeek(l)
+    ? `Bonjour ${l.prenom || ''}, j’ai vu votre annonce « ${l.title} » sur Coloc. Je cherche aussi une colocation, on en parle ?`
+    : `Bonjour, je vous contacte via Coloc pour l’annonce « ${l.title} » (${lieuCourt(l)}). Le logement est-il toujours disponible ?`);
+  $('#visitWa').href = msg(isSeek(l)
+    ? `Bonjour ${l.prenom || ''}, on peut se rencontrer pour parler de la colocation (annonce Coloc « ${l.title} ») ?`
+    : `Bonjour, je souhaite visiter « ${l.title} » (${lieuCourt(l)}, annonce Coloc). Quand est-ce possible ?`);
+  $('#visitWa').innerHTML = isSeek(l) ? '<i data-lucide="coffee"></i> Proposer une rencontre' : '<i data-lucide="calendar-check"></i> Demander une visite';
+}
+function unlockContact(l) {
+  const tel = account().tel;
+  const w = wallet(tel);
+  const week = w.weekUntil > Date.now();
+  if (!week) { w.contacts -= 1; saveWallet(tel, w); }
+  unlocked.add(l.id); unlockedOwners.add(ownerKey(l));
+  store.set('mc_unlocked', [...unlocked]);
+  store.set('mc_unlocked_owners', [...unlockedOwners]);
+  renderContact();
+  icons();
+  toast(week ? 'Contact débloqué, inclus dans votre pass semaine.'
+    : w.contacts ? `Contact débloqué. Il vous reste ${plural2(w.contacts, 'contact')}.` : 'Contact débloqué. C’était votre dernier contact.', 'key-round');
+  $('#sContact').scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+$('#visitBtn').addEventListener('click', () => {
+  const l = cur;
+  if (!account()) return openSignup({
+    reason: 'Inscrivez-vous gratuitement pour contacter l’annonceur. Vos contacts seront rattachés à votre compte.',
+    then: () => { if (sheet.open && cur === l) $('#visitBtn').click(); },
+  });
+  if (isUnlocked(l)) return renderContact();
+  const st = contactState();
+  if (st.week || st.left > 0) return unlockContact(l);
+  pay({
+    title: 'Débloquer le contact',
+    lead: `Pour « ${l.title} ». Vous ne paierez plus jamais pour cet annonceur.`,
+    offers: OFFERS.contact,
+    tel: account().tel,
+    onSuccess: o => { addOffer(account().tel, 'contact', o); unlockContact(l); },
+  });
+});
+
+/* ---------- Paiement Wave (minimaliste) : choix de l'offre, numéro, payer ---------- */
+const payDlg = $('#pay');
+let payCtx = null, payOffer = null;
+const payView = v => $$('.pay__view', payDlg).forEach(x => x.hidden = x.dataset.pay !== v);
+function pickOffer(key) {
+  payOffer = payCtx.offers.find(o => o.key === key) || payCtx.offers[0];
+  $$('.offer', payDlg).forEach(x => x.setAttribute('aria-checked', String(x.dataset.key === payOffer.key)));
+  $('#payBtnLabel').textContent = `Payer ${fmt(payOffer.amount)} F`;
+}
+function pay(ctx) {
+  payCtx = ctx;
+  payView('form');
+  payDlg.classList.remove('is-done');
+  $('#payTitle').textContent = ctx.title;
+  $('#payLead').textContent = ctx.lead || '';
+  $('#payLead').hidden = !ctx.lead;
+  const single = ctx.offers.length === 1;
+  $('#payOffers').innerHTML = ctx.offers.map(o => `
+    <button type="button" class="offer${single ? ' is-single' : ''}" role="radio" data-key="${o.key}" aria-checked="false">
+      <span class="offer__main"><strong>${o.label}${o.tag ? ` <em>${o.tag}</em>` : ''}</strong><small>${o.note}</small></span>
+      <span class="offer__price">${fmt(o.amount)}&nbsp;F</span>
+    </button>`).join('');
+  pickOffer(ctx.selected || ctx.offers[0].key);
+  $('#payErr').textContent = '';
+  $('#payDemo').hidden = !PAYMENT_DEMO;
+  $('#payTel').closest('.phone').classList.remove('is-error');
+  const saved = ctx.tel ? ctx.tel.replace(/(\d{2})(?=\d)/g, '$1 ') : store.get('mc_tel', '');
+  if (saved && !$('#payTel').value) $('#payTel').value = saved;
+  icons();
+  payDlg.showModal();
+}
+$('#payOffers').addEventListener('click', e => { const b = e.target.closest('.offer'); if (b) pickOffer(b.dataset.key); });
+$('#payOffers').addEventListener('keydown', e => {
+  if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  e.preventDefault();
+  const list = payCtx.offers, i = list.indexOf(payOffer);
+  const n = list[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length];
+  pickOffer(n.key);
+  $(`.offer[data-key="${n.key}"]`, payDlg).focus();
+});
+function confetti() {
+  const box = $('#confetti');
+  if (reduceMotion) { box.innerHTML = ''; return; }
+  const colors = ['#FB4D00', '#F0E89F', '#D2E8FF', '#42251D', '#1DC3F4', '#FFD6C2'];
+  box.innerHTML = Array.from({ length: 42 }, (_, i) => {
+    const a = (i / 42) * Math.PI * 2 + Math.random() * .4;
+    const d = 90 + Math.random() * 110;
+    const x = Math.cos(a) * d, y = Math.sin(a) * d - 40;
+    const shape = i % 3 === 0 ? 'is-round' : i % 3 === 1 ? 'is-strip' : '';
+    return `<i class="${shape}" style="--x:${x.toFixed(0)}px;--y:${y.toFixed(0)}px;--r:${Math.round(Math.random() * 540 - 270)}deg;--c:${colors[i % colors.length]};--d:${(Math.random() * .15).toFixed(2)}s"></i>`;
+  }).join('');
+}
+$('#payForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const tel = $('#payTel');
+  if (tel.value.replace(/\D/g, '').length !== 10) {
+    $('#payErr').textContent = 'Entrez votre numéro Wave à 10 chiffres.';
+    tel.closest('.phone').classList.add('is-error');
+    tel.focus();
+    return;
+  }
+  store.set('mc_tel', tel.value);
+  const offer = payOffer;
+  $('#payWaitAmount').textContent = `${fmt(offer.amount)} F`;
+  $('#payWaitTel').textContent = `+225 ${tel.value}`;
+  payView('wait');
+  // TODO : remplacer par l'appel à votre serveur (API Wave Checkout) puis attendre la confirmation de Wave.
+  setTimeout(() => {
+    if (!payCtx || !payDlg.open) return;
+    $('#payOkAmount').textContent = `${offer.label} · ${fmt(offer.amount)} F`;
+    $('#payOkRef').textContent = `Référence ${'WV' + Math.floor(1e8 + Math.random() * 9e8)}`;
+    payView('ok');
+    payDlg.classList.add('is-done');
+    confetti();
+    setTimeout(() => {
+      payDlg.close();
+      const done = payCtx && payCtx.onSuccess;
+      payCtx = null;
+      if (done) done(offer);
+    }, reduceMotion ? 900 : 2100);
+  }, PAYMENT_DEMO ? 1900 : 0);
+});
+payDlg.addEventListener('close', () => { if (!payDlg.classList.contains('is-done')) payCtx = null; });
+payDlg.addEventListener('cancel', e => { if (!$('[data-pay="form"]', payDlg).hidden) return; e.preventDefault(); });
+payDlg.addEventListener('click', e => { if (e.target === payDlg && !$('[data-pay="form"]', payDlg).hidden) payDlg.close(); });
+
+/* ---------- Publier une annonce ---------- */
+const pubDlg = $('#publish');
+const pubForm = $('#pubForm');
+const digits = v => String(v || '').replace(/\D/g, '');
+const account = () => store.get('mc_account', null);
+const formTel = () => (account() || {}).tel || digits(pubForm.tel.value);
+const isOwner = () => pubForm.role.value === 'proprietaire';
+const groupOf = role => role === 'proprietaire' ? 'own' : 'sk';
+const canPublish = (tel, group) => { const w = wallet(tel); return group === 'own' ? w.ownUntil > Date.now() || w.own > 0 : w.sk > 0; };
+function consumeCredit(tel, group) {
+  const w = wallet(tel);
+  if (group === 'own' && w.ownUntil > Date.now()) return;   // pack professionnel : illimité
+  w[group] = Math.max(0, w[group] - 1);
+  saveWallet(tel, w);
+}
+let pubPhotos = [];   // { blob, url } : photos réduites, prêtes à être publiées
+let pubBusy = 0;      // photos en cours de préparation
+let pubDirty = false;
+
+/* Photos des annonces : IndexedDB (le stockage local du navigateur est limité à ~5 Mo) */
+const photoDB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    if (!('indexedDB' in window)) return rej(new Error('no idb'));
+    const r = indexedDB.open('coloc', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('photos');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  const run = (mode, fn) => open().then(db => new Promise((res, rej) => {
+    const t = db.transaction('photos', mode);
+    const req = fn(t.objectStore('photos'));
+    t.oncomplete = () => res(req && req.result);
+    t.onerror = t.onabort = () => rej(t.error);
+  }));
+  return {
+    put: (k, v) => run('readwrite', st => st.put(v, k)),
+    get: k => run('readonly', st => st.get(k)),
+    del: k => run('readwrite', st => st.delete(k)),
+  };
+})();
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
+/* Annonces publiées depuis ce navigateur : conservées après rechargement */
+const savedListings = () => store.get('mc_listings', []) || [];
+function saveListing(l) {
+  const lite = { ...l, photos: l.photos.map(p => (p.src && p.src.startsWith('data:') ? p : { room: p.room })) };
+  store.set('mc_listings', [lite, ...savedListings().filter(x => x.id !== l.id)].slice(0, 40));
+}
+savedListings().forEach(l => {
+  l.age = Math.max(0, Math.floor((Date.now() - l.at) / 36e5));
+  const needs = l.photos.some(p => !p.src);
+  if (needs) l.photos = l.photos.map(p => ({ room: p.room, src: p.src || BLANK }));
+  LISTINGS.unshift(l);
+  if (needs) photoDB.get(l.id).then(blobs => {
+    if (!blobs || !blobs.length) return;
+    l.photos = blobs.map((b, i) => ({ room: (l.photos[i] || {}).room || `Photo ${i + 1}`, src: URL.createObjectURL(b) }));
+    render();
+  }).catch(() => {});
+});
+$('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
+
+function creditNote() {
+  const tel = formTel(), w = wallet(tel), own = isOwner();
+  if (!tel) return '';
+  if (own && w.ownUntil > Date.now()) return `Pack professionnel actif jusqu’au ${dateFr(w.ownUntil)} : publication incluse.`;
+  const n = own ? w.own : w.sk;
+  return n ? `Il vous reste ${plural2(n, 'annonce')} dans votre pack. Une seule sera décomptée, au moment de la publication.` : '';
+}
+function syncPubCta() {
+  const note = creditNote();
+  $('#subNote').hidden = !note;
+  $('#subNote').textContent = note;
+  const ok = canPublish(formTel(), groupOf(pubForm.role.value));
+  $('#pubNext').innerHTML = ok ? 'Publier maintenant <i data-lucide="check"></i>' : 'Continuer vers le paiement <i data-lucide="arrow-right"></i>';
+  icons();
+}
+function setRole() {
+  const own = isOwner();
+  $$('[data-for]', pubForm).forEach(x => x.hidden = x.dataset.for !== pubForm.role.value);
+  $$('[data-own]', pubForm).forEach(x => x.hidden = !own);
+  $$('[data-sk]', pubForm).forEach(x => x.hidden = own);
+  let n = 0;
+  $$('.pub__sec', pubForm).forEach(x => { if (!x.hidden) { const sp = $('.pub__h > span', x); if (sp) sp.textContent = ++n; } });
+  pubForm.desc.placeholder = own ? 'L’état du logement, l’ambiance du quartier, les règles…' : 'Qui êtes-vous, votre rythme de vie, ce que vous attendez de vos colocataires…';
+  $$('.is-invalid', pubForm).forEach(x => x.classList.remove('is-invalid'));
+  $('#pubErr').textContent = '';
+  renderUploads();
+  syncPubCta();
+}
+function togglePieces() { $('#piecesField').hidden = ['Studio', 'Chambre'].includes(pubForm.type.value); }
+function toggleWantPieces() { pubForm.wantPieces.closest('.field').hidden = !pubForm.wantType.value; }
+function openPublish() {
+  if (document.body.classList.contains('menu-open')) setMenu(false);
+  pubForm.reset();
+  pubPhotos.forEach(p => URL.revokeObjectURL(p.url));
+  pubPhotos = [];
+  pubDirty = false;
+  $('#pubErr').textContent = '';
+  $('#pubLeave').hidden = true; $('#pubNext').hidden = false;
+  $$('.is-invalid', pubForm).forEach(x => x.classList.remove('is-invalid'));
+  const saved = store.get('mc_tel', '');
+  if (saved) pubForm.tel.value = saved;
+  const acc = account();
+  if (acc) { pubForm.prenom.value = acc.prenom; pubForm.tel.value = acc.tel.replace(/(\d{2})(?=\d)/g, '$1 '); }
+  if (acc && acc.role === 'locataire') pubForm.role.value = 'locataire';
+  $('#meFields').hidden = !!acc;
+  $('#accountBox').innerHTML = acc
+    ? `<p class="account-box__title"><i data-lucide="user-round-check"></i> Connecté en tant que ${esc(acc.prenom)}</p><p class="account-box__text">+225 ${acc.tel.replace(/(\d{2})(?=\d)/g, '$1 ')} · l’annonce sera ajoutée à votre compte.</p>`
+    : `<p class="account-box__title"><i data-lucide="user-round-plus"></i> Pas encore de compte&nbsp;? Il est créé gratuitement</p><p class="account-box__text">Avec votre prénom et votre numéro WhatsApp, vous retrouvez vos annonces et vos packs. Pas de mot de passe.</p>`;
+  $('#occField').hidden = true;
+  $('#descCount').textContent = '0 / 400';
+  setRole(); togglePieces(); toggleWantPieces(); toggleCommune(); updateCalc(); updateCalcSk();
+  pubDlg.showModal();
+  $('.modal__body', pubForm).scrollTop = 0;
+}
+// Fermeture : on ne perd jamais une saisie par un clic à côté ou une touche Échap
+function askLeave() {
+  if (!pubDirty) return pubDlg.close();
+  $('#pubLeave').hidden = false; $('#pubNext').hidden = true;
+  $('#pubStay').focus();
+}
+$('#pubClose').addEventListener('click', askLeave);
+pubDlg.addEventListener('cancel', e => { e.preventDefault(); askLeave(); });
+pubDlg.addEventListener('click', e => { if (e.target === pubDlg) askLeave(); });
+$('#pubStay').addEventListener('click', () => { $('#pubLeave').hidden = true; $('#pubNext').hidden = false; });
+$('#pubQuit').addEventListener('click', () => { pubDirty = false; pubDlg.close(); });
+
+$$('[data-publish]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); openPublish(); }));
+$$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+$$('input[name=role]', pubForm).forEach(r => r.addEventListener('change', setRole));
+$$('input[name=type]', pubForm).forEach(r => r.addEventListener('change', togglePieces));
+pubForm.wantType.addEventListener('change', toggleWantPieces);
+pubForm.coloc.addEventListener('change', () => { $('#occField').hidden = !pubForm.coloc.checked; updateCalc(); });
+[pubForm.caution, pubForm.avance, pubForm.occupants].forEach(x => x.addEventListener('change', updateCalc));
+pubForm.besoin.addEventListener('change', updateCalcSk);
+pubForm.desc.addEventListener('input', () => { $('#descCount').textContent = `${pubForm.desc.value.length} / 400`; });
+// Une erreur corrigée disparaît tout de suite
+['input', 'change'].forEach(ev => pubForm.addEventListener(ev, e => {
+  pubDirty = true;
+  const el = e.target;
+  (el.closest('.phone') || el.closest('.suffix') || el).classList.remove('is-invalid');
+  if (!$('.is-invalid', pubForm)) $('#pubErr').textContent = '';
+  if (el.name === 'tel') syncPubCta();
+}));
+
+const MAX_PHOTOS = 10;
+const MAX_MB = 10;                      // taille maximale d'une photo importée
+function renderUploads() {
+  $$('#uploads figure').forEach(f => f.remove());
+  const add = $('#uploads .upload');
+  add.hidden = pubPhotos.length + pubBusy >= MAX_PHOTOS;
+  $('#photoCount').textContent = pubBusy ? `(préparation de ${plural2(pubBusy, 'photo')}…)`
+    : pubPhotos.length ? `(${pubPhotos.length} / ${MAX_PHOTOS})`
+    : isOwner() ? `(1 à ${MAX_PHOTOS} photos de ${MAX_MB} Mo max., idéalement une par pièce)` : `(une photo de vous, ${MAX_MB} Mo max.)`;
+  pubPhotos.forEach((p, i) => add.insertAdjacentHTML('beforebegin',
+    `<figure><img src="${p.url}" alt="Photo ${i + 1}" decoding="async"><button type="button" data-rm="${i}" aria-label="Retirer la photo ${i + 1}"><i data-lucide="x"></i></button></figure>`));
+  for (let k = 0; k < pubBusy; k++) add.insertAdjacentHTML('beforebegin', '<figure class="is-loading" aria-hidden="true"><span class="spin"></span></figure>');
+  if (pubPhotos.length) add.classList.remove('is-invalid');
+  icons();
+}
+// Réduit une photo à 1 280 px (JPEG). Décodage hors du fil principal quand le navigateur le permet,
+// deux photos à la fois au maximum pour ne pas saturer la mémoire du téléphone.
+const toJpeg = (src, w, h) => new Promise(resolve => {
+  const k = Math.min(1, 1280 / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  c.toBlob(b => { c.width = c.height = 0; resolve(b); }, 'image/jpeg', .8);
+});
+const shrink = async file => {
+  if ('createImageBitmap' in window) {
+    try {
+      const bmp = await createImageBitmap(file);
+      const b = await toJpeg(bmp, bmp.width, bmp.height);
+      bmp.close && bmp.close();
+      if (b) return b;
+    } catch { /* format non décodable ici : on essaie avec <img> */ }
+  }
+  return shrinkImg(file);
+};
+const shrinkImg = file => new Promise(resolve => {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    img.src = BLANK;
+    c.toBlob(b => { c.width = c.height = 0; resolve(b); }, 'image/jpeg', .8);
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+  img.src = url;
+});
+const isImage = f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name || '');
+$('#pubPhotos').addEventListener('change', async e => {
+  const all = [...e.target.files];
+  e.target.value = '';
+  const errors = [];
+  const room = MAX_PHOTOS - pubPhotos.length - pubBusy;
+  let files = all.filter(f => {
+    if (!isImage(f)) { errors.push(`${f.name} n’est pas une image`); return false; }
+    if (f.size > MAX_MB * 1048576) { errors.push(`${f.name} dépasse ${MAX_MB} Mo`); return false; }
+    return true;
+  });
+  if (files.length > room) { errors.push(`${files.length - room} photo${files.length - room > 1 ? 's' : ''} en trop (maximum ${MAX_PHOTOS})`); files = files.slice(0, room); }
+  if (errors.length) toast(errors.join(' · '), 'image-off');
+  pubDirty = true;
+  pubBusy += files.length;
+  renderUploads();
+  const bad = [];
+  const slots = new Array(files.length);
+  const next = (() => { let i = 0; return () => i < files.length ? i++ : -1; })();
+  const worker = async () => {
+    for (let i = next(); i > -1; i = next()) {
+      slots[i] = await shrink(files[i]);
+      pubBusy -= 1;
+      if (slots[i]) pubPhotos.push({ blob: slots[i], url: URL.createObjectURL(slots[i]) });
+      else bad.push(`${files[i].name} : format non reconnu, utilisez JPG ou PNG`);
+      renderUploads();
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  if (bad.length) toast(bad.join(' · '), 'image-off');
+});
+$('#uploads').addEventListener('click', e => {
+  const b = e.target.closest('[data-rm]');
+  if (!b) return;
+  const [p] = pubPhotos.splice(+b.dataset.rm, 1);
+  if (p) URL.revokeObjectURL(p.url);
+  renderUploads();
+});
+const money = (el, after) => el.addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = d ? fmt(+d) : ''; after(); });
+money(pubForm.loyer, updateCalc);
+money(pubForm.budget, updateCalcSk);
+pubForm.age.addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2); });
+function updateCalc() {
+  const total = +pubForm.loyer.value.replace(/\D/g, '');
+  const c = +pubForm.caution.value, a = +pubForm.avance.value;
+  const occ = +pubForm.occupants.value;
+  $('#calc').innerHTML = total
+    ? `À l’entrée : <strong>${fmt(total * (c + a))} FCFA</strong> (${c} mois de caution + ${a} d’avance).${pubForm.coloc.checked ? ` En colocation à ${occ} : <strong>≈ ${fmt(total / occ)} FCFA par personne</strong> et par mois.` : ''}`
+    : 'Renseignez le loyer pour voir le montant à l’entrée.';
+}
+function updateCalcSk() {
+  const b = +pubForm.budget.value.replace(/\D/g, '');
+  const n = +pubForm.besoin.value + 1;
+  $('#calcSk').innerHTML = b
+    ? `À ${n}, vous visez un loyer total d’environ <strong>${fmt(b * n)} FCFA</strong> par mois.`
+    : 'Indiquez votre budget pour estimer le loyer total visé.';
+}
+function toggleCommune() {
+  const abj = pubForm.ville.value === 'Abidjan';
+  $('#communeField').hidden = !abj;
+  if (!abj) pubForm.commune.value = '';
+}
+pubForm.ville.addEventListener('change', toggleCommune);
+pubForm.tel.addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 10); e.target.value = d.replace(/(\d{2})(?=\d)/g, '$1 '); });
+$('#payTel').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 10); e.target.value = d.replace(/(\d{2})(?=\d)/g, '$1 '); e.target.closest('.phone').classList.remove('is-error'); $('#payErr').textContent = ''; });
+
+function validate() {
+  const f = pubForm;
+  if (pubBusy) { $('#pubErr').textContent = 'Patientez quelques secondes : les photos se préparent.'; return false; }
+  const own = isOwner();
+  const errs = [];
+  $$('.is-invalid', f).forEach(x => x.classList.remove('is-invalid'));
+  const mark = (el, bad, what) => { if (!bad) return; (el.closest('.phone') || el.closest('.suffix') || el).classList.add('is-invalid'); errs.push([el, what]); };
+  if (own) {
+    mark(f.title, f.title.value.trim().length < 4, 'le titre');
+    mark(f.loyer, +f.loyer.value.replace(/\D/g, '') < 10000, 'le loyer (10 000 F minimum)');
+  } else {
+    mark(f.titleSk, f.titleSk.value.trim().length < 4, 'le titre');
+    mark(f.budget, +f.budget.value.replace(/\D/g, '') < 5000, 'le budget');
+    mark(f.age, !(+f.age.value >= 16 && +f.age.value <= 99), 'votre âge');
+  }
+  mark(f.ville, !f.ville.value, 'la ville');
+  mark(f.commune, f.ville.value === 'Abidjan' && !f.commune.value, 'la commune');
+  if (!account()) {
+    mark(f.prenom, f.prenom.value.trim().length < 2, 'votre prénom');
+    mark(f.tel, f.tel.value.replace(/\D/g, '').length !== 10, 'votre numéro WhatsApp (10 chiffres)');
+  }
+  const noPhoto = own && pubPhotos.length === 0;
+  $('#uploads .upload').classList.toggle('is-invalid', noPhoto);
+  const what = errs.map(e => e[1]);
+  if (noPhoto) what.push('au moins une photo du logement');
+  $('#pubErr').textContent = what.length ? `À compléter : ${what.join(', ')}.` : '';
+  if (errs[0]) { errs[0][0].focus(); errs[0][0].scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }
+  else if (noPhoto) $('#uploads').scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+  return !what.length;
+}
+
+function publishNow() {
+  const f = pubForm;
+  const own = isOwner();
+  const acc = account();
+  const prenom = acc ? acc.prenom : f.prenom.value.trim();
+  const tel = acc ? acc.tel : digits(f.tel.value);
+  const at = Date.now();
+  const l = {
+    id: `u-${at}`, user: true, role: f.role.value, at, until: at + LISTING_DAYS * 864e5,
+    ville: f.ville.value, commune: f.commune.value, quartier: f.quartier.value.trim(), age: 0,
+    desc: f.desc.value.trim() || 'Pas encore de description.',
+    near: [], tel, contact: `${prenom} · ${own ? 'propriétaire' : 'cherche des colocataires'}`,
+    photos: pubPhotos.map((p, i) => ({ room: `Photo ${i + 1}`, src: p.url })),
+  };
+  if (own) {
+    const type = f.type.value;
+    const coloc = f.coloc.checked;
+    const occ = coloc ? +f.occupants.value : 1;
+    Object.assign(l, {
+      kind: 'location', title: f.title.value.trim(), type, pieces: ['Studio', 'Chambre'].includes(type) ? 1 : +f.pieces.value,
+      loyer: +f.loyer.value.replace(/\D/g, ''), caution: +f.caution.value, avance: +f.avance.value,
+      coloc, occupants: occ, chambres: occ, places: occ, dispo: +f.dispo.value,
+      tags: $$('input[name=tags]:checked', f).map(c => c.value),
+    });
+  } else {
+    const besoin = +f.besoin.value, budget = +f.budget.value.replace(/\D/g, '');
+    Object.assign(l, {
+      kind: 'recherche', title: f.titleSk.value.trim(), prenom, years: +f.age.value, activite: f.activite.value,
+      wantType: f.wantType.value, wantPieces: f.wantType.value ? +f.wantPieces.value : 0, budget, besoin,
+      loyer: budget * (besoin + 1), chambres: besoin + 1, places: besoin, dispo: +f.dispoSk.value,
+      habits: $$('input[name=habits]:checked', f).map(c => c.value), genre: f.genre.value, tags: [],
+    });
+  }
+  const isNew = !acc;
+  if (isNew) setAccount({ prenom, tel, role: f.role.value, since: at });
+  store.set('mc_tel', tel.replace(/(\d{2})(?=\d)/g, '$1 '));
+  consumeCredit(tel, groupOf(l.role));          // décompte uniquement à la publication
+  saveListing(l);
+  if (pubPhotos.length) photoDB.put(l.id, pubPhotos.map(p => p.blob)).catch(() => toast('Photos non enregistrées sur cet appareil : elles disparaîtront au rechargement.', 'triangle-alert'));
+  const mine = store.get('mc_my', []);
+  mine.unshift({ id: l.id, title: l.title, lieu: lieuCourt(l), kind: l.kind, role: l.role, at, until: l.until });
+  store.set('mc_my', mine.slice(0, 50));
+  pubPhotos = [];
+  pubDirty = false;
+  LISTINGS.unshift(l);
+  unlocked.add(l.id);            // l'annonceur voit son propre contact
+  pubDlg.close();
+  sQ.value = ''; sB.value = '0'; sD.value = '9'; fitAll();
+  sortBy = 'recent'; kindF = 'all';
+  $$('.sort button').forEach(x => x.setAttribute('aria-checked', String(x.dataset.sort === 'recent')));
+  $$('.kinds button').forEach(x => x.setAttribute('aria-checked', String(x.dataset.kind === 'all')));
+  render();
+  $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
+  $('#annonces').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+  toast(isNew ? `Annonce en ligne et compte créé. Bienvenue ${prenom} !` : 'Votre annonce est en ligne pour 30 jours.', isNew ? 'user-round-check' : 'circle-check');
+}
+
+pubForm.addEventListener('submit', e => {
+  e.preventDefault();
+  if (!validate()) return;
+  const tel = formTel();
+  const group = groupOf(pubForm.role.value);
+  const go = () => {
+    if (canPublish(tel, group)) return publishNow();
+    pay({
+      title: 'Choisissez votre pack',
+      lead: 'Votre annonce est publiée dès le paiement. Elle utilise un crédit du pack, les autres restent sur votre compte.',
+      offers: OFFERS[group],
+      tel,
+      onSuccess: o => { addOffer(tel, group, o); publishNow(); },
+    });
+  };
+  return isVerified(tel) ? go() : verifyPhone(tel, go, () => { pubForm.tel.focus(); pubForm.tel.select(); });
+});
+
+/* ---------- Renouveler / supprimer une de mes annonces ---------- */
+function renewListing(id) {
+  const tel = account().tel;
+  const m = store.get('mc_my', []).find(x => x.id === id);
+  if (!m) return;
+  const group = groupOf(m.role || (m.kind === 'recherche' ? 'locataire' : 'proprietaire'));
+  const apply = () => {
+    consumeCredit(tel, group);
+    const until = Date.now() + LISTING_DAYS * 864e5;
+    store.set('mc_my', store.get('mc_my', []).map(x => x.id === id ? { ...x, until } : x));
+    const saved = savedListings().find(x => x.id === id);
+    if (saved) saveListing({ ...saved, until });
+    const live = LISTINGS.find(x => x.id === id);
+    if (live) live.until = until;
+    render();
+    if (accDlg.open) renderAccount();
+    toast(`Annonce renouvelée jusqu’au ${dateFr(until)}`, 'refresh-cw');
+  };
+  if (canPublish(tel, group)) return apply();
+  pay({ title: 'Renouveler l’annonce', lead: `« ${m.title} » repart pour 30 jours.`, offers: OFFERS[group], tel, onSuccess: o => { addOffer(tel, group, o); apply(); } });
+}
+function deleteListing(id) {
+  photoDB.del(id).catch(() => {});
+  store.set('mc_my', store.get('mc_my', []).filter(x => x.id !== id));
+  store.set('mc_listings', savedListings().filter(x => x.id !== id));
+  const i = LISTINGS.findIndex(x => x.id === id);
+  if (i > -1) LISTINGS.splice(i, 1);
+  render();
+  renderAccount();
+  toast('Annonce supprimée');
+}
+
+
+/* ---------- Vérification du numéro WhatsApp (code à 6 chiffres) ---------- */
+// À brancher : envoi réel via l'API WhatsApp Business, côté serveur (le code ne doit jamais être généré dans le navigateur).
+const OTP_DEMO = true;
+const otpDlg = $('#otp');
+const boxes = $$('#otpBoxes input');
+const isVerified = tel => store.get('mc_verified', []).includes(tel);
+let otp = null, otpDone = null, otpBack = null, otpTimerId = null;
+function sendCode(tel) {
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  otp = { tel, code, until: Date.now() + 10 * 60000, tries: 0, resendAt: Date.now() + 60000 };
+  $('#otpDemoCode').textContent = code;
+  $('#otpDemo').hidden = !OTP_DEMO;
+  tickResend();
+}
+function tickResend() {
+  clearInterval(otpTimerId);
+  const run = () => {
+    const left = Math.ceil((otp.resendAt - Date.now()) / 1000);
+    $('#otpResend').hidden = left > 0;
+    $('#otpTimer').textContent = left > 0 ? `Renvoyer le code dans ${left} s` : 'Pas reçu ?';
+    if (left <= 0) clearInterval(otpTimerId);
+  };
+  run(); otpTimerId = setInterval(run, 1000);
+}
+function verifyPhone(tel, done, back) {
+  otpDone = done;
+  otpBack = back || null;
+  $('#otpTel').textContent = '+225 ' + tel.replace(/(\d{2})(?=\d)/g, '$1 ');
+  boxes.forEach(b => { b.value = ''; b.classList.remove('is-invalid'); });
+  $('#otpErr').textContent = '';
+  sendCode(tel);
+  icons();
+  otpDlg.showModal();
+  setTimeout(() => boxes[0].focus(), 50);
+}
+boxes.forEach((b, i) => {
+  b.addEventListener('input', () => {
+    const d = b.value.replace(/\D/g, '');
+    if (d.length > 1) { d.slice(0, 6).split('').forEach((c, k) => { if (boxes[i + k]) boxes[i + k].value = c; }); boxes[Math.min(5, i + d.length - 1)].focus(); }
+    else { b.value = d; if (d && boxes[i + 1]) boxes[i + 1].focus(); }
+    boxes.forEach(x => x.classList.remove('is-invalid')); $('#otpErr').textContent = '';
+    if (boxes.every(x => x.value)) $('#otpForm').requestSubmit();
+  });
+  b.addEventListener('keydown', e => {
+    if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].focus(); boxes[i - 1].value = ''; }
+    if (e.key === 'ArrowLeft' && boxes[i - 1]) boxes[i - 1].focus();
+    if (e.key === 'ArrowRight' && boxes[i + 1]) boxes[i + 1].focus();
+  });
+});
+$('#otpForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const typed = boxes.map(b => b.value).join('');
+  const fail = msg => { $('#otpErr').textContent = msg; boxes.forEach(b => b.classList.add('is-invalid')); };
+  if (typed.length < 6) return fail('Entrez les 6 chiffres du code.');
+  if (Date.now() > otp.until) return fail('Ce code a expiré. Demandez-en un nouveau.');
+  if (typed !== otp.code) {
+    otp.tries += 1;
+    boxes.forEach(b => b.value = ''); boxes[0].focus();
+    if (otp.tries >= 3) { otp.until = 0; otp.resendAt = Date.now(); tickResend(); return fail('Trop d’erreurs. Demandez un nouveau code.'); }
+    return fail(`Code incorrect. Il vous reste ${3 - otp.tries} essai${3 - otp.tries > 1 ? 's' : ''}.`);
+  }
+  const list = store.get('mc_verified', []);
+  if (!list.includes(otp.tel)) list.push(otp.tel);
+  store.set('mc_verified', list);
+  clearInterval(otpTimerId);
+  otpDlg.close();
+  toast('Numéro WhatsApp vérifié', 'badge-check');
+  const done = otpDone; otpDone = null; done && done();
+});
+$('#otpResend').addEventListener('click', () => { sendCode(otp.tel); boxes.forEach(b => { b.value = ''; b.classList.remove('is-invalid'); }); $('#otpErr').textContent = ''; boxes[0].focus(); toast('Nouveau code envoyé sur WhatsApp', 'message-circle'); });
+$('#otpChange').addEventListener('click', () => { otpDlg.close(); otpBack && otpBack(); });
+otpDlg.addEventListener('close', () => clearInterval(otpTimerId));
+
+/* ---------- Statut des annonces : Disponible → En cours de réservation (72 h) → Loué ---------- */
+const RESA_HOURS = 72;
+const statusStore = () => store.get('mc_status', {});
+function getStatus(id) {
+  const all = statusStore();
+  const st = all[id] || { s: 'dispo', intent: {}, final: {} };
+  if (st.s === 'reserve' && st.until < Date.now()) {          // expiration automatique
+    all[id] = { s: 'dispo', intent: {}, final: {}, expired: Date.now() };
+    store.set('mc_status', all);
+    return all[id];
+  }
+  return st;
+}
+function setStatus(id, st) { const all = statusStore(); all[id] = st; store.set('mc_status', all); }
+const leftTxt = until => { const m = Math.max(0, Math.round((until - Date.now()) / 60000)); const h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} j ${h % 24} h` : h ? `${h} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+function statusBadge(l, small) {
+  const st = getStatus(l.id);
+  if (isSeek(l)) return st.s === 'loue' ? `<span class="avail avail--red"><i data-lucide="users"></i>Complet</span>` : `<span class="avail avail--green"><i data-lucide="circle-check"></i>Recherche active</span>`;
+  if (st.s === 'loue') return `<span class="avail avail--red"><i data-lucide="key-round"></i>Loué</span>`;
+  if (st.s === 'reserve') return `<span class="avail avail--orange"><i data-lucide="hourglass"></i>En cours de réservation${small ? '' : ` · ${leftTxt(st.until)}`}</span>`;
+  return `<span class="avail avail--green"><i data-lucide="circle-check"></i>Disponible</span>`;
+}
+const isOwnerView = l => { const a = account(); return !!(l.tel && a && a.tel === l.tel); };
+
+function renderResa() {
+  const l = cur, box = $('#sResa');
+  const owner = isOwnerView(l);
+  $('#sStatus').innerHTML = statusBadge(l);
+  if (isSeek(l) || (!isUnlocked(l) && !owner)) { box.hidden = true; icons(); return; }
+  const st = getStatus(l.id);
+  const me = owner ? 'owner' : 'tenant', other = owner ? 'tenant' : 'owner';
+  const who = { tenant: 'Le colocataire', owner: 'L’annonceur' };
+  const step = (label, done) => `<li class="${done ? 'is-done' : ''}"><i data-lucide="${done ? 'circle-check' : 'circle-dashed'}"></i>${label}</li>`;
+  let html = `<div class="resa__head"><h3 class="info__h" id="resaTitle">Statut de l’annonce</h3>${statusBadge(l)}</div>`;
+  if (st.s === 'dispo') {
+    html += `<p class="resa__text">Vous êtes d’accord après la visite ? Chacun confirme son intention de réserver. Le logement est alors bloqué <strong>${RESA_HOURS} h</strong> pour finaliser.</p>
+      <ul class="resa__steps">${step(`${who.tenant} confirme`, st.intent.tenant)}${step(`${who.owner} confirme`, st.intent.owner)}</ul>
+      ${st.intent[me] ? `<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de ${who[other].toLowerCase()}.</p>` : `<button class="btn btn--orange" type="button" data-resa="intent"><i data-lucide="handshake"></i> Je confirme mon intention de réserver</button>`}`;
+    if (st.expired) html += `<p class="resa__note">La dernière réservation a expiré sans confirmation : l’annonce est de nouveau disponible.</p>`;
+  } else if (st.s === 'reserve') {
+    html += `<p class="resa__text">Réservation en cours jusqu’au <strong>${new Date(st.until).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</strong>. Sans confirmation de la location par les deux parties d’ici là, l’annonce redevient disponible.</p>
+      <ul class="resa__steps">${step(`${who.tenant} confirme la location`, st.final.tenant)}${step(`${who.owner} confirme la location`, st.final.owner)}</ul>
+      ${st.final[me] ? `<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de ${who[other].toLowerCase()}.</p>` : `<button class="btn btn--red" type="button" data-resa="final"><i data-lucide="key-round"></i> Je confirme la location</button>`}
+      <button class="resa__cancel" type="button" data-resa="cancel">Annuler la réservation</button>`;
+  } else {
+    html += `<p class="resa__text">Location confirmée par les deux parties. L’annonce est retirée de la plateforme.</p>`;
+  }
+  if (OTP_DEMO && !owner && st.s !== 'loue' && (st.s === 'dispo' ? st.intent.tenant && !st.intent.owner : st.final.tenant && !st.final.owner)) {
+    html += `<button class="resa__demo" type="button" data-resa="demo-owner"><i data-lucide="flask-conical"></i> Démo : simuler la confirmation de l’annonceur</button>`;
+  }
+  box.innerHTML = html;
+  box.hidden = false;
+  icons();
+}
+$('#sResa').addEventListener('click', e => {
+  const b = e.target.closest('[data-resa]'); if (!b) return;
+  const l = cur, st = getStatus(l.id);
+  const me = isOwnerView(l) ? 'owner' : 'tenant';
+  const act = b.dataset.resa;
+  const confirmAs = who => {
+    if (st.s === 'dispo') {
+      st.intent[who] = true;
+      if (st.intent.tenant && st.intent.owner) { st.s = 'reserve'; st.until = Date.now() + RESA_HOURS * 36e5; st.final = {}; delete st.expired; toast(`Logement réservé pour ${RESA_HOURS} h`, 'hourglass'); }
+      else toast('Intention de réserver enregistrée', 'handshake');
+    } else if (st.s === 'reserve') {
+      st.final[who] = true;
+      if (st.final.tenant && st.final.owner) { st.s = 'loue'; st.at = Date.now(); }
+      else toast('Confirmation enregistrée', 'check');
+    }
+  };
+  if (act === 'intent' || act === 'final') confirmAs(me);
+  if (act === 'demo-owner') confirmAs('owner');
+  if (act === 'cancel') { Object.assign(st, { s: 'dispo', intent: {}, final: {} }); delete st.until; toast('Réservation annulée : l’annonce est de nouveau disponible'); }
+  setStatus(l.id, st);
+  render();
+  if (st.s === 'loue') {
+    renderResa();
+    toast('Location confirmée : l’annonce est retirée de la plateforme', 'key-round');
+    setTimeout(() => sheet.open && sheet.close(), 2200);
+    return;
+  }
+  renderResa();
+});
+// Mise à jour automatique des badges (expiration des 72 h)
+setInterval(() => { render(); if (sheet.open && cur) renderResa(); }, 60000);
+
+/* ---------- WhatsApp : alerts, help ---------- */
+const phone = $('#phone');
+phone.addEventListener('input', () => {
+  const d = phone.value.replace(/\D/g, '').slice(0, 10);
+  phone.value = d.replace(/(\d{2})(?=\d)/g, '$1 ');
+  phone.closest('.phone').classList.remove('is-error');
+});
+$('#alertForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const msg = $('#phoneMsg');
+  const digits = phone.value.replace(/\D/g, '');
+  if (digits.length !== 10) {
+    phone.closest('.phone').classList.add('is-error');
+    msg.className = 'form-msg is-error';
+    msg.textContent = 'Il manque des chiffres : un numéro ivoirien en a 10, par exemple 07 00 00 00 00.';
+    phone.focus();
+    return;
+  }
+  const zone = sQ.value ? sQ.value.split(':')[1] : 'toute la Côte d’Ivoire';
+  const budget = +sB.value ? `jusqu’à ${fmt(+sB.value)} FCFA / mois` : 'tout budget';
+  msg.className = 'form-msg is-ok';
+  msg.textContent = 'Parfait ! Envoyez le message qui s’ouvre dans WhatsApp pour activer vos alertes.';
+  window.open(wa(`Bonjour Coloc, je veux recevoir les nouvelles annonces sur WhatsApp.\nMon numéro : +225 ${phone.value}\nQuartier : ${zone}\nBudget : ${budget}`), '_blank', 'noopener');
+});
+const WA_TEXT = {
+  owner: 'Bonjour Coloc, je souhaite publier une annonce de colocation.',
+  help: 'Bonjour Coloc, j’ai une question.',
+  report: 'Bonjour Coloc, je souhaite signaler une annonce. Lien ou titre de l’annonce : ',
+};
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-wa]');
+  if (!a) return;
+  e.preventDefault();
+  window.open(wa(WA_TEXT[a.dataset.wa] || WA_TEXT.help), '_blank', 'noopener');
+});
+
+/* ---------- Chat bubbles appear when visible ---------- */
+const chat = $('.chat');
+if ('IntersectionObserver' in window && !reduceMotion) {
+  const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { chat.classList.add('is-in'); io.disconnect(); } }, { threshold: .4 });
+  io.observe(chat);
+} else chat.classList.add('is-in');
+
+/* ---------- Service client ---------- */
+const helpDlg = $('#help');
+const helpHTML = () => $('#helpTpl').content.cloneNode(true);
+$('#helpBody').appendChild(helpHTML());
+document.addEventListener('click', e => {
+  const h = e.target.closest('[data-help]');
+  if (!h) return;
+  e.preventDefault();
+  if (document.body.classList.contains('menu-open')) setMenu(false);
+  icons();
+  helpDlg.showModal();
+});
+helpDlg.addEventListener('click', e => { if (e.target === helpDlg) helpDlg.close(); });
+
+/* ---------- Compte : inscription gratuite (prénom + WhatsApp + code à 6 chiffres) ---------- */
+const accDlg = $('#account');
+$('#tabHelp').appendChild(helpHTML());
+const users = () => store.get('mc_users', []);
+function setAccount(a) {
+  const prev = account();
+  if (!prev || prev.tel !== a.tel) store.set('mc_my', []);
+  store.set('mc_account', a);
+  store.set('mc_users', [...users().filter(u => u.tel !== a.tel), a]);
+  renderAccountBtn();
+}
+function renderAccountBtn() {
+  const acc = account();
+  $('#accountBtn').hidden = !acc;
+  $('#signupBtn').hidden = !!acc;
+  if (acc) $('#accountInitial').textContent = acc.prenom.charAt(0).toUpperCase();
+  $('#menuSignup strong').textContent = acc ? 'Mon compte' : 'Inscription gratuite';
+  $('#menuSignup small').textContent = acc ? `${acc.prenom} · annonces, crédits, contacts` : 'Prénom + WhatsApp, sans mot de passe';
+}
+function openAccount() {
+  if (document.body.classList.contains('menu-open')) setMenu(false);
+  renderAccount(); selectTab('tMine'); accDlg.showModal();
+}
+
+const suDlg = $('#signup');
+const suForm = $('#suForm');
+let suMode = 'new', suThen = null;
+function suSet(mode) {
+  suMode = mode;
+  $$('[data-su]', suDlg).forEach(b => b.setAttribute('aria-selected', String(b.dataset.su === mode)));
+  $$('.su-new', suDlg).forEach(x => x.hidden = mode !== 'new');
+  $('#suTitle').textContent = mode === 'new' ? 'Créer mon compte' : 'Me connecter';
+  $('#suStep').textContent = mode === 'new' ? 'Inscription 100 % gratuite' : 'Bon retour sur Coloc';
+  $('#suErr').textContent = '';
+  $$('.is-invalid', suForm).forEach(x => x.classList.remove('is-invalid'));
+}
+function openSignup(o = {}) {
+  if (document.body.classList.contains('menu-open')) setMenu(false);
+  suThen = o.then || null;
+  suForm.reset();
+  const saved = store.get('mc_tel', '');
+  if (saved) suForm.suTel.value = saved;
+  suSet(o.mode || 'new');
+  $('#suReason').hidden = !o.reason;
+  $('#suReason').textContent = o.reason || '';
+  icons();
+  suDlg.showModal();
+  setTimeout(() => (suMode === 'new' ? suForm.suPrenom : suForm.suTel).focus(), 60);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-signup]');
+  if (!b) return;
+  e.preventDefault();
+  if (account()) openAccount(); else openSignup();
+});
+$$('[data-su]', suDlg).forEach(b => b.addEventListener('click', () => suSet(b.dataset.su)));
+suDlg.addEventListener('click', e => { if (e.target === suDlg) suDlg.close(); });
+suForm.suTel.addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 10); e.target.value = d.replace(/(\d{2})(?=\d)/g, '$1 '); });
+suForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const tel = digits(suForm.suTel.value);
+  const prenom = suForm.suPrenom.value.trim();
+  const err = (msg, el) => { $('#suErr').textContent = msg; (el.closest('.phone') || el).classList.add('is-invalid'); el.focus(); };
+  $$('.is-invalid', suForm).forEach(x => x.classList.remove('is-invalid'));
+  if (suMode === 'new' && prenom.length < 2) return err('Indiquez votre prénom.', suForm.suPrenom);
+  if (tel.length !== 10) return err('Entrez votre numéro WhatsApp à 10 chiffres.', suForm.suTel);
+  const known = users().find(u => u.tel === tel);
+  if (suMode === 'login' && !known) { suSet('new'); $('#suErr').textContent = 'Aucun compte avec ce numéro. Créez-le, c’est gratuit.'; suForm.suPrenom.focus(); return; }
+  const finish = () => {
+    const acc = suMode === 'new' ? { prenom, tel, role: suForm.suRole.value, since: known ? known.since : Date.now() } : known;
+    setAccount(acc);
+    store.set('mc_tel', suForm.suTel.value);
+    suDlg.close();
+    toast(suMode === 'new' ? `Bienvenue ${acc.prenom} ! Votre compte gratuit est créé.` : `Bon retour ${acc.prenom} !`, 'user-round-check');
+    const t = suThen; suThen = null; if (t) t();
+  };
+  if (isVerified(tel)) finish(); else verifyPhone(tel, finish, () => { suForm.suTel.focus(); suForm.suTel.select(); });
+});
+
+function selectTab(id) {
+  $$('.tabs [role=tab]', accDlg).forEach(t => {
+    const on = t.id === id;
+    t.setAttribute('aria-selected', String(on));
+    $('#' + t.getAttribute('aria-controls')).hidden = !on;
+  });
+}
+$$('.tabs [role=tab]', accDlg).forEach(t => t.addEventListener('click', () => selectTab(t.id)));
+function renderAccount() {
+  const acc = account();
+  const w = wallet(acc.tel);
+  const now = Date.now();
+  const mine = store.get('mc_my', []);
+  const contacts = [...unlocked].map(id => LISTINGS.find(l => l.id === id)).filter(l => l && !l.user);
+  $('#accAvatar').textContent = acc.prenom.charAt(0).toUpperCase();
+  $('#accTitle').textContent = acc.prenom;
+  $('#accTel').textContent = `+225 ${acc.tel.replace(/(\d{2})(?=\d)/g, '$1 ')}`;
+  $('#accSince').textContent = `Membre gratuit depuis le ${dateFr(acc.since)}`;
+  const row = (ic, label, val) => `<li><i data-lucide="${ic}"></i><span>${label}</span><strong>${val}</strong></li>`;
+  const active = w.own || w.ownUntil > now || w.sk || w.contacts || w.weekUntil > now;
+  $('#accPlan').className = `plan-card${active ? ' is-active' : ''}`;
+  $('#accPlan').innerHTML = `
+    <div class="plan-card__top"><span class="plan-card__badge"><i data-lucide="wallet"></i> Mes crédits</span><span>Compte gratuit</span></div>
+    <ul class="credits">
+      ${row('key-round', 'Annonces propriétaire', w.ownUntil > now ? `illimitées jusqu’au ${dateFr(w.ownUntil)}` : w.own)}
+      ${row('users', 'Annonces colocation', w.sk)}
+      ${row('ticket', 'Contacts', w.weekUntil > now ? `illimités jusqu’au ${dateFr(w.weekUntil)}` : w.contacts)}
+    </ul>
+    ${active ? '' : '<p class="plan-card__text">Les crédits s’achètent à la publication ou au premier contact, dès 1 000 F.</p>'}`;
+  $('#accCountMine').textContent = mine.length;
+  $('#accCountContacts').textContent = w.weekUntil > now ? '∞' : w.contacts;
+  $('#tabMine').innerHTML = mine.length
+    ? `<ul class="rows">${mine.map(m => {
+        const exp = m.until && m.until < now;
+        return `<li class="row${exp ? ' is-expired' : ''}"><span class="row__ico"><i data-lucide="${m.kind === 'recherche' ? 'users' : 'home'}"></i></span>
+          <span class="row__main"><strong>${esc(m.title)}</strong><small>${esc(m.lieu)} · ${exp ? `expirée le ${dateFr(m.until)}` : m.until ? `en ligne jusqu’au ${dateFr(m.until)}` : `publiée le ${dateFr(m.at)}`}</small>
+            <span class="row__acts">${exp ? `<button type="button" class="row__btn row__btn--main" data-renew="${m.id}"><i data-lucide="refresh-cw"></i> Renouveler</button>` : ''}<button type="button" class="row__btn" data-del="${m.id}">Supprimer</button></span></span>
+          <span class="pill ${exp ? 'pill--pending' : 'pill--live'}">${exp ? 'Expirée' : 'En ligne'}</span></li>`;
+      }).join('')}</ul>`
+    : `<div class="empty-state"><i data-lucide="home"></i><p>Aucune annonce pour l’instant.</p><button class="btn btn--dark btn--sm" type="button" data-publish>Publier une annonce</button></div>`;
+  $('#tabContacts').innerHTML = contacts.length
+    ? `<ul class="rows">${contacts.map(l => `<li class="row">${l.photos.length ? `<img class="row__img" src="${src(l.photos[0], 120, 90)}" alt="">` : `<span class="row__ico"><i data-lucide="users"></i></span>`}<span class="row__main"><strong>${esc(l.title)}</strong><small>${esc(lieuCourt(l))} · ${fmt(per(l))} FCFA / mois</small></span><button class="row__go" type="button" data-goto="${l.id}" aria-label="Ouvrir ${esc(l.title)}"><i data-lucide="arrow-right"></i></button></li>`).join('')}</ul>`
+    : `<div class="empty-state"><i data-lucide="key-round"></i><p>Les contacts que vous débloquez apparaissent ici. Un annonceur ne se paie qu’une fois.</p></div>`;
+  $$('[data-publish]', accDlg).forEach(b => b.onclick = () => { accDlg.close(); openPublish(); });
+  icons();
+}
+// Renouveler une annonce expirée ; supprimer demande une confirmation (pas de remboursement)
+accDlg.addEventListener('click', e => {
+  const r = e.target.closest('[data-renew]');
+  if (r) return renewListing(r.dataset.renew);
+  const d = e.target.closest('[data-del]');
+  if (!d) return;
+  if (d.dataset.confirm) return deleteListing(d.dataset.del);
+  d.dataset.confirm = '1';
+  d.classList.add('is-danger');
+  d.textContent = 'Confirmer · non remboursée';
+  setTimeout(() => { if (d.isConnected) { delete d.dataset.confirm; d.classList.remove('is-danger'); d.textContent = 'Supprimer'; } }, 4000);
+});
+$('#accountBtn').addEventListener('click', openAccount);
+accDlg.addEventListener('click', e => {
+  if (e.target === accDlg) return accDlg.close();
+  const g = e.target.closest('[data-goto]');
+  if (g) { accDlg.close(); openSheet(g.dataset.goto); }
+});
+$('#logout').addEventListener('click', () => {
+  store.set('mc_account', null);
+  store.set('mc_my', []);
+  accDlg.close();
+  renderAccountBtn();
+  toast('Vous êtes déconnecté.');
+});
+renderAccountBtn();
+
+/* ---------- Hero pickers (lieu, budget, disponibilité) ---------- */
+const picker = $('#picker');
+const scrim = $('#pickerScrim');
+const norm = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const isSheet = () => matchMedia('(max-width: 600px)').matches;
+let openTok = null;
+
+function countWith(o = {}) {
+  const q = o.q ?? sQ.value, b = +(o.b ?? sB.value), d = +(o.d ?? sD.value);
+  const [k, v] = q.split(':');
+  return LISTINGS.filter(l => getStatus(l.id).s !== 'loue' && (!q || (k === 'c' ? l.commune === v : l.ville === v)) && (!b || per(l) <= b) && l.dispo <= d).length;
+}
+const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+// Replace each native select by a button
+const TOKENS = [
+  { sel: sQ, kind: 'lieu', label: 'Choisir la ville ou la commune' },
+  { sel: sB, kind: 'budget', label: 'Choisir le budget par mois' },
+  { sel: sD, kind: 'dispo', label: 'Choisir la date d’arrivée' },
+];
+TOKENS.forEach(t => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'token__btn';
+  btn.setAttribute('aria-haspopup', 'dialog');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-label', t.label);
+  btn.innerHTML = `<span class="token__txt"></span><span class="token__chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>`;
+  t.sel.hidden = true;
+  t.sel.tabIndex = -1;
+  t.sel.after(btn);
+  t.btn = btn;
+  btn.closest('.token').dataset.kind = t.kind;
+  btn.addEventListener('click', e => { e.stopPropagation(); openTok === t ? closePicker() : openPicker(t); });
+});
+function syncTokens() {
+  TOKENS.forEach(t => {
+    const txt = t.sel.options[t.sel.selectedIndex].text;
+    t.btn.querySelector('.token__txt').textContent = txt;
+    t.btn.classList.toggle('is-set', t.sel.selectedIndex > 0);
+  });
+}
+function setVal(sel, value, text) {
+  if (![...sel.options].some(o => o.value === value)) {
+    const o = new Option(text, value);
+    sel.add(o);
+  }
+  sel.value = value;
+  sel.dispatchEvent(new Event('change'));
+  syncTokens();
+}
+
+/* --- contents --- */
+const COMMUNES = [...sQ.querySelectorAll('optgroup[label="Abidjan"] option')].map(o => o.value).filter(v => v.startsWith('c:')).map(v => v.slice(2));
+const VILLES = [...sQ.querySelectorAll('optgroup[label="Autres villes"] option')].map(o => o.value.slice(2));
+
+function lieuHTML(term = '') {
+  const t = norm(term.trim());
+  const match = n => !t || norm(n).includes(t);
+  const pill = (val, name) => {
+    const n = countWith({ q: val });
+    return `<button type="button" class="pk-pill${sQ.value === val ? ' is-on' : ''}" data-val="${val}" data-txt="à ${esc(name)}">${esc(name)}${n ? `<em>${n}</em>` : ''}</button>`;
+  };
+  const com = COMMUNES.filter(match);
+  const vil = VILLES.filter(match);
+  const abjMatch = match('Abidjan');
+  return `
+    ${!t ? `<button type="button" class="pk-all${!sQ.value ? ' is-on' : ''}" data-val="" data-txt="partout"><i data-lucide="globe-2"></i><span><strong>Partout en Côte d’Ivoire</strong><small>${plural(countWith({ q: '' }), 'annonce')}</small></span></button>` : ''}
+    ${abjMatch || com.length ? `<p class="pk-h">Abidjan</p><div class="pk-pills">${abjMatch ? pill('v:Abidjan', 'Toutes les communes') : ''}${com.map(c => pill('c:' + c, c)).join('')}</div>` : ''}
+    ${vil.length ? `<p class="pk-h">Autres villes</p><div class="pk-pills">${vil.map(v => pill('v:' + v, v)).join('')}</div>` : ''}
+    ${!com.length && !vil.length && !abjMatch ? `<p class="pk-empty">Aucune ville ne correspond à « ${esc(term)} ».</p>` : ''}`;
+}
+function renderLieu() {
+  picker.innerHTML = `
+    <div class="pk-head"><span class="pk-ico"><i data-lucide="map-pin"></i></span><p class="pk-title">Où cherchez-vous&nbsp;?</p><button type="button" class="pk-x" aria-label="Fermer"><i data-lucide="x"></i></button></div>
+    <label class="pk-search"><i data-lucide="search"></i><span class="sr-only">Rechercher une ville ou une commune</span><input type="search" placeholder="Ville ou commune…" autocomplete="off"></label>
+    <div class="pk-scroll" id="pkList">${lieuHTML()}</div>`;
+  const inp = $('input', picker);
+  inp.addEventListener('input', () => { $('#pkList').innerHTML = lieuHTML(inp.value); icons(); });
+  $('#pkList').addEventListener('click', e => {
+    const b = e.target.closest('[data-val]');
+    if (!b) return;
+    setVal(sQ, b.dataset.val, b.dataset.txt);
+    closePicker(true);
+  });
+  setTimeout(() => !isSheet() && inp.focus(), 30);
+}
+
+const B_MIN = 25000, B_MAX = 250000, B_STEP = 5000;
+function renderBudget() {
+  let v = +sB.value || 0;
+  const presets = [50000, 75000, 100000, 150000];
+  picker.innerHTML = `
+    <div class="pk-head"><span class="pk-ico"><i data-lucide="wallet"></i></span><p class="pk-title">Votre budget par mois</p><button type="button" class="pk-x" aria-label="Fermer"><i data-lucide="x"></i></button></div>
+    <p class="pk-sub">Votre part du loyer, par personne.</p>
+    <p class="pk-big"><span id="pkB"></span></p>
+    <div class="pk-hist" id="pkHist" aria-hidden="true"></div>
+    <input class="pk-range" type="range" min="${B_MIN}" max="${B_MAX}" step="${B_STEP}" value="${v || B_MAX}" aria-label="Budget maximum par mois">
+    <div class="pk-scale" aria-hidden="true"><span>${fmt(B_MIN)}</span><span>${fmt(B_MAX)}+</span></div>
+    <div class="pk-chips">
+      <button type="button" class="pk-chip" data-b="0">Tout budget</button>
+      ${presets.map(p => `<button type="button" class="pk-chip" data-b="${p}">${fmt(p)}</button>`).join('')}
+    </div>
+    <button type="button" class="btn btn--dark btn--block pk-ok" id="pkOk"></button>`;
+  const range = $('.pk-range', picker);
+  const BINS = 18, binW = (B_MAX - B_MIN) / BINS;
+  const bins = Array(BINS).fill(0);
+  LISTINGS.forEach(l => { const i = Math.min(BINS - 1, Math.max(0, Math.floor((per(l) - B_MIN) / binW))); bins[i]++; });
+  const maxBin = Math.max(1, ...bins);
+  $('#pkHist').innerHTML = bins.map((n, i) => `<span data-lo="${B_MIN + i * binW}" style="--h:${n ? 18 + n / maxBin * 82 : 6}%"></span>`).join('');
+  const paint = () => {
+    $('#pkB').innerHTML = v ? `${fmt(v)} <small>FCFA max</small>` : `Tout budget`;
+    const pct = ((v || B_MAX) - B_MIN) / (B_MAX - B_MIN) * 100;
+    range.style.setProperty('--p', `${pct}%`);
+    $$('.pk-chip', picker).forEach(c => c.classList.toggle('is-on', +c.dataset.b === v));
+    $$('#pkHist span').forEach(b => b.classList.toggle('is-in', !v || +b.dataset.lo < v));
+    const n = countWith({ b: v });
+    $('#pkOk').textContent = n ? `Voir ${plural(n, 'annonce')}` : 'Aucune annonce à ce prix';
+  };
+  range.addEventListener('input', () => { v = +range.value >= B_MAX ? 0 : +range.value; paint(); });
+  $$('.pk-chip', picker).forEach(c => c.addEventListener('click', () => { v = +c.dataset.b; range.value = v || B_MAX; paint(); }));
+  $('#pkOk').addEventListener('click', () => {
+    setVal(sB, String(v), v ? `${fmt(v)} FCFA` : 'tout budget');
+    closePicker(true);
+  });
+  paint();
+}
+
+function renderDispo() {
+  const now = new Date();
+  const month = k => new Date(now.getFullYear(), now.getMonth() + k, 1).toLocaleDateString('fr-FR', { month: 'long' });
+  const opts = [
+    ['9', 'peu importe', 'Peu importe', 'Toutes les disponibilités', 'infinity'],
+    ['0', 'maintenant', 'Maintenant', 'Je peux emménager tout de suite', 'zap'],
+    ['1', 'ce mois-ci', 'Ce mois-ci', `Avant la fin ${/^[aeiou]/.test(month(0)) ? 'd’' : 'de '}${month(0)}`, 'calendar'],
+    ['2', 'le mois prochain', 'Le mois prochain', `En ${month(1)}`, 'calendar-clock'],
+  ];
+  picker.innerHTML = `
+    <div class="pk-head"><span class="pk-ico"><i data-lucide="calendar-days"></i></span><p class="pk-title">Quand emménagez-vous&nbsp;?</p><button type="button" class="pk-x" aria-label="Fermer"><i data-lucide="x"></i></button></div>
+    <div class="pk-opts" role="listbox" aria-label="Disponibilité">
+      ${opts.map(([val, txt, t, sub, ic]) => {
+        const n = countWith({ d: val });
+        return `<button type="button" role="option" aria-selected="${sD.value === val}" class="pk-opt${sD.value === val ? ' is-on' : ''}" data-val="${val}" data-txt="${txt}">
+          <span class="pk-opt__ico"><i data-lucide="${ic}"></i></span>
+          <span class="pk-opt__main"><strong>${t}</strong><small>${sub}</small></span>
+          <span class="pk-opt__n">${n}</span>
+        </button>`;
+      }).join('')}
+    </div>`;
+  $$('.pk-opt', picker).forEach(b => b.addEventListener('click', () => { setVal(sD, b.dataset.val, b.dataset.txt); closePicker(true); }));
+}
+
+/* --- open / close / position --- */
+function place() {
+  if (!openTok) return;
+  if (isSheet()) { picker.style.left = picker.style.top = ''; return; }
+  const r = openTok.btn.getBoundingClientRect();
+  const w = picker.offsetWidth;
+  const left = Math.min(Math.max(16, r.left + r.width / 2 - w / 2), innerWidth - w - 16);
+  picker.style.left = `${left + scrollX}px`;
+  picker.style.top = `${r.bottom + scrollY + 14}px`;
+  picker.style.setProperty('--ax', `${r.left + r.width / 2 - left}px`);
+}
+function openPicker(t) {
+  closePicker();
+  openTok = t;
+  picker.dataset.kind = t.kind;
+  ({ lieu: renderLieu, budget: renderBudget, dispo: renderDispo })[t.kind]();
+  picker.setAttribute('aria-label', t.label);
+  picker.hidden = false;
+  scrim.hidden = !isSheet();
+  if (isSheet()) document.body.classList.add('is-locked');
+  t.btn.setAttribute('aria-expanded', 'true');
+  t.btn.closest('.token').classList.add('is-open');
+  icons();
+  place();
+  requestAnimationFrame(() => picker.classList.add('is-in'));
+  $('.pk-x', picker).addEventListener('click', () => closePicker(true));
+  if (t.kind !== 'lieu') setTimeout(() => ($('.is-on', picker) || $('button', picker)).focus({ preventScroll: true }), 30);
+}
+function closePicker(refocus) {
+  if (!openTok) return;
+  const t = openTok;
+  openTok = null;
+  picker.classList.remove('is-in');
+  picker.hidden = true;
+  scrim.hidden = true;
+  document.body.classList.remove('is-locked');
+  t.btn.setAttribute('aria-expanded', 'false');
+  t.btn.closest('.token').classList.remove('is-open');
+  if (refocus) t.btn.focus({ preventScroll: true });
+}
+document.addEventListener('click', e => { if (openTok && !picker.contains(e.target) && !e.target.closest('.token__btn')) closePicker(); });
+scrim.addEventListener('click', () => closePicker());
+addEventListener('keydown', e => { if (e.key === 'Escape' && openTok) closePicker(true); });
+addEventListener('resize', place);
+syncTokens();
+
+/* ---------- Héros : « une chambre / une colocation / un appartement » ---------- */
+(() => {
+  const rotor = $('.rotor'); if (!rotor) return;
+  const track = $('.rotor__track', rotor), items = $$('span', track);
+  let i = 0;
+  // largeur fixe = mot le plus long : la phrase ne se recompose plus à chaque changement de mot
+  const size = () => { rotor.style.width = `${Math.max(...items.map(x => x.getBoundingClientRect().width))}px`; };
+  const go = () => {
+    i++;
+    track.style.transition = 'transform .7s cubic-bezier(.16,1,.3,1)';
+    track.style.transform = `translateY(${-i * 100 / items.length}%)`;
+    size();
+    if (i === items.length - 1) setTimeout(() => { track.style.transition = 'none'; i = 0; track.style.transform = 'translateY(0)'; size(); }, 720);
+  };
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+    size();
+    if (!reduceMotion) setInterval(() => { if (!document.hidden) go(); }, 2600);
+  });
+  addEventListener('resize', size);
+})();
+
+/* ---------- Init ---------- */
+render();
+icons();
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(fitAll);
+addEventListener('resize', fitAll);
+const deep = LISTINGS.find(l => `#${l.id}` === location.hash);
+if (deep) openSheet(deep.id);
+if (location.hash === '#publier') openPublish();

@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Coloc — Trouvez votre colocataire en toute confiance</title>
+  <meta name="description" content="Logements à louer et colocataires en Côte d'Ivoire. Inscription gratuite, annonces en ligne dès le paiement, nouvelles annonces sur WhatsApp.">
+  <meta name="theme-color" content="#FFFAF8">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+  <link rel="preload" href="assets/coloc-logo.webp" as="image" type="image/webp">
+  <link rel="preload" href="assets/icons.js?v=1" as="script">
+  <link rel="preload" href="script.js?v=32" as="script">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="preconnect" href="https://images.unsplash.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=47">
+  <script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+
+<a class="skip" href="#main">Aller au contenu</a>
+
+<!-- ============ HEADER ============ -->
+<header class="nav" id="top">
+  <div class="wrap nav__inner">
+    <a href="#top" class="nav__logo" aria-label="Coloc, accueil">
+      <img src="assets/coloc-logo.webp" alt="Coloc" width="148" height="34" fetchpriority="high">
+    </a>
+    <div class="nav__actions">
+      <a href="#nouveautes" class="nav__link hide-sm">Nouvelles annonces</a>
+      <button class="btn btn--blue btn--sm nav__publish" type="button" data-publish><i data-lucide="plus"></i><span>Publier<span class="hide-sm"> une annonce</span></span></button>
+      <a href="#alertes" class="btn btn--wa btn--sm nav__wa" aria-label="Alertes WhatsApp"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z"/></svg><span class="nav__wa-label">Alertes WhatsApp</span></a>
+      <button class="btn btn--ghost btn--sm nav__signup" type="button" id="signupBtn" data-signup><i data-lucide="user-round"></i><span>Inscription<span class="hide-sm"> gratuite</span></span></button>
+      <button class="avatar-btn" type="button" id="accountBtn" hidden aria-label="Mon compte"><span id="accountInitial">A</span></button>
+      <button class="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ============ MENU PLEIN ÉCRAN ============ -->
+<div class="menu" id="menu" aria-hidden="true">
+  <div class="wrap menu__inner">
+    <nav class="menu__nav" aria-label="Menu">
+      <a href="#annonces"><b>01</b><span>Toutes les annonces</span><i data-lucide="arrow-up-right"></i></a>
+      <a href="#nouveautes"><b>02</b><span>Nouvelles annonces</span><em class="menu__count" id="menuNew">3</em></a>
+      <a href="#alertes"><b>03</b><span>Alertes WhatsApp</span><i data-lucide="arrow-up-right"></i></a>
+    </nav>
+    <div class="menu__side">
+      <a href="#publier" class="menu__card menu__card--publish" data-publish>
+        <i data-lucide="plus"></i>
+        <span><strong>Publier une annonce</strong><small>Logement ou colocation, en ligne tout de suite</small></span>
+        <em class="menu__count">dès 1 000 F</em>
+      </a>
+      <a href="#inscription" class="menu__card" data-signup id="menuSignup">
+        <i data-lucide="user-round"></i>
+        <span><strong>Inscription gratuite</strong><small>Prénom + WhatsApp, sans mot de passe</small></span>
+        <i data-lucide="arrow-up-right"></i>
+      </a>
+      <div class="menu__foot">
+        <p>Inscription gratuite.<br>Annonce en ligne dès le paiement Wave.</p>
+        <a href="#" class="menu__help" data-help><i data-lucide="headset"></i> Service client</a>
+        <nav class="menu__legal" aria-label="Informations légales"><a href="conditions.html">Conditions</a><a href="confidentialite.html">Confidentialité</a><a href="mentions-legales.html">Mentions légales</a></nav>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main id="main">
+
+  <!-- ============ HERO = RECHERCHE ============ -->
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="wrap hero__wrap">
+      <h1 class="sr-only" id="heroTitle">Trouvez une colocation fiable en Côte d’Ivoire</h1>
+
+      <form class="phrase" id="search" role="search" aria-label="Rechercher une chambre">
+        <p class="phrase__text">
+          Je cherche <span class="rotor" aria-hidden="true"><span class="rotor__track"><span>une chambre</span><span>une colocation</span><span>un appartement</span><span>une chambre</span></span></span><span class="sr-only">une chambre, une colocation ou un appartement</span>
+          <span class="nobr"><span class="token"><span class="sr-only">Ville ou commune</span>
+            <select id="sQuartier">
+              <option value="">partout</option>
+              <optgroup label="Abidjan">
+              <option value="v:Abidjan">à Abidjan (toutes)</option>
+              <option value="c:Abobo">à Abobo</option>
+              <option value="c:Adjamé">à Adjamé</option>
+              <option value="c:Anyama">à Anyama</option>
+              <option value="c:Attécoubé">à Attécoubé</option>
+              <option value="c:Bingerville">à Bingerville</option>
+              <option value="c:Cocody">à Cocody</option>
+              <option value="c:Koumassi">à Koumassi</option>
+              <option value="c:Marcory">à Marcory</option>
+              <option value="c:Plateau">à Plateau</option>
+              <option value="c:Port-Bouët">à Port-Bouët</option>
+              <option value="c:Songon">à Songon</option>
+              <option value="c:Treichville">à Treichville</option>
+              <option value="c:Yopougon">à Yopougon</option>
+              </optgroup>
+              <optgroup label="Autres villes">
+              <option value="v:Abengourou">à Abengourou</option>
+              <option value="v:Aboisso">à Aboisso</option>
+              <option value="v:Adzopé">à Adzopé</option>
+              <option value="v:Agboville">à Agboville</option>
+              <option value="v:Assinie">à Assinie</option>
+              <option value="v:Bondoukou">à Bondoukou</option>
+              <option value="v:Bonoua">à Bonoua</option>
+              <option value="v:Bouaflé">à Bouaflé</option>
+              <option value="v:Bouaké">à Bouaké</option>
+              <option value="v:Boundiali">à Boundiali</option>
+              <option value="v:Dabou">à Dabou</option>
+              <option value="v:Daloa">à Daloa</option>
+              <option value="v:Daoukro">à Daoukro</option>
+              <option value="v:Dimbokro">à Dimbokro</option>
+              <option value="v:Divo">à Divo</option>
+              <option value="v:Duékoué">à Duékoué</option>
+              <option value="v:Ferkessédougou">à Ferkessédougou</option>
+              <option value="v:Gagnoa">à Gagnoa</option>
+              <option value="v:Grand-Bassam">à Grand-Bassam</option>
+              <option value="v:Guiglo">à Guiglo</option>
+              <option value="v:Issia">à Issia</option>
+              <option value="v:Jacqueville">à Jacqueville</option>
+              <option value="v:Katiola">à Katiola</option>
+              <option value="v:Korhogo">à Korhogo</option>
+              <option value="v:Man">à Man</option>
+              <option value="v:Odienné">à Odienné</option>
+              <option value="v:San-Pédro">à San-Pédro</option>
+              <option value="v:Sassandra">à Sassandra</option>
+              <option value="v:Sinfra">à Sinfra</option>
+              <option value="v:Soubré">à Soubré</option>
+              <option value="v:Séguéla">à Séguéla</option>
+              <option value="v:Tiassalé">à Tiassalé</option>
+              <option value="v:Touba">à Touba</option>
+              <option value="v:Toumodi">à Toumodi</option>
+              <option value="v:Yamoussoukro">à Yamoussoukro</option>
+              </optgroup>
+            </select></span>,</span>
+          <span class="nobr">pour <span class="token"><span class="sr-only">Budget par mois</span>
+            <select id="sBudget">
+              <option value="0">tout budget</option>
+              <option value="60000">60 000 FCFA</option>
+              <option value="90000">90 000 FCFA</option>
+              <option value="130000">130 000 FCFA</option>
+            </select></span></span>
+          <span class="nobr">par mois,</span>
+          <span class="nobr">dispo <span class="token"><span class="sr-only">Disponibilité</span>
+            <select id="sDispo">
+              <option value="9">peu importe</option>
+              <option value="0">maintenant</option>
+              <option value="1">ce mois-ci</option>
+              <option value="2">le mois prochain</option>
+            </select></span>.</span>
+        </p>
+        <div class="phrase__actions">
+          <a href="#annonces" class="btn btn--blue btn--lg" id="seeBtn"><span>Voir les <strong id="count">6</strong> <span id="countWord">annonces</span></span><i data-lucide="arrow-down"></i></a>
+        </div>
+        <ul class="trust" aria-label="Pourquoi Coloc">
+          <li><i data-lucide="user-round-check"></i> Inscription gratuite</li>
+          <li><img src="assets/wave.png" alt="" width="18" height="18" loading="lazy"> Paiement Wave</li>
+          <li><i data-lucide="circle-check"></i> En ligne dès le paiement</li>
+        </ul>
+      </form>
+
+    </div>
+  </section>
+
+  <!-- ============ ANNONCES ============ -->
+  <section class="results" id="annonces" aria-labelledby="resTitle">
+    <div class="wrap">
+      <div class="results__bar" id="nouveautes">
+        <h2 class="results__title" id="resTitle"><span id="resCount">6</span> <span id="resWord">annonces</span></h2>
+        <div class="kinds" role="radiogroup" aria-label="Type d’annonce">
+          <button role="radio" aria-checked="true" data-kind="all">Tout</button>
+          <button role="radio" aria-checked="false" data-kind="logement">Logements</button>
+          <button role="radio" aria-checked="false" data-kind="recherche">Colocataires</button>
+        </div>
+        <div class="sort" role="radiogroup" aria-label="Trier">
+          <button role="radio" aria-checked="true" data-sort="recent">Plus récentes</button>
+          <button role="radio" aria-checked="false" data-sort="prix">Moins chères</button>
+        </div>
+      </div>
+      <div class="safety" role="note">
+        <span class="safety__ico"><i data-lucide="shield-alert"></i></span>
+        <p>Ne versez aucune somme d’argent à un agent immobilier ou à un propriétaire avant d’avoir visité le logement et vérifié les informations relatives à l’annonce.</p>
+      </div>
+      <div class="grid" id="grid" aria-busy="true"><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article></div>
+      <div class="empty" id="empty" hidden>
+        <p><strong>Rien pour l’instant ici.</strong> Activez les alertes, on vous écrit dès qu’une annonce sort.</p>
+        <div class="empty__actions">
+          <a href="#alertes" class="btn btn--wa btn--sm">Me prévenir sur WhatsApp</a>
+          <button class="btn btn--ghost btn--sm" id="clear" type="button">Voir tout Abidjan</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ALERTES WHATSAPP ============ -->
+  <section class="alerts" id="alertes" aria-labelledby="alertTitle">
+    <div class="wrap alerts__grid">
+      <div class="alerts__copy">
+        <h2 class="h2" id="alertTitle">Les nouvelles chambres, <br>dès qu’elles sortent.</h2>
+        <p class="alerts__lead">Inscrivez-vous par WhatsApp. Vous recevez chaque nouvelle annonce de votre quartier, jour et nuit, avec un lien direct vers la page des nouveautés.</p>
+        <form class="alerts__form" id="alertForm" novalidate>
+          <label class="sr-only" for="phone">Votre numéro WhatsApp</label>
+          <div class="phone">
+            <span class="phone__prefix">+225</span>
+            <input id="phone" type="tel" inputmode="numeric" placeholder="07 00 00 00 00" autocomplete="tel-national" aria-describedby="phoneMsg">
+          </div>
+          <button class="btn btn--wa" type="submit"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa"/></svg>Recevoir les annonces</button>
+        </form>
+        <p class="form-msg" id="phoneMsg" role="status">Gratuit. Un message « STOP » suffit pour arrêter.</p>
+      </div>
+
+      <div class="chat" aria-hidden="true">
+        <div class="chat__head"><img src="assets/coloc-mark.webp" alt="" width="40" height="40" loading="lazy" decoding="async"><span><strong>Coloc</strong><small>en ligne</small></span></div>
+        <div class="chat__body">
+          <p class="bubble bubble--in" style="--d:0">Nouvelle chambre à <b>Riviera</b> 🏠<br>100 000 FCFA / pers. · dispo maintenant<br><u>coloc.ci/nouveautes</u><time>06:42</time></p>
+          <p class="bubble bubble--in" style="--d:1">Nouvelle chambre à <b>Cocody</b> 🏠<br>120 000 FCFA / pers. · 2 places<br><u>coloc.ci/nouveautes</u><time>23:15</time></p>
+          <p class="bubble bubble--out" style="--d:2">Je veux visiter celle de Cocody 🙏<time>23:16</time></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============ FOOTER ============ -->
+<footer class="footer" id="proprietaires">
+  <div class="wrap footer__owner">
+    <p>Un logement à louer, ou vous cherchez des colocataires&nbsp;? <br class="hide-sm">Publiez votre annonce dès 1&nbsp;000&nbsp;F, en ligne tout de suite.</p>
+    <button class="btn btn--light" type="button" data-publish>Publier une annonce <i data-lucide="arrow-right"></i></button>
+  </div>
+  <div class="wrap footer__legal">
+    <p><i data-lucide="info"></i><span>Coloc est une plateforme de mise en relation entre propriétaires et personnes à la recherche d’un logement. Elle facilite les échanges entre les deux parties, mais n’intervient pas directement dans les transactions, les paiements ou la conclusion des contrats de location. À ce titre, Coloc ne saurait être tenue responsable des litiges, engagements ou transactions conclus directement entre les utilisateurs.</span></p>
+  </div>
+  <div class="wrap footer__base">
+    <img src="assets/coloc-logo-light.webp" alt="Coloc" width="140" height="32" loading="lazy" decoding="async">
+    <nav aria-label="Informations légales">
+      <a href="#" data-help>Service client</a>
+      <a href="conditions.html">Conditions d’utilisation</a>
+      <a href="confidentialite.html">Confidentialité</a>
+      <a href="mentions-legales.html">Mentions légales</a>
+    </nav>
+    <span>© 2026 · Abidjan</span>
+  </div>
+</footer>
+
+<!-- ============ FICHE APPARTEMENT + VISITE PHOTOS ============ -->
+<dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">
+  <div class="sheet__inner">
+    <div class="seeker" id="seeker" hidden>
+      <span class="seeker__avatar" id="skAvatar">A</span>
+      <p class="seeker__name" id="skName"></p>
+      <p class="seeker__want" id="skWant"></p>
+      <ul class="seeker__chips" id="skChips"></ul>
+    </div>
+    <div class="tour" id="tour">
+      <div class="tour__stage" id="stage">
+        <div class="tour__track" id="track"></div>
+        <span class="tour__room" id="room">Salon</span>
+        <span class="tour__index" id="index">1 / 5</span>
+        <button class="tour__nav tour__nav--prev" id="prev" type="button" aria-label="Photo précédente"><i data-lucide="chevron-left"></i></button>
+        <button class="tour__nav tour__nav--next" id="next" type="button" aria-label="Photo suivante"><i data-lucide="chevron-right"></i></button>
+      </div>
+      <div class="tour__thumbs" id="thumbs" role="tablist" aria-label="Pièces"></div>
+    </div>
+
+    <div class="info">
+      <button class="sheet__close" id="close" type="button" aria-label="Fermer"><i data-lucide="x"></i></button>
+      <p class="info__place"><i data-lucide="map-pin"></i><span id="sPlace"></span></p>
+      <h2 class="info__title" id="sheetTitle"></h2>
+      <div class="info__badges"><span id="sStatus"></span><span class="info__verified" id="sVerified"></span></div>
+
+      <div class="price">
+        <div class="price__head">
+          <div><span class="price__big" id="sPer"></span><span class="price__unit" id="sUnit">FCFA / pers. / mois</span></div>
+          <span class="price__split" id="sSplit"></span>
+        </div>
+        <dl class="price__rows" id="sRows"></dl>
+      </div>
+
+      <p class="info__desc" id="sDesc"></p>
+
+      <h3 class="info__h" id="sAmenH">Dans l’appartement</h3>
+      <ul class="amen" id="sAmen"></ul>
+
+      <h3 class="info__h">Autour</h3>
+      <ul class="near" id="sNear"></ul>
+
+      <div class="contact" id="sContact" hidden>
+        <h3 class="info__h">Contact de l’annonceur</h3>
+        <p class="contact__who" id="sWho"></p>
+        <div class="contact__actions">
+          <a class="btn btn--wa" id="contactWa" href="#" target="_blank" rel="noopener"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa"/></svg>Écrire sur WhatsApp</a>
+          <a class="btn btn--ghost" id="visitWa" href="#" target="_blank" rel="noopener"><i data-lucide="calendar-check"></i> Demander une visite</a>
+        </div>
+      </div>
+
+      <section class="resa" id="sResa" hidden aria-labelledby="resaTitle"></section>
+
+      <div class="safety safety--sm" role="note">
+        <span class="safety__ico"><i data-lucide="shield-alert"></i></span>
+        <p>Ne versez aucune somme d’argent à un agent immobilier ou à un propriétaire avant d’avoir visité le logement et vérifié les informations relatives à l’annonce.</p>
+      </div>
+      <p class="role-note">Coloc est une plateforme de mise en relation entre propriétaires et personnes à la recherche d’un logement. Elle facilite les échanges entre les deux parties, mais n’intervient pas directement dans les transactions, les paiements ou la conclusion des contrats de location. À ce titre, Coloc ne saurait être tenue responsable des litiges, engagements ou transactions conclus directement entre les utilisateurs.</p>
+
+      <p class="pass-note" id="passNote"></p>
+      <div class="info__cta">
+        <button class="btn btn--dark btn--lg" id="visitBtn" type="button"><i data-lucide="lock-keyhole-open"></i> <span id="visitLabel">Visiter ou contacter · 1&nbsp;000&nbsp;F</span></button>
+        <button class="btn btn--ghost btn--lg" id="shareBtn" type="button" aria-label="Partager l’annonce"><i data-lucide="share-2"></i></button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ PUBLIER UNE ANNONCE ============ -->
+<dialog class="modal" id="publish" aria-labelledby="pubTitle">
+  <form class="modal__inner" id="pubForm" novalidate>
+    <header class="modal__head">
+      <div>
+        <p class="modal__step" id="pubStep">Nouvelle annonce</p>
+        <h2 class="modal__title" id="pubTitle">Publier une annonce</h2>
+      </div>
+      <button class="icon-btn" type="button" id="pubClose" aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+
+    <div class="modal__body pub" data-step="1">
+      <fieldset class="pub__sec">
+        <legend class="pub__h"><span>1</span>Vous êtes</legend>
+        <div class="who">
+          <label class="who__opt"><input type="radio" name="role" value="proprietaire" checked><span><i data-lucide="key-round"></i><strong>Propriétaire</strong><small>Je mets un logement en location</small></span></label>
+          <label class="who__opt"><input type="radio" name="role" value="locataire"><span><i data-lucide="users"></i><strong>Je cherche des colocataires</strong><small>Pour louer un logement ensemble</small></span></label>
+        </div>
+      </fieldset>
+
+      <section class="pub__sec" data-for="proprietaire" aria-labelledby="pubOwn1">
+        <h3 class="pub__h" id="pubOwn1"><span>2</span>Le logement</h3>
+        <label class="field">
+          <span>Titre de l’annonce</span>
+          <input name="title" maxlength="60" placeholder="Ex. Studio meublé à Riviera 3" required>
+        </label>
+        <fieldset class="field">
+          <legend>Type de logement</legend>
+          <div class="checks checks--radio">
+            <label><input type="radio" name="type" value="Studio"><span><i data-lucide="square"></i>Studio</span></label>
+            <label><input type="radio" name="type" value="Chambre"><span><i data-lucide="bed-double"></i>Chambre</span></label>
+            <label><input type="radio" name="type" value="Appartement" checked><span><i data-lucide="building"></i>Appartement</span></label>
+            <label><input type="radio" name="type" value="Villa"><span><i data-lucide="house"></i>Villa</span></label>
+            <label><input type="radio" name="type" value="Duplex"><span><i data-lucide="layers"></i>Duplex</span></label>
+          </div>
+        </fieldset>
+        <label class="field" id="piecesField">
+          <span>Nombre de pièces</span>
+          <select name="pieces"><option value="2">2 pièces</option><option value="3" selected>3 pièces</option><option value="4">4 pièces</option><option value="5">5 pièces</option><option value="6">6 pièces et +</option></select>
+        </label>
+        <fieldset class="field">
+          <legend>Équipements</legend>
+          <div class="checks">
+            <label><input type="checkbox" name="tags" value="meuble"><span><i data-lucide="sofa"></i>Meublé</span></label>
+            <label><input type="checkbox" name="tags" value="clim"><span><i data-lucide="snowflake"></i>Climatisation</span></label>
+            <label><input type="checkbox" name="tags" value="internet"><span><i data-lucide="wifi"></i>Internet</span></label>
+            <label><input type="checkbox" name="tags" value="parking"><span><i data-lucide="car"></i>Parking</span></label>
+            <label><input type="checkbox" name="tags" value="cuisine"><span><i data-lucide="cooking-pot"></i>Cuisine équipée</span></label>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="pub__sec" data-for="locataire" aria-labelledby="pubSk1" hidden>
+        <h3 class="pub__h" id="pubSk1"><span>2</span>Votre recherche</h3>
+        <label class="field">
+          <span>Titre de l’annonce</span>
+          <input name="titleSk" maxlength="60" placeholder="Ex. Étudiante cherche 2 colocataires à Cocody">
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>Logement souhaité</span>
+            <select name="wantType"><option>Appartement</option><option>Villa</option><option>Duplex</option><option>Maison</option><option value="">Peu importe</option></select>
+          </label>
+          <label class="field">
+            <span>Taille souhaitée</span>
+            <select name="wantPieces"><option value="2">2 pièces</option><option value="3" selected>3 pièces</option><option value="4">4 pièces</option><option value="5">5 pièces et +</option></select>
+          </label>
+        </div>
+      </section>
+
+      <section class="pub__sec" aria-labelledby="pubWhere">
+        <h3 class="pub__h" id="pubWhere"><span>3</span><b data-own>Adresse du logement</b><b data-sk hidden>Où voulez-vous habiter&nbsp;?</b></h3>
+        <div class="field-row">
+          <label class="field">
+            <span>Ville</span>
+            <select name="ville" required><option value="">Choisir…</option><option>Abidjan</option><option>Abengourou</option><option>Aboisso</option><option>Adzopé</option><option>Agboville</option><option>Assinie</option><option>Bondoukou</option><option>Bonoua</option><option>Bouaflé</option><option>Bouaké</option><option>Boundiali</option><option>Dabou</option><option>Daloa</option><option>Daoukro</option><option>Dimbokro</option><option>Divo</option><option>Duékoué</option><option>Ferkessédougou</option><option>Gagnoa</option><option>Grand-Bassam</option><option>Guiglo</option><option>Issia</option><option>Jacqueville</option><option>Katiola</option><option>Korhogo</option><option>Man</option><option>Odienné</option><option>San-Pédro</option><option>Sassandra</option><option>Sinfra</option><option>Soubré</option><option>Séguéla</option><option>Tiassalé</option><option>Touba</option><option>Toumodi</option><option>Yamoussoukro</option></select>
+          </label>
+          <label class="field" id="communeField">
+            <span>Commune</span>
+            <select name="commune"><option value="">Choisir…</option><option>Abobo</option><option>Adjamé</option><option>Anyama</option><option>Attécoubé</option><option>Bingerville</option><option>Cocody</option><option>Koumassi</option><option>Marcory</option><option>Plateau</option><option>Port-Bouët</option><option>Songon</option><option>Treichville</option><option>Yopougon</option></select>
+          </label>
+        </div>
+        <label class="field">
+          <span>Quartier <small>(facultatif)</small></span>
+          <input name="quartier" maxlength="40" placeholder="Ex. Riviera 2, Angré 8ᵉ tranche, Zone 4…">
+        </label>
+      </section>
+
+      <section class="pub__sec" data-for="proprietaire" aria-labelledby="pubOwn2">
+        <h3 class="pub__h" id="pubOwn2"><span>4</span>Loyer et conditions</h3>
+        <label class="field">
+          <span>Loyer mensuel</span>
+          <div class="suffix"><input name="loyer" type="text" inputmode="numeric" placeholder="150 000"><em>FCFA / mois</em></div>
+        </label>
+        <div class="field-row field-row--3">
+          <label class="field">
+            <span>Caution</span>
+            <select name="caution"><option value="0">Aucune</option><option value="1">1 mois</option><option value="2" selected>2 mois</option><option value="3">3 mois</option></select>
+          </label>
+          <label class="field">
+            <span>Avance</span>
+            <select name="avance"><option value="0">Aucune</option><option value="1">1 mois</option><option value="2" selected>2 mois</option><option value="3">3 mois</option></select>
+          </label>
+          <label class="field">
+            <span>Disponible</span>
+            <select name="dispo"><option value="0">Maintenant</option><option value="1">Ce mois-ci</option><option value="2">Le mois prochain</option></select>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <label class="switch"><input type="checkbox" name="coloc"><span class="switch__ui" aria-hidden="true"></span><span><strong>Colocation acceptée</strong><small>Plusieurs personnes peuvent louer ensemble</small></span></label>
+          <label class="field field--inline" id="occField" hidden>
+            <span>Jusqu’à</span>
+            <select name="occupants"><option value="2">2 personnes</option><option value="3" selected>3 personnes</option><option value="4">4 personnes</option><option value="5">5 personnes</option><option value="6">6 personnes</option></select>
+          </label>
+        </div>
+        <p class="calc" id="calc" aria-live="polite">Renseignez le loyer pour voir le montant à l’entrée.</p>
+      </section>
+
+      <section class="pub__sec" data-for="locataire" aria-labelledby="pubSk2" hidden>
+        <h3 class="pub__h" id="pubSk2"><span>4</span>Budget et colocataires</h3>
+        <div class="field-row">
+          <label class="field">
+            <span>Budget max par personne</span>
+            <div class="suffix"><input name="budget" type="text" inputmode="numeric" placeholder="80 000"><em>FCFA / mois</em></div>
+          </label>
+          <label class="field">
+            <span>Colocataires recherchés</span>
+            <select name="besoin"><option value="1">1 personne</option><option value="2" selected>2 personnes</option><option value="3">3 personnes</option><option value="4">4 personnes</option></select>
+          </label>
+        </div>
+        <label class="field">
+          <span>Emménagement</span>
+          <select name="dispoSk"><option value="0">Dès maintenant</option><option value="1">Ce mois-ci</option><option value="2">Le mois prochain</option></select>
+        </label>
+        <p class="calc" id="calcSk" aria-live="polite">Indiquez votre budget pour estimer le loyer total visé.</p>
+      </section>
+
+      <section class="pub__sec" data-for="locataire" aria-labelledby="pubSk3" hidden>
+        <h3 class="pub__h" id="pubSk3"><span>5</span>Votre profil</h3>
+        <div class="field-row">
+          <label class="field">
+            <span>Votre âge</span>
+            <input name="age" type="text" inputmode="numeric" maxlength="2" placeholder="24">
+          </label>
+          <label class="field">
+            <span>Activité</span>
+            <select name="activite"><option>Étudiant(e)</option><option>Salarié(e)</option><option>Entrepreneur(e)</option><option>Autre</option></select>
+          </label>
+        </div>
+        <fieldset class="field">
+          <legend>Vos habitudes</legend>
+          <div class="checks">
+            <label><input type="checkbox" name="habits" value="nonfumeur"><span><i data-lucide="cigarette-off"></i>Non-fumeur</span></label>
+            <label><input type="checkbox" name="habits" value="calme"><span><i data-lucide="moon"></i>Calme</span></label>
+            <label><input type="checkbox" name="habits" value="ordonne"><span><i data-lucide="sparkles"></i>Ordonné(e)</span></label>
+            <label><input type="checkbox" name="habits" value="cuisine"><span><i data-lucide="chef-hat"></i>Aime cuisiner</span></label>
+            <label><input type="checkbox" name="habits" value="sport"><span><i data-lucide="dumbbell"></i>Sportif(ve)</span></label>
+          </div>
+        </fieldset>
+        <label class="field">
+          <span>Vous cherchez plutôt</span>
+          <select name="genre"><option value="">Peu importe</option><option>Des femmes</option><option>Des hommes</option></select>
+        </label>
+      </section>
+
+      <section class="pub__sec" aria-labelledby="pubMedia">
+        <h3 class="pub__h" id="pubMedia"><span>5</span><b data-own>Photos et description</b><b data-sk hidden>Photo et présentation</b></h3>
+        <div class="field">
+          <span class="field__label"><b data-own>Photos du logement</b><b data-sk hidden>Photo <small>(facultatif)</small></b> <small id="photoCount">(1 à 10 photos, idéalement une par pièce)</small></span>
+          <div class="uploads" id="uploads">
+            <label class="upload">
+              <input type="file" id="pubPhotos" accept="image/*" multiple>
+              <i data-lucide="image-plus"></i><span>Ajouter</span>
+            </label>
+          </div>
+        </div>
+        <label class="field">
+          <span><b data-own>Description</b><b data-sk hidden>Présentez-vous</b> <small id="descCount">0 / 400</small></span>
+          <textarea name="desc" rows="4" maxlength="400" placeholder="L’état du logement, l’ambiance du quartier, les règles…"></textarea>
+        </label>
+      </section>
+
+      <section class="pub__sec" aria-labelledby="pubMe" id="pubMeSec">
+        <h3 class="pub__h" id="pubMe"><span>6</span>Vos coordonnées</h3>
+        <div class="account-box" id="accountBox"></div>
+        <div class="field-row" id="meFields">
+          <label class="field">
+            <span>Votre prénom</span>
+            <input name="prenom" maxlength="30" autocomplete="given-name" placeholder="Ex. Aïcha" required>
+          </label>
+          <label class="field">
+            <span>Votre numéro WhatsApp</span>
+            <div class="phone"><span class="phone__prefix">+225</span><input name="tel" type="tel" inputmode="numeric" placeholder="07 00 00 00 00" autocomplete="tel-national" required></div>
+          </label>
+        </div>
+      </section>
+
+      <p class="consent">Votre annonce est mise en ligne dès que le paiement est confirmé, pour 30 jours renouvelables. Un crédit n’est décompté qu’au moment de la publication. En publiant, vous acceptez les <a href="conditions.html" target="_blank">conditions d’utilisation</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
+      <p class="form-msg is-error" id="pubErr" role="alert"></p>
+    </div>
+
+    <p class="modal__sub" id="subNote" hidden></p>
+
+    <footer class="modal__foot">
+      <div class="pub__leave" id="pubLeave" hidden>
+        <p><strong>Quitter sans publier&nbsp;?</strong> Les informations saisies seront perdues.</p>
+        <button class="btn btn--ghost btn--sm" type="button" id="pubStay">Continuer</button>
+        <button class="btn btn--dark btn--sm" type="button" id="pubQuit">Quitter</button>
+      </div>
+      <button class="btn btn--dark" type="submit" id="pubNext">Continuer <i data-lucide="arrow-right"></i></button>
+    </footer>
+  </form>
+</dialog>
+
+<template id="helpTpl">
+  <div class="help">
+    <p class="help__intro"><strong>Service client Coloc</strong> · 7j/7, de 8 h à 20 h. On répond en moins d’une heure en journée.</p>
+    <div class="help__channels">
+      <a href="#" class="channel" data-wa="help">
+        <span class="channel__ico channel__ico--wa"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa"/></svg></span>
+        <span><strong>WhatsApp</strong><small>Le plus rapide</small></span>
+        <i data-lucide="arrow-up-right"></i>
+      </a>
+      <a href="mailto:support@coloc.ci" class="channel">
+        <span class="channel__ico"><i data-lucide="mail"></i></span>
+        <span><strong>support@coloc.ci</strong><small>Réponse sous 24 h</small></span>
+        <i data-lucide="arrow-up-right"></i>
+      </a>
+      <a href="#" class="channel" data-wa="report">
+        <span class="channel__ico channel__ico--alert"><i data-lucide="flag"></i></span>
+        <span><strong>Signaler une annonce</strong><small>Arnaque, fausses photos, annonce déjà louée</small></span>
+        <i data-lucide="arrow-up-right"></i>
+      </a>
+    </div>
+    <h3 class="info__h">Questions fréquentes</h3>
+    <div class="faq-mini">
+      <details><summary>Comment fonctionnent les contacts&nbsp;?<i data-lucide="plus"></i></summary><p>Le pack découverte (1&nbsp;000&nbsp;F) donne 3 contacts d’annonceurs au choix ; le pass semaine (2&nbsp;500&nbsp;F) donne des contacts illimités pendant 7 jours. Vous ne payez jamais deux fois le même annonceur : une fois son contact débloqué, toutes ses annonces le sont.</p></details>
+      <details><summary>J’ai payé mais je ne vois pas le contact<i data-lucide="plus"></i></summary><p>Rouvrez l’annonce : le contact s’affiche sous le prix. S’il n’apparaît toujours pas, écrivez-nous sur WhatsApp avec le numéro Wave utilisé, on vérifie le paiement immédiatement.</p></details>
+      <details><summary>Puis-je être remboursé&nbsp;?<i data-lucide="plus"></i></summary><p>Oui si l’annonce se révèle frauduleuse ou était déjà louée au moment de votre paiement : signalez-la sous 7 jours, nous vous remboursons sur votre compte Wave.</p></details>
+      <details><summary>Quand mon annonce est-elle en ligne&nbsp;?<i data-lucide="plus"></i></summary><p>Tout de suite : dès que le paiement est confirmé, l’annonce est publiée pour 30 jours, renouvelables depuis votre compte. Le crédit n’est décompté qu’au moment de la publication ; si une annonce est refusée par la modération, il vous est restitué.</p></details>
+      <details><summary>L’inscription est-elle payante&nbsp;?<i data-lucide="plus"></i></summary><p>Non, l’inscription est gratuite. Vous ne payez que pour publier une annonce ou pour contacter des annonceurs.</p></details>
+      <details><summary>Comment supprimer mon compte&nbsp;?<i data-lucide="plus"></i></summary><p>Écrivez-nous sur WhatsApp ou à support@coloc.ci. Vos annonces et vos données sont supprimées sous 30 jours, sauf obligation légale de conservation.</p></details>
+    </div>
+    <nav class="help__legal" aria-label="Informations légales">
+      <a href="conditions.html">Conditions d’utilisation</a>
+      <a href="confidentialite.html">Confidentialité</a>
+      <a href="mentions-legales.html">Mentions légales</a>
+    </nav>
+  </div>
+</template>
+
+<!-- ============ SERVICE CLIENT ============ -->
+<dialog class="modal modal--sm" id="help" aria-labelledby="helpTitle">
+  <div class="modal__inner">
+    <header class="modal__head">
+      <div>
+        <p class="modal__step">On est là pour vous</p>
+        <h2 class="modal__title" id="helpTitle">Service client</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+    <div class="modal__body" id="helpBody"></div>
+  </div>
+</dialog>
+
+<!-- ============ INSCRIPTION GRATUITE / CONNEXION ============ -->
+<dialog class="modal modal--sm signup" id="signup" aria-labelledby="suTitle">
+  <form class="modal__inner" id="suForm" novalidate>
+    <header class="modal__head">
+      <div>
+        <p class="modal__step" id="suStep">100 % gratuit</p>
+        <h2 class="modal__title" id="suTitle">Créer mon compte</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+    <div class="modal__body">
+      <div class="seg-switch" role="tablist" aria-label="Inscription ou connexion">
+        <button type="button" role="tab" aria-selected="true" data-su="new">Inscription</button>
+        <button type="button" role="tab" aria-selected="false" data-su="login">J’ai déjà un compte</button>
+      </div>
+      <p class="su-reason" id="suReason" hidden></p>
+      <div class="su-new">
+        <fieldset class="field">
+          <legend>Vous êtes</legend>
+          <div class="checks checks--radio su-roles">
+            <label><input type="radio" name="suRole" value="cherche" checked><span><i data-lucide="search"></i>Je cherche un logement</span></label>
+            <label><input type="radio" name="suRole" value="locataire"><span><i data-lucide="users"></i>Je cherche des colocataires</span></label>
+            <label><input type="radio" name="suRole" value="proprietaire"><span><i data-lucide="key-round"></i>Propriétaire</span></label>
+          </div>
+        </fieldset>
+        <label class="field">
+          <span>Votre prénom</span>
+          <input name="suPrenom" maxlength="30" autocomplete="given-name" placeholder="Ex. Aïcha">
+        </label>
+      </div>
+      <label class="field">
+        <span>Votre numéro WhatsApp</span>
+        <div class="phone"><span class="phone__prefix">+225</span><input name="suTel" type="tel" inputmode="numeric" placeholder="07 00 00 00 00" autocomplete="tel-national"></div>
+      </label>
+      <ul class="su-perks">
+        <li><i data-lucide="check"></i> Inscription gratuite, sans mot de passe</li>
+        <li><i data-lucide="check"></i> Un code à 6 chiffres sur WhatsApp pour confirmer</li>
+        <li><i data-lucide="check"></i> Vous payez seulement pour publier ou contacter</li>
+      </ul>
+      <p class="consent su-new">En créant un compte, vous acceptez les <a href="conditions.html" target="_blank">conditions d’utilisation</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
+      <p class="form-msg is-error" id="suErr" role="alert"></p>
+    </div>
+    <footer class="modal__foot">
+      <button class="btn btn--dark btn--block" type="submit" id="suOk">Recevoir mon code <i data-lucide="arrow-right"></i></button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ MON COMPTE ============ -->
+<dialog class="drawer" id="account" aria-labelledby="accTitle">
+  <div class="drawer__inner">
+    <header class="drawer__head">
+      <img src="assets/coloc-logo.webp" alt="Coloc" class="drawer__logo" width="110" height="25" loading="lazy" decoding="async">
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+    <div class="drawer__body">
+      <section class="profile">
+        <span class="profile__avatar" id="accAvatar" aria-hidden="true">A</span>
+        <div class="profile__id">
+          <h2 class="profile__name" id="accTitle">Bonjour</h2>
+          <p class="profile__tel" id="accTel"></p>
+          <p class="profile__since" id="accSince"></p>
+        </div>
+      </section>
+
+      <section class="plan-card" id="accPlan"></section>
+
+      <dl class="stats">
+        <div><dt>Annonces publiées</dt><dd id="accCountMine">0</dd></div>
+        <div><dt>Contacts disponibles</dt><dd id="accCountContacts">0</dd></div>
+      </dl>
+
+      <div class="tabs" role="tablist" aria-label="Mon espace">
+        <button role="tab" aria-selected="true" aria-controls="tabMine" id="tMine" type="button">Mes annonces</button>
+        <button role="tab" aria-selected="false" aria-controls="tabContacts" id="tContacts" type="button">Contacts</button>
+        <button role="tab" aria-selected="false" aria-controls="tabHelp" id="tHelp" type="button">Aide</button>
+      </div>
+      <div class="tabpanel" role="tabpanel" id="tabMine" aria-labelledby="tMine"></div>
+      <div class="tabpanel" role="tabpanel" id="tabContacts" aria-labelledby="tContacts" hidden></div>
+      <div class="tabpanel" role="tabpanel" id="tabHelp" aria-labelledby="tHelp" hidden></div>
+    </div>
+    <footer class="drawer__foot">
+      <button class="btn btn--ghost" type="button" id="logout"><i data-lucide="log-out"></i> Se déconnecter</button>
+      <button class="btn btn--dark" type="button" data-publish><i data-lucide="plus"></i> Nouvelle annonce</button>
+    </footer>
+  </div>
+</dialog>
+
+<!-- ============ VÉRIFICATION WHATSAPP ============ -->
+<dialog class="modal modal--sm" id="otp" aria-labelledby="otpTitle">
+  <form class="modal__inner" id="otpForm" novalidate>
+    <header class="modal__head">
+      <div>
+        <p class="modal__step">Vérification du numéro</p>
+        <h2 class="modal__title" id="otpTitle">Entrez le code reçu</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+    <div class="modal__body">
+      <p class="otp__lead">Nous avons envoyé un code à 6 chiffres sur WhatsApp au <strong id="otpTel"></strong>.</p>
+      <div class="otp__boxes" id="otpBoxes" role="group" aria-label="Code à 6 chiffres">
+        <input inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Chiffre 1">
+        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 2">
+        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 3">
+        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 4">
+        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 5">
+        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 6">
+      </div>
+      <p class="form-msg is-error" id="otpErr" role="alert"></p>
+      <p class="otp__resend"><span id="otpTimer"></span> <button type="button" class="otp__link" id="otpResend" hidden>Renvoyer le code</button> · <button type="button" class="otp__link" id="otpChange">Modifier le numéro</button></p>
+      <p class="pay__demo" id="otpDemo"><i data-lucide="flask-conical"></i> <span>Mode démonstration : aucun message n’est envoyé. Votre code est <strong id="otpDemoCode"></strong>.</span></p>
+    </div>
+    <footer class="modal__foot">
+      <button class="btn btn--dark btn--block" type="submit" id="otpOk">Vérifier le numéro</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ PAIEMENT WAVE ============ -->
+<dialog class="modal modal--sm pay" id="pay" aria-labelledby="payTitle">
+  <form class="modal__inner" id="payForm" novalidate>
+    <header class="pay__top">
+      <p class="pay__kicker"><img src="assets/wave.png" alt="" width="20" height="20" loading="lazy"> Paiement Wave</p>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+
+    <div class="pay__view pay__main" data-pay="form">
+      <h2 class="pay__title" id="payTitle">Choisissez votre pack</h2>
+      <p class="pay__lead" id="payLead"></p>
+      <div class="offers" id="payOffers" role="radiogroup" aria-labelledby="payTitle"></div>
+      <label class="field pay__field">
+        <span>Votre numéro Wave</span>
+        <div class="phone"><span class="phone__prefix">+225</span><input id="payTel" type="tel" inputmode="numeric" placeholder="07 00 00 00 00" autocomplete="tel-national" required></div>
+      </label>
+      <p class="form-msg is-error" id="payErr" role="alert"></p>
+      <button class="btn btn--wave btn--block btn--lg" type="submit" id="payBtn"><span id="payBtnLabel">Payer 1 000 F</span></button>
+      <p class="pay__fine"><i data-lucide="lock"></i> Vous validez dans l’application Wave. <a href="conditions.html#tarifs" target="_blank">Conditions</a><span id="payDemo" hidden> · démo, aucun débit réel</span></p>
+    </div>
+
+    <div class="pay__view pay__wait" data-pay="wait" hidden>
+      <div class="phone-anim" aria-hidden="true">
+        <span class="phone-anim__ring"></span><span class="phone-anim__ring"></span>
+        <span class="phone-anim__body"><img src="assets/wave.png" alt="" loading="lazy"></span>
+      </div>
+      <p class="pay__wait-title" role="status">Validez dans Wave</p>
+      <p class="muted"><strong id="payWaitAmount">1 000 F</strong> demandés au <strong id="payWaitTel"></strong></p>
+      <div class="pay__bar" aria-hidden="true"><span></span></div>
+    </div>
+
+    <div class="pay__view pay__ok" data-pay="ok" hidden>
+      <div class="confetti" id="confetti" aria-hidden="true"></div>
+      <svg class="tick" viewBox="0 0 96 96" aria-hidden="true">
+        <circle class="tick__circle" cx="48" cy="48" r="42"/>
+        <path class="tick__check" d="M30 49 l12 12 l24 -26"/>
+      </svg>
+      <p class="pay__ok-title" role="status">Paiement réussi&nbsp;!</p>
+      <p class="pay__ok-amount" id="payOkAmount">1 000 F</p>
+      <p class="muted pay__ok-ref" id="payOkRef"></p>
+    </div>
+  </form>
+</dialog>
+
+<div class="picker" id="picker" role="dialog" aria-modal="false" hidden></div>
+<div class="picker-scrim" id="pickerScrim" hidden></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="wa" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z"/></symbol>
+</svg>
+
+<script src="assets/icons.js?v=1" defer></script>
+<script src="script.js?v=32" defer></script>
+</body>
+</html>
