@@ -1405,3 +1405,92 @@ body.menu-open .menu__card:nth-child(2) { transition-delay: .38s; }
   .legal__table th, .legal__table td { padding: .6rem .55rem; min-width: 7rem; }
   .legal__table td:last-child { min-width: 11rem; }
 }
+
+/* ========== v19 · Mouvement et toucher ==========
+   Principes : tout ce qui se presse répond (scale .97, 160 ms) ; les fenêtres s'ouvrent vite (≤ 340 ms,
+   courbe « tiroir ») ; les effets de survol qui bougent sont réservés à la souris ; les entrées
+   décoratives raccourcies. On utilise la propriété `scale`, qui se cumule aux `transform` existants. */
+:root {
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  --press: .97;
+}
+
+/* 1 · Retour au toucher sur tout ce qui se presse */
+.btn { transition: transform .2s var(--ease-out), background-color .2s, box-shadow .2s var(--ease-out), scale .16s var(--ease-out); }
+.icon-btn, .sheet__close, .pk-x { transition: background-color .2s, transform .25s var(--ease-out), scale .16s var(--ease-out); }
+.burger { transition: border-color .2s, background-color .2s, scale .16s var(--ease-out); }
+.avatar-btn { transition: transform .2s var(--ease-out), box-shadow .2s, scale .16s var(--ease-out); }
+.card__open, .kinds button, .sort button, .seg-switch button, .tabs button, .checks span, .offer,
+.who__opt > span, .upload, .pk-opt, .pk-pill, .menu__help, .nav__link, .row__btn {
+  transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, scale .16s var(--ease-out);
+}
+.token__btn { transition: transform .3s var(--ease-out), box-shadow .3s var(--ease-out), background-color .2s, scale .16s var(--ease-out); }
+.tour__nav { transition: transform .2s var(--ease-out), opacity .2s, scale .16s var(--ease-out); }
+.row__go, .channel { transition: background-color .2s, border-color .2s, transform .2s var(--ease-out), scale .16s var(--ease-out); }
+.card__media, .thumb, .vit { transition: scale .2s var(--ease-out); }
+
+:is(.btn, .icon-btn, .sheet__close, .pk-x, .burger, .avatar-btn, .card__open, .kinds button, .sort button,
+    .seg-switch button, .tabs button, .offer, .upload, .pk-opt, .pk-pill, .row__btn, .row__go, .channel,
+    .token__btn, .tour__nav, .thumb):active { scale: var(--press); }
+.checks label:active span, .who__opt:active > span { scale: .98; }
+.card__media:active { scale: .985; }                 /* grande surface : enfoncement plus discret */
+.btn:active { transform: none; }                     /* le scale suffit, sans annuler l'effet de survol en saccade */
+
+/* 2 · Survols qui bougent : souris uniquement (au doigt, ils restent « collés » après un tap) */
+@media (hover: none), (pointer: coarse) {
+  .btn:hover, .avatar-btn:hover, .channel:hover, .row__go:hover, .tour__nav:hover,
+  .icon-btn:hover, .sheet__close:hover, .pk-x:hover { transform: none; }
+  .btn:hover { box-shadow: none; }
+  .btn:hover svg.lucide-arrow-right, .btn:hover svg.lucide-arrow-down, .menu__nav a:hover svg { transform: none; }
+}
+
+/* 3 · Fenêtres : ouverture rapide, courbe « tiroir » (iOS) */
+@keyframes sheetIn { from { opacity: 0; transform: translateY(16px) scale(.985); } }
+.sheet[open] { animation: sheetIn .34s var(--ease-drawer); }
+.modal[open] { animation: sheetIn .3s var(--ease-drawer); }
+.drawer[open] { animation: drawerIn .34s var(--ease-drawer); }
+.sheet[open]::backdrop, .modal[open]::backdrop, .drawer[open]::backdrop { animation: fade .2s ease-out; }
+.sheet[open] .info > * { animation-duration: .32s; }
+.tabpanel { animation-duration: .25s; }
+.picker { transition: opacity .2s var(--ease-out), transform .26s var(--ease-out); }
+@media (max-width: 600px) { .picker, .picker[data-kind="lieu"] { transition: transform .34s var(--ease-drawer); } }
+.toast { transition: transform .32s var(--ease-out); }
+
+/* 4 · Menu : ouverture 500 ms, fermeture 320 ms (la sortie est toujours plus rapide) */
+.menu { transition: clip-path .32s var(--ease-in-out), visibility 0s .32s; }
+body.menu-open .menu { transition: clip-path .5s var(--ease-drawer); }
+.burger span { transition: transform .3s var(--ease-out), top .3s var(--ease-out); }
+.menu__nav a { transform: translateY(14px); transition: opacity .3s var(--ease-out), transform .4s var(--ease-out), color .2s, scale .16s var(--ease-out); }
+.menu__card { transition: opacity .3s var(--ease-out), transform .4s var(--ease-out), background-color .2s, scale .16s var(--ease-out); }
+.menu__card:active, .menu__nav a:active { scale: .98; }
+body.menu-open .menu__nav a:nth-child(1) { transition-delay: .08s; }
+body.menu-open .menu__nav a:nth-child(2) { transition-delay: .12s; }
+body.menu-open .menu__nav a:nth-child(3) { transition-delay: .16s; }
+body.menu-open .menu__card:nth-child(1) { transition-delay: .2s; }
+body.menu-open .menu__card:nth-child(2) { transition-delay: .24s; }
+.menu__foot { transition: opacity .3s .28s; }
+body:not(.menu-open) .menu__nav a, body:not(.menu-open) .menu__card, body:not(.menu-open) .menu__foot { transition-delay: 0s; transition-duration: .15s; }
+
+/* 5 · Listes et photos */
+.card { animation: cardIn .4s var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+  transition: box-shadow .25s var(--ease-out), transform .25s var(--ease-out), border-color .25s; }
+.card__media img { transition: transform .6s var(--ease-out), opacity .35s; }
+.tour__track { transition: transform .45s var(--ease-drawer); }
+.uploads figure { animation-duration: .25s; }
+
+/* 6 · Entrées du héros (une seule fois, au chargement) */
+.js .phrase__text { animation-duration: .7s; }
+.js .phrase__actions, .js .trust { animation-duration: .7s; }
+
+/* 7 · Mouvement réduit : on garde les fondus, on retire les déplacements */
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn, .icon-btn, .burger, .card__open, .offer, .token__btn, .card__media, .menu__card):active { scale: 1; }
+  .menu { clip-path: none !important; opacity: 0; transition: opacity .2s, visibility 0s .2s; }
+  body.menu-open .menu { opacity: 1; transition: opacity .2s; }
+  .menu__nav a, .menu__card { transform: none; }
+  .sheet[open], .modal[open], .drawer[open] { animation: fade .2s ease-out; }
+  .card { animation: fade .2s ease-out both; animation-delay: 0s; }
+  .tour__track { transition: none; }
+}
