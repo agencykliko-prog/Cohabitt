@@ -1,18 +1,18 @@
 document.documentElement.classList.add('js');
 
 /* ==========================================================
-   À RENSEIGNER : numéro WhatsApp officiel de Coloc
+   À RENSEIGNER : numéro WhatsApp officiel de Cohabitt
    (format international, sans + ni espaces, ex. "2250700000000").
    Tant qu'il est vide, WhatsApp s'ouvre et laisse choisir le contact.
    ========================================================== */
-const MONCOLOC_WHATSAPP = '';
+const COHABITT_WHATSAPP = '';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => new Intl.NumberFormat('fr-FR').format(Math.round(n)).replace(/ | /g, ' ');
 const icons = () => window.lucide && lucide.createIcons();
-const wa = text => `https://wa.me/${MONCOLOC_WHATSAPP}?text=${encodeURIComponent(text)}`;
+const wa = text => `https://wa.me/${COHABITT_WHATSAPP}?text=${encodeURIComponent(text)}`;
 const photo = (id, w = 900, h = 675) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&h=${h}&q=72`;
 const src = (p, w, h) => p.src || photo(p.id, w, h);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -174,7 +174,7 @@ function setMenu(open) {
   burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
   menu.setAttribute('aria-hidden', String(!open));
   menu.inert = !open;
-  logo.src = open ? 'assets/coloc-logo-light.webp' : 'assets/coloc-logo.webp';
+  logo.src = open ? 'assets/cohabitt-logo-light.webp' : 'assets/cohabitt-logo.webp';
   if (open) setTimeout(() => $('.menu__nav a').focus({ preventScroll: true }), 350);
 }
 menu.inert = true;
@@ -431,7 +431,7 @@ stage.addEventListener('pointerup', e => {
 });
 $('#shareBtn').addEventListener('click', async () => {
   const url = `${location.origin}${location.pathname}#${cur.id}`;
-  const data = { title: `${cur.title} · Coloc`, text: `${cur.title}, ${lieuCourt(cur)} · ${fmt(per(cur))} FCFA / pers.`, url };
+  const data = { title: `${cur.title} · Cohabitt`, text: `${cur.title}, ${lieuCourt(cur)} · ${fmt(per(cur))} FCFA / pers.`, url };
   try {
     if (navigator.share) await navigator.share(data);
     else { await navigator.clipboard.writeText(url); toast('Lien copié'); }
@@ -480,18 +480,18 @@ function renderContact() {
   if (typeof renderResa === 'function') renderResa();
   if (!open) return;
   // Annonces publiées sur le site : contact direct de l'annonceur.
-  // Annonces d'exemple : mise en relation via Coloc.
+  // Annonces d'exemple : mise en relation via Cohabitt.
   const direct = l.tel ? `https://wa.me/225${l.tel}?text=` : null;
   const msg = t => direct ? direct + encodeURIComponent(t) : wa(t);
   $('#sWho').innerHTML = l.tel
     ? `${esc(l.contact)}<small>+225 ${l.tel.replace(/(\d{2})(?=\d)/g, '$1 ')} · WhatsApp</small>`
-    : `${esc(l.contact || (isSeek(l) ? l.prenom : 'L’annonceur'))}<small>Mise en relation par Coloc sur WhatsApp</small>`;
+    : `${esc(l.contact || (isSeek(l) ? l.prenom : 'L’annonceur'))}<small>Mise en relation par Cohabitt sur WhatsApp</small>`;
   $('#contactWa').href = msg(isSeek(l)
-    ? `Bonjour ${l.prenom || ''}, j’ai vu votre annonce « ${l.title} » sur Coloc. Je cherche aussi une colocation, on en parle ?`
-    : `Bonjour, je vous contacte via Coloc pour l’annonce « ${l.title} » (${lieuCourt(l)}). Le logement est-il toujours disponible ?`);
+    ? `Bonjour ${l.prenom || ''}, j’ai vu votre annonce « ${l.title} » sur Cohabitt. Je cherche aussi une colocation, on en parle ?`
+    : `Bonjour, je vous contacte via Cohabitt pour l’annonce « ${l.title} » (${lieuCourt(l)}). Le logement est-il toujours disponible ?`);
   $('#visitWa').href = msg(isSeek(l)
-    ? `Bonjour ${l.prenom || ''}, on peut se rencontrer pour parler de la colocation (annonce Coloc « ${l.title} ») ?`
-    : `Bonjour, je souhaite visiter « ${l.title} » (${lieuCourt(l)}, annonce Coloc). Quand est-ce possible ?`);
+    ? `Bonjour ${l.prenom || ''}, on peut se rencontrer pour parler de la colocation (annonce Cohabitt « ${l.title} ») ?`
+    : `Bonjour, je souhaite visiter « ${l.title} » (${lieuCourt(l)}, annonce Cohabitt). Quand est-ce possible ?`);
   $('#visitWa').innerHTML = isSeek(l) ? '<i data-lucide="coffee"></i> Proposer une rencontre' : '<i data-lucide="calendar-check"></i> Demander une visite';
 }
 function unlockContact(l) {
@@ -569,7 +569,7 @@ $('#payOffers').addEventListener('keydown', e => {
 function confetti() {
   const box = $('#confetti');
   if (reduceMotion) { box.innerHTML = ''; return; }
-  const colors = ['#FB4D00', '#F0E89F', '#D2E8FF', '#42251D', '#1DC3F4', '#FFD6C2'];
+  const colors = ['#A9C632', '#E6D4A6', '#C8D2A6', '#1D2E1B', '#1DC3F4', '#E3EBBB'];
   box.innerHTML = Array.from({ length: 42 }, (_, i) => {
     const a = (i / 42) * Math.PI * 2 + Math.random() * .4;
     const d = 90 + Math.random() * 110;
@@ -1201,12 +1201,12 @@ $('#alertForm').addEventListener('submit', e => {
   const budget = +sB.value ? `jusqu’à ${fmt(+sB.value)} FCFA / mois` : 'tout budget';
   msg.className = 'form-msg is-ok';
   msg.textContent = 'Parfait ! Envoyez le message qui s’ouvre dans WhatsApp pour activer vos alertes.';
-  window.open(wa(`Bonjour Coloc, je veux recevoir les nouvelles annonces sur WhatsApp.\nMon numéro : +225 ${phone.value}\nQuartier : ${zone}\nBudget : ${budget}`), '_blank', 'noopener');
+  window.open(wa(`Bonjour Cohabitt, je veux recevoir les nouvelles annonces sur WhatsApp.\nMon numéro : +225 ${phone.value}\nQuartier : ${zone}\nBudget : ${budget}`), '_blank', 'noopener');
 });
 const WA_TEXT = {
-  owner: 'Bonjour Coloc, je souhaite publier une annonce de colocation.',
-  help: 'Bonjour Coloc, j’ai une question.',
-  report: 'Bonjour Coloc, je souhaite signaler une annonce. Lien ou titre de l’annonce : ',
+  owner: 'Bonjour Cohabitt, je souhaite publier une annonce de colocation.',
+  help: 'Bonjour Cohabitt, j’ai une question.',
+  report: 'Bonjour Cohabitt, je souhaite signaler une annonce. Lien ou titre de l’annonce : ',
 };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-wa]');
@@ -1268,7 +1268,7 @@ function suSet(mode) {
   $$('[data-su]', suDlg).forEach(b => b.setAttribute('aria-selected', String(b.dataset.su === mode)));
   $$('.su-new', suDlg).forEach(x => x.hidden = mode !== 'new');
   $('#suTitle').textContent = mode === 'new' ? 'Créer mon compte' : 'Me connecter';
-  $('#suStep').textContent = mode === 'new' ? 'Inscription 100 % gratuite' : 'Bon retour sur Coloc';
+  $('#suStep').textContent = mode === 'new' ? 'Inscription 100 % gratuite' : 'Bon retour sur Cohabitt';
   $('#suErr').textContent = '';
   $$('.is-invalid', suForm).forEach(x => x.classList.remove('is-invalid'));
 }

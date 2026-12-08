@@ -4,14 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Connexion — Centre de contrôle Coloc</title>
-  <meta name="theme-color" content="#42251D">
+  <title>Connexion — Centre de contrôle Cohabitt</title>
+  <meta name="theme-color" content="#1D2E1B">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="preconnect" href="https://api.fontshare.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=10">
-  <link rel="stylesheet" href="admin.css?v=10">
-  <script src="admin-auth.js?v=10"></script>
+  <link rel="stylesheet" href="styles.css?v=62">
+  <link rel="stylesheet" href="admin.css?v=20">
+  <script src="admin-auth.js?v=20"></script>
   <script>
     // Déjà connecté : direction le centre de contrôle
     if (COLOC_AUTH.session()) location.replace(new URLSearchParams(location.search).get('next') || 'admin.html');
@@ -21,17 +22,17 @@
 
 <main class="auth__wrap">
   <section class="auth__brand" aria-hidden="true">
-    <img src="assets/coloc-logo-light.png" alt="" width="150" height="34" class="auth__logo">
+    <img src="assets/cohabitt-logo-light.png" alt="" width="188" height="34" class="auth__logo">
     <div class="auth__brand-mid">
-      <img src="assets/coloc-mark.png" alt="" width="120" height="120" class="auth__mark">
+      <img src="assets/cohabitt-mark.png" alt="" width="120" height="120" class="auth__mark">
       <p class="auth__quote">Chaque annonce en ligne,<br>chaque colocataire rassuré.</p>
     </div>
-    <p class="auth__small">Centre de contrôle · accès réservé à l’équipe Coloc</p>
+    <p class="auth__small">Centre de contrôle · accès réservé à l’équipe Cohabitt</p>
   </section>
 
   <section class="auth__panel">
     <form class="auth__form" id="loginForm" novalidate>
-      <img src="assets/coloc-logo.png" alt="Coloc" width="130" height="30" class="auth__logo-sm">
+      <img src="assets/cohabitt-logo.png" alt="Cohabitt" width="166" height="30" class="auth__logo-sm">
       <h1 class="auth__title">Connexion</h1>
       <p class="auth__lead">Accédez au centre de contrôle avec votre compte administrateur.</p>
 
@@ -39,7 +40,7 @@
 
       <label class="field">
         <span>Adresse e-mail</span>
-        <input type="email" name="email" id="email" autocomplete="username" placeholder="prenom@coloc.ci" required>
+        <input type="email" name="email" id="email" autocomplete="username" placeholder="prenom@cohabitt.ci" required>
       </label>
 
       <label class="field">

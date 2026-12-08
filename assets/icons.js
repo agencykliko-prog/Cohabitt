@@ -1,4 +1,4 @@
-/* Icônes Lucide (ISC, lucide.dev) v0.469.0 — uniquement les icônes utilisées par Coloc.
+/* Icônes Lucide (ISC, lucide.dev) v0.469.0 — uniquement les icônes utilisées par Cohabitt.
    Remplace la bibliothèque complète (≈ 1 700 icônes) chargée depuis unpkg : plus léger, plus rapide,
    et sans dépendance à un serveur externe. Régénérer si de nouvelles icônes sont ajoutées. */
 (function () {

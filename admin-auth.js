@@ -1,5 +1,5 @@
 /* ==========================================================
-   Coloc — Accès au centre de contrôle (prototype)
+   Cohabitt — Accès au centre de contrôle (prototype)
 
    ATTENTION : cette protection fonctionne dans le navigateur.
    Elle empêche l'accès par simple curiosité, mais ne remplace pas
@@ -13,7 +13,7 @@
 const COLOC_AUTH = (() => {
   const SALT = '9e18353e038bb619ce839132e6476fc8';
   const ADMINS = [
-    { email: 'admin@coloc.ci', name: 'Kouadio D.', initials: 'KD', role: 'Administrateur', hash: '6d51abc66afb6242a4304196f71e6fd1a99b79524dbeb2411f346b6de5135b3b' },
+    { email: 'admin@cohabitt.ci', name: 'Kouadio D.', initials: 'KD', role: 'Administrateur', hash: '264703ddb04e4f830541c1939e9ee7d19fa5a4152791915c43f049fcdac9b548' },
   ];
   const SESSION_KEY = 'coloc_admin_session';
   const LOCK_KEY = 'coloc_admin_lock';

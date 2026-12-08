@@ -1,5 +1,5 @@
 /* ==========================================================
-   Coloc — Centre de contrôle (prototype)
+   Cohabitt — Centre de contrôle (prototype)
    Données de démonstration, enregistrées dans ce navigateur.
    À brancher plus tard sur la base de données (Supabase).
    ========================================================== */
@@ -101,7 +101,7 @@ function seed() {
   ];
   payments.find(p => p.product === 'c3').listing = 'a16';
   return { users, listings, payments, reports,
-    settings: { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@coloc.ci', hours: '7j/7, de 8 h à 20 h' },
+    settings: { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
     log: [] };
 }
 let DB = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { return seed(); } })();
@@ -576,7 +576,7 @@ function render() {
   const v = VIEWS[view] ? view : 'vue';
   $$('#nav a').forEach(a => a.setAttribute('aria-current', a.dataset.view === v ? 'page' : 'false'));
   $('#title').textContent = TITLES[v];
-  document.title = `${TITLES[v]} — Coloc`;
+  document.title = `${TITLES[v]} — Cohabitt`;
   counts();
   $('#view').innerHTML = VIEWS[v]();
   VIEWS[v].after && VIEWS[v].after();
