@@ -448,11 +448,6 @@ body.menu-open .avatar-btn { visibility: hidden; }
 .account-box { background: var(--blue); border-radius: var(--r); padding: 1rem 1.15rem; }
 .account-box__title { display: flex; align-items: center; gap: .5rem; font-weight: 700; }
 .account-box__text { margin-top: .3rem; font-size: .9375rem; color: var(--roast-90); }
-.modal__title--wave { display: flex; align-items: center; gap: .65rem; }
-.modal__title--wave img { width: 36px; height: 36px; border-radius: 10px; }
-.wave-logo { width: 24px; height: 24px; border-radius: 6px; }
-.btn.is-loading .wave-logo { animation: wobble .9s var(--ease-io) infinite; }
-@keyframes wobble { 50% { transform: rotate(-12deg) scale(.9); } }
 .acc { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .6rem 1.25rem; font-size: .9375rem; }
 .acc dt { color: var(--roast-70); }
 .acc dd { margin: 0; font-weight: 600; text-align: right; }
@@ -1379,3 +1374,34 @@ body.menu-open .menu__card:nth-child(2) { transition-delay: .38s; }
 }
 .phrase__text { max-width: min(100%, 1120px); font-size: clamp(2.3rem, .8rem + 4.6vw, 5rem); }
 @media (max-width: 600px) { .phrase__text { max-width: 15ch; font-size: clamp(2rem, 1rem + 5vw, 2.6rem); } }
+
+/* ========== v18 · Correctifs mobile (audit) ========== */
+/* Les colonnes « 1fr » prenaient la largeur minimale de leur contenu (prix en nowrap…) :
+   sur un petit téléphone, la grille élargissait toute la page et le navigateur dézoomait. */
+.grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid > *, .field-row > *, .who > *, .facts > *, .amen > *, .split__rows > * { min-width: 0; }
+.card__price small { white-space: normal; }
+.field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.field-row--3 { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 1024px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .pub .field-row, .pub .field-row--3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pub .field-row:has(.phone) { grid-template-columns: minmax(0, 1fr); }
+}
+/* Cibles tactiles ≥ 44 px (audit) */
+.tour__nav { width: 44px; height: 44px; }
+.pk-x { width: 44px; height: 44px; }
+.footer__base nav a, .menu__legal a { display: inline-flex; align-items: center; min-height: 44px; }
+.menu__help { min-height: 44px; }
+.footer__base nav { gap: 0 1.25rem; }
+/* Survol : orange plus clair sur fond brun (contraste ≥ 4,5:1) */
+.menu__nav a:hover b { color: #FF8A57; }
+/* Pages légales : le tableau des tarifs défile dans son cadre au lieu d'élargir la page */
+.legal, .legal__doc { min-width: 0; }
+@media (max-width: 860px) { .legal { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .legal__table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; font-size: .875rem; }
+  .legal__table th, .legal__table td { padding: .6rem .55rem; min-width: 7rem; }
+  .legal__table td:last-child { min-width: 11rem; }
+}
