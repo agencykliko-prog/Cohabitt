@@ -773,42 +773,50 @@ function renderUploads() {
   if (pubPhotos.length) add.classList.remove('is-invalid');
   icons();
 }
-// Réduit une photo à 1 280 px (JPEG). Décodage hors du fil principal quand le navigateur le permet,
-// deux photos à la fois au maximum pour ne pas saturer la mémoire du téléphone.
-const toJpeg = (src, w, h) => new Promise(resolve => {
-  const k = Math.min(1, 1280 / Math.max(w, h));
+// Réduit une photo à 1 280 px (JPEG) + une vignette 240 px pour l'aperçu.
+// Mobile : une photo de téléphone (12 à 48 Mpx) décodée en taille réelle pèse 50 à 200 Mo en mémoire ;
+// plusieurs à la fois faisaient planter l'onglet (écran blanc). On décode donc directement en taille
+// réduite quand le navigateur le permet, une seule photo à la fois, et on libère tout aussitôt.
+const MAX_SIDE = 1280, THUMB_SIDE = 240;
+const canvasBlob = (src, w, h, side, q) => new Promise(resolve => {
+  const k = Math.min(1, side / Math.max(w, h));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
-  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-  c.toBlob(b => { c.width = c.height = 0; resolve(b); }, 'image/jpeg', .8);
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, c.width, c.height);
+  c.toBlob(b => { c.width = c.height = 0; resolve(b); }, 'image/jpeg', q);
 });
-const shrink = async file => {
-  if ('createImageBitmap' in window) {
-    try {
-      const bmp = await createImageBitmap(file);
-      const b = await toJpeg(bmp, bmp.width, bmp.height);
-      bmp.close && bmp.close();
-      if (b) return b;
-    } catch { /* format non décodable ici : on essaie avec <img> */ }
-  }
-  return shrinkImg(file);
+const encode = async (src, w, h) => {
+  const blob = await canvasBlob(src, w, h, MAX_SIDE, .8);
+  const thumb = blob ? await canvasBlob(src, w, h, THUMB_SIDE, .7) : null;
+  return blob ? { blob, thumb: thumb || blob } : null;
+};
+const shrinkBitmap = async file => {
+  if (!('createImageBitmap' in window)) return null;
+  let bmp = null;
+  try {
+    // Décodage directement à 1 280 px de large : quelques Mo au lieu de 50 à 200 Mo.
+    bmp = await createImageBitmap(file, { resizeWidth: MAX_SIDE, resizeQuality: 'medium' });
+  } catch { return null; }
+  try {
+    // Navigateur qui ignore l'option de taille : on refuse les images démesurées en mémoire.
+    if (bmp.width * bmp.height > 16e6) return null;
+    return await encode(bmp, bmp.width, bmp.height);
+  } catch { return null; }
+  finally { if (bmp && bmp.close) bmp.close(); }
 };
 const shrinkImg = file => new Promise(resolve => {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.decoding = 'async';
-  img.onload = () => {
-    const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url);
-    img.src = BLANK;
-    c.toBlob(b => { c.width = c.height = 0; resolve(b); }, 'image/jpeg', .8);
-  };
-  img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+  const done = r => { URL.revokeObjectURL(url); img.removeAttribute('src'); resolve(r); };
+  img.onload = () => { encode(img, img.naturalWidth, img.naturalHeight).then(done, () => done(null)); };
+  img.onerror = () => done(null);
   img.src = url;
 });
+const shrink = async file => (await shrinkBitmap(file)) || shrinkImg(file);
+const pause = ms => new Promise(r => setTimeout(r, ms));
 const isImage = f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name || '');
 $('#pubPhotos').addEventListener('change', async e => {
   const all = [...e.target.files];
@@ -826,18 +834,16 @@ $('#pubPhotos').addEventListener('change', async e => {
   pubBusy += files.length;
   renderUploads();
   const bad = [];
-  const slots = new Array(files.length);
-  const next = (() => { let i = 0; return () => i < files.length ? i++ : -1; })();
-  const worker = async () => {
-    for (let i = next(); i > -1; i = next()) {
-      slots[i] = await shrink(files[i]);
-      pubBusy -= 1;
-      if (slots[i]) pubPhotos.push({ blob: slots[i], url: URL.createObjectURL(slots[i]) });
-      else bad.push(`${files[i].name} : format non reconnu, utilisez JPG ou PNG`);
-      renderUploads();
-    }
-  };
-  await Promise.all([worker(), worker()]);
+  // Une photo à la fois, avec une courte pause pour laisser le navigateur libérer la mémoire.
+  for (const f of files) {
+    let r = null;
+    try { r = await shrink(f); } catch { r = null; }
+    pubBusy -= 1;
+    if (r) pubPhotos.push({ blob: r.blob, url: URL.createObjectURL(r.thumb), thumb: r.thumb });
+    else bad.push(`${f.name} : format non reconnu ou photo trop lourde pour ce téléphone, essayez une capture JPG`);
+    renderUploads();
+    await pause(40);
+  }
   if (bad.length) toast(bad.join(' · '), 'image-off');
 });
 $('#uploads').addEventListener('click', e => {
@@ -918,7 +924,7 @@ function publishNow() {
     ville: f.ville.value, commune: f.commune.value, quartier: f.quartier.value.trim(), age: 0,
     desc: f.desc.value.trim() || 'Pas encore de description.',
     near: [], tel, contact: `${prenom} · ${own ? 'propriétaire' : 'cherche des colocataires'}`,
-    photos: pubPhotos.map((p, i) => ({ room: `Photo ${i + 1}`, src: p.url })),
+    photos: pubPhotos.map((p, i) => ({ room: `Photo ${i + 1}`, src: URL.createObjectURL(p.blob) })),
   };
   if (own) {
     const type = f.type.value;
