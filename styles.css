@@ -1496,3 +1496,7 @@ body:not(.menu-open) .menu__nav a, body:not(.menu-open) .menu__card, body:not(.m
 .info__cta .btn--dark > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .info__cta .btn--ghost { flex: none; }
 @media (max-width: 420px) { .info__cta .btn--dark { font-size: .9375rem; padding-inline: 1rem; gap: .45rem; } }
+/* Alertes : un seul bouton, puis le lien de la chaîne en clair */
+.channel-link { margin-top: 1rem; font-size: .9375rem; color: var(--forest-90); line-height: 1.5; }
+.channel-link a { font-weight: 600; color: var(--forest); text-decoration: underline; text-decoration-color: var(--lime-deep); text-decoration-thickness: 2px; text-underline-offset: .25em; overflow-wrap: anywhere; display: inline-block; padding: .35rem 0; }
+.channel-link a:hover { color: var(--lime-deep); }

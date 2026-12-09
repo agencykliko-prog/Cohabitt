@@ -1204,28 +1204,41 @@ $('#sResa').addEventListener('click', e => {
 setInterval(() => { render(); if (sheet.open && cur) renderResa(); }, 60000);
 
 /* ---------- Chaîne WhatsApp : nouvelles annonces ---------- */
-// Lien public de la chaîne (bouton « Suivre » de l'accueil, centre de contrôle).
+// Lien public de la chaîne (bouton « Recevoir les annonces », centre de contrôle).
 const WHATSAPP_CHANNEL = 'https://whatsapp.com/channel/0029VbEzXPEJ93wYmmn2ML3m';
-/* Publication automatique : Meta ne propose pas d'API officielle pour les chaînes. Il faut un petit
-   serveur (la clé d'accès ne doit jamais être dans le site) qui relaie le message vers un service
-   tiers, par exemple Whapi.Cloud (POST /messages/text, destinataire = identifiant de la chaîne).
-   Renseignez son adresse ici : chaque nouvelle annonce y est envoyée automatiquement.
-   Vide : l'annonce est mise en file dans le centre de contrôle, prête à copier dans la chaîne. */
-const CHANNEL_ENDPOINT = '';
+/* Publication automatique : chaque annonce est envoyée à la fonction serveur /api/channel
+   (dossier api/, hébergée sur Vercel), qui la publie dans la chaîne via Whapi.Cloud.
+   Sur un hébergement sans serveur (GitHub Pages, test local), l'annonce reste dans la file
+   « Chaîne WhatsApp » du centre de contrôle, prête à copier. */
+const CHANNEL_ENDPOINT = /\.vercel\.app$|(^|\.)cohabitt\.ci$/.test(location.hostname) ? '/api/channel' : '';
+const RETRY_MS = 60 * 1000;          // nouvelle tentative chaque minute : publié en 5 minutes au plus
 function channelText(l) {
   const prix = isSeek(l) ? `budget ${fmt(l.budget)} F / pers.` : isRent(l) ? `${fmt(l.loyer)} F / mois` : `${fmt(per(l))} F / pers. / mois`;
   const what = isSeek(l) ? `🤝 Cherche ${l.besoin} colocataire${l.besoin > 1 ? 's' : ''}` : isRent(l) ? `🏠 ${typeTxt(l)} à louer` : '🏠 Place en colocation';
   return `${what}\n*${l.title}*\n📍 ${lieu(l)} · ${prix}\n👉 ${location.origin}${location.pathname}#${l.id}`;
 }
-function announceToChannel(l) {
-  const post = { id: l.id, title: l.title, text: channelText(l), at: Date.now(), status: CHANNEL_ENDPOINT ? 'sending' : 'pending' };
-  const queue = store.get('mc_channel_queue', []) || [];
-  store.set('mc_channel_queue', [post, ...queue.filter(p => p.id !== l.id)].slice(0, 100));
+const channelPayload = l => ({ id: l.id, kind: l.kind, title: l.title, type: l.type, typeTxt: isRent(l) ? typeTxt(l) : '',
+  ville: l.ville, commune: l.commune, quartier: l.quartier, loyer: l.loyer, per: per(l), budget: l.budget, besoin: l.besoin });
+const channelQueue = () => store.get('mc_channel_queue', []) || [];
+const markChannel = (id, patch) => store.set('mc_channel_queue', channelQueue().map(p => p.id === id ? { ...p, ...patch } : p));
+function sendToChannel(post) {
   if (!CHANNEL_ENDPOINT) return;
-  const mark = status => store.set('mc_channel_queue', (store.get('mc_channel_queue', []) || []).map(p => p.id === l.id ? { ...p, status } : p));
-  fetch(CHANNEL_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: post.id, text: post.text }) })
-    .then(r => mark(r.ok ? 'sent' : 'pending'), () => mark('pending'));
+  markChannel(post.id, { status: 'sending', tries: (post.tries || 0) + 1, last: Date.now() });
+  fetch(CHANNEL_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listing: post.payload }) })
+    .then(r => r.json().catch(() => ({})).then(j => markChannel(post.id, { status: r.ok && j.ok !== false ? 'sent' : 'pending', error: j.error || '' })))
+    .catch(() => markChannel(post.id, { status: 'pending', error: 'réseau' }));
 }
+function announceToChannel(l) {
+  const post = { id: l.id, title: l.title, text: channelText(l), payload: channelPayload(l), at: Date.now(), status: 'pending', tries: 0 };
+  store.set('mc_channel_queue', [post, ...channelQueue().filter(p => p.id !== l.id)].slice(0, 100));
+  sendToChannel(post);
+}
+// Nouvelles tentatives pour les annonces pas encore diffusées (coupure réseau, serveur indisponible…)
+function retryChannel() {
+  if (!CHANNEL_ENDPOINT) return;
+  channelQueue().filter(p => p.status !== 'sent' && p.payload && (p.tries || 0) < 10 && Date.now() - (p.last || 0) > RETRY_MS - 5000).forEach(sendToChannel);
+}
+if (CHANNEL_ENDPOINT) { retryChannel(); setInterval(retryChannel, RETRY_MS); }
 const followBtn = $('#followChannel');
 if (followBtn) followBtn.href = WHATSAPP_CHANNEL;
 const WA_TEXT = {
