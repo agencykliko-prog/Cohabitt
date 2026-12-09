@@ -56,7 +56,7 @@ let qrShown = null;
 
 async function post(url, body) {
   $('msg').textContent = '…';
-  const r = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body || {}) });
+  const r = await fetch(location.origin + url, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));
   $('msg').textContent = r.ok ? 'OK' : 'Erreur : ' + (j.error || r.status);
   refresh();
@@ -69,7 +69,7 @@ async function pairing() {
 }
 
 async function refresh() {
-  const s = await fetch('/admin/api/status').then((r) => r.json());
+  const s = await fetch(location.origin + '/admin/api/status').then((r) => r.json());
   const w = s.whatsapp;
   const pill = $('waPill');
   if (w.status === 'open') {

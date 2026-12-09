@@ -94,7 +94,10 @@ export async function resolveChannel(inviteOrJid) {
     ? await s.newsletterMetadata('jid', input)
     : await s.newsletterMetadata('invite', input.split('/').filter(Boolean).pop().split('?')[0]);
   if (!meta?.id) throw new Error('Chaîne introuvable : vérifiez le lien');
-  return { jid: meta.id, name: meta.name, invite: meta.invite || null };
+  // Selon la réponse de WhatsApp, les infos sont à plat ou dans thread_metadata
+  const thread = meta.thread_metadata || {};
+  const name = meta.name || thread.name?.text || 'Chaîne WhatsApp';
+  return { jid: meta.id, name, invite: meta.invite || thread.invite || null };
 }
 
 /** Publie dans la chaîne : image + légende si possible, sinon texte seul. */

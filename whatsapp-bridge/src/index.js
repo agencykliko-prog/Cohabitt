@@ -135,7 +135,12 @@ setInterval(async () => {
   }
 }, 1000);
 
-app.listen(config.port, () => {
+app.listen(config.port, (err) => {
+  if (err) {
+    // Port déjà pris : sans cet arrêt, deux instances se disputeraient la même session WhatsApp
+    console.error(`Impossible d'écouter sur le port ${config.port} (${err.code || err.message}). Une autre instance tourne-t-elle déjà ?`);
+    process.exit(1);
+  }
   console.log(`Bridge démarré : http://localhost:${config.port}/admin`);
   connect().catch((err) => console.error('[whatsapp] démarrage impossible :', err));
 });
