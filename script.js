@@ -329,7 +329,7 @@ function go(i) {
   $('#next').disabled = idx === cur.photos.length - 1;
   $$('.thumb', thumbs).forEach((t, k) => {
     t.setAttribute('aria-selected', String(k === idx));
-    if (k === idx) t.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+    if (k === idx) thumbs.scrollTo({ left: t.offsetLeft - (thumbs.clientWidth - t.offsetWidth) / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
   });
 }
 
@@ -404,6 +404,7 @@ function openSheet(id) {
   sheet.showModal();
   document.body.classList.add('is-locked');
   $('.info', sheet).scrollTop = 0;
+  const inner = $('.sheet__inner', sheet); inner.scrollTop = 0; inner.scrollLeft = 0;
 }
 function closeSheet() { sheet.close(); }
 sheet.addEventListener('close', () => {
@@ -419,16 +420,38 @@ sheet.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') { go(idx + 1); e.preventDefault(); }
   if (e.key === 'ArrowLeft') { go(idx - 1); e.preventDefault(); }
 });
-// swipe
-let sx = null, sy = null;
+// Glisser : la photo suit le doigt ; on change de photo au-delà d'1/5 de largeur ou sur un geste rapide
 const stage = $('#stage');
-stage.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
-stage.addEventListener('pointerup', e => {
-  if (sx === null) return;
-  const dx = e.clientX - sx, dy = e.clientY - sy;
-  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(idx + (dx < 0 ? 1 : -1));
-  sx = null;
+let drag = null;
+stage.addEventListener('pointerdown', e => {
+  if (e.button > 0 || e.target.closest('button') || !cur || cur.photos.length < 2) return;
+  drag = { x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, axis: null, id: e.pointerId };
 });
+stage.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.axis) {
+    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+    drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (drag.axis === 'y') { drag = null; return; }      // défilement vertical : on laisse faire la page
+    stage.setPointerCapture(e.pointerId);
+    track.style.transition = 'none';
+  }
+  const atEdge = (idx === 0 && dx > 0) || (idx === cur.photos.length - 1 && dx < 0);
+  drag.dx = atEdge ? dx / 3 : dx;                         // résistance aux extrémités
+  track.style.transform = `translateX(calc(${-idx * 100}% + ${drag.dx}px))`;
+});
+const endDrag = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (d.axis !== 'x') return;
+  track.style.transition = '';
+  const w = stage.clientWidth, v = Math.abs(d.dx) / Math.max(1, performance.now() - d.t);
+  const move = Math.abs(d.dx) > w / 5 || v > 0.45 ? (d.dx < 0 ? 1 : -1) : 0;
+  go(idx + move);
+};
+stage.addEventListener('pointerup', endDrag);
+stage.addEventListener('pointercancel', endDrag);
 $('#shareBtn').addEventListener('click', async () => {
   const url = `${location.origin}${location.pathname}#${cur.id}`;
   const data = { title: `${cur.title} · Cohabitt`, text: `${cur.title}, ${lieuCourt(cur)} · ${fmt(per(cur))} FCFA / pers.`, url };
@@ -476,7 +499,7 @@ function renderContact() {
     ? `<i data-lucide="ticket"></i> Pass semaine actif jusqu’au <strong>${dateFr(st.week)}</strong> : contacts illimités.`
     : st.left
     ? `<i data-lucide="ticket"></i> Il vous reste <strong>${plural2(st.left, 'contact')}</strong>.`
-    : `<i data-lucide="ticket"></i> 3 contacts pour 1 000 F, ou illimité 7 jours pour 2 500 F. Un annonceur ne se paie qu’une fois.`;
+    : `<i data-lucide="ticket"></i> 3 contacts pour 1 000 F ou illimité 7 jours pour 2 500 F. Chaque annonceur ne se paie qu’une fois.`;
   if (typeof renderResa === 'function') renderResa();
   if (!open) return;
   // Annonces publiées sur le site : contact direct de l'annonceur.
@@ -966,7 +989,7 @@ function publishNow() {
   render();
   $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
   $('#annonces').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
-  toast(isNew ? `Annonce en ligne et compte créé. Bienvenue ${prenom} !` : 'Votre annonce est en ligne pour 30 jours.', isNew ? 'user-round-check' : 'circle-check');
+  toast(isNew ? `Annonce en ligne et compte créé. Bienvenue ${prenom} !` : 'Annonce en ligne pour 30 jours.', isNew ? 'user-round-check' : 'circle-check');
 }
 
 pubForm.addEventListener('submit', e => {
@@ -978,7 +1001,7 @@ pubForm.addEventListener('submit', e => {
     if (canPublish(tel, group)) return publishNow();
     pay({
       title: 'Choisissez votre pack',
-      lead: 'Votre annonce est publiée dès le paiement. Elle utilise un crédit du pack, les autres restent sur votre compte.',
+      lead: 'En ligne dès le paiement. Les crédits restants sont gardés sur votre compte.',
       offers: OFFERS[group],
       tel,
       onSuccess: o => { addOffer(tel, group, o); publishNow(); },

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Cohabitt — Trouvez votre colocataire en toute confiance</title>
-  <meta name="description" content="Logements à louer et colocataires en Côte d'Ivoire. Inscription gratuite, annonces en ligne dès le paiement, nouvelles annonces sur WhatsApp.">
+  <title>Cohabitt — Colocataires et propriétaires, en direct</title>
+  <meta name="description" content="Cohabitt met en relation propriétaires, colocataires et personnes qui cherchent un logement en Côte d’Ivoire. Inscription gratuite, contact direct sur WhatsApp.">
   <meta name="theme-color" content="#FAF9F3">
   <link rel="icon" href="assets/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=1" as="script">
-  <link rel="preload" href="script.js?v=40" as="script">
+  <link rel="preload" href="script.js?v=41" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=62">
+  <link rel="stylesheet" href="styles.css?v=71">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -63,7 +63,7 @@
         <i data-lucide="arrow-up-right"></i>
       </a>
       <div class="menu__foot">
-        <p>Inscription gratuite.<br>Annonce en ligne dès le paiement Wave.</p>
+        <p>Inscription gratuite.<br>Contact direct entre utilisateurs.</p>
         <a href="#" class="menu__help" data-help><i data-lucide="headset"></i> Service client</a>
         <nav class="menu__legal" aria-label="Informations légales"><a href="conditions.html">Conditions</a><a href="confidentialite.html">Confidentialité</a><a href="mentions-legales.html">Mentions légales</a></nav>
       </div>
@@ -78,6 +78,7 @@
     <div class="wrap hero__wrap">
       <h1 class="sr-only" id="heroTitle">Trouvez une colocation fiable en Côte d’Ivoire</h1>
 
+      <p class="hero__eyebrow"><span class="hero__dot" aria-hidden="true"></span>Colocataires et propriétaires, en direct</p>
       <form class="phrase" id="search" role="search" aria-label="Rechercher une chambre">
         <p class="phrase__text">
           Je cherche <span class="rotor" aria-hidden="true"><span class="rotor__track"><span>une chambre</span><span>une colocation</span><span>un appartement</span><span>une chambre</span></span></span><span class="sr-only">une chambre, une colocation ou un appartement</span>
@@ -155,12 +156,13 @@
             </select></span>.</span>
         </p>
         <div class="phrase__actions">
-          <a href="#annonces" class="btn btn--blue btn--lg" id="seeBtn"><span>Voir les <strong id="count">6</strong> <span id="countWord">annonces</span></span><i data-lucide="arrow-down"></i></a>
+          <a href="#annonces" class="btn btn--dark btn--lg" id="seeBtn"><span>Voir les <strong id="count">6</strong> <span id="countWord">annonces</span></span><i data-lucide="arrow-down"></i></a>
+          <button class="btn btn--ghost btn--lg" type="button" data-publish><i data-lucide="plus"></i> Publier une annonce</button>
         </div>
         <ul class="trust" aria-label="Pourquoi Cohabitt">
           <li><i data-lucide="user-round-check"></i> Inscription gratuite</li>
-          <li><img src="assets/wave.png" alt="" width="18" height="18" loading="lazy"> Paiement Wave</li>
-          <li><i data-lucide="circle-check"></i> En ligne dès le paiement</li>
+          <li><i data-lucide="message-circle"></i> Contact direct sur WhatsApp</li>
+          <li><i data-lucide="badge-check"></i> Numéros vérifiés</li>
         </ul>
       </form>
 
@@ -182,13 +184,9 @@
           <button role="radio" aria-checked="false" data-sort="prix">Moins chères</button>
         </div>
       </div>
-      <div class="safety" role="note">
-        <span class="safety__ico"><i data-lucide="shield-alert"></i></span>
-        <p>Ne versez aucune somme d’argent à un agent immobilier ou à un propriétaire avant d’avoir visité le logement et vérifié les informations relatives à l’annonce.</p>
-      </div>
       <div class="grid" id="grid" aria-busy="true"><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article></div>
       <div class="empty" id="empty" hidden>
-        <p><strong>Rien pour l’instant ici.</strong> Activez les alertes, on vous écrit dès qu’une annonce sort.</p>
+        <p><strong>Rien ici pour l’instant.</strong> Activez les alertes : on vous prévient dès qu’une annonce sort.</p>
         <div class="empty__actions">
           <a href="#alertes" class="btn btn--wa btn--sm">Me prévenir sur WhatsApp</a>
           <button class="btn btn--ghost btn--sm" id="clear" type="button">Voir tout Abidjan</button>
@@ -201,8 +199,8 @@
   <section class="alerts" id="alertes" aria-labelledby="alertTitle">
     <div class="wrap alerts__grid">
       <div class="alerts__copy">
-        <h2 class="h2" id="alertTitle">Les nouvelles chambres, <br>dès qu’elles sortent.</h2>
-        <p class="alerts__lead">Inscrivez-vous par WhatsApp. Vous recevez chaque nouvelle annonce de votre quartier, jour et nuit, avec un lien direct vers la page des nouveautés.</p>
+        <h2 class="h2" id="alertTitle">Les nouvelles annonces, <br>dès leur sortie.</h2>
+        <p class="alerts__lead">Chaque nouvelle annonce de votre quartier, directement sur WhatsApp.</p>
         <form class="alerts__form" id="alertForm" novalidate>
           <label class="sr-only" for="phone">Votre numéro WhatsApp</label>
           <div class="phone">
@@ -211,7 +209,7 @@
           </div>
           <button class="btn btn--wa" type="submit"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa"/></svg>Recevoir les annonces</button>
         </form>
-        <p class="form-msg" id="phoneMsg" role="status">Gratuit. Un message « STOP » suffit pour arrêter.</p>
+        <p class="form-msg" id="phoneMsg" role="status">Gratuit · « STOP » pour arrêter.</p>
       </div>
 
       <div class="chat" aria-hidden="true">
@@ -230,11 +228,11 @@
 <!-- ============ FOOTER ============ -->
 <footer class="footer" id="proprietaires">
   <div class="wrap footer__owner">
-    <p>Un logement à louer, ou vous cherchez des colocataires&nbsp;? <br class="hide-sm">Publiez votre annonce dès 1&nbsp;000&nbsp;F, en ligne tout de suite.</p>
+    <p>Un logement à louer ou des colocataires à trouver&nbsp;? <br class="hide-sm">Publiez en 2 minutes, dès 1&nbsp;000&nbsp;F.</p>
     <button class="btn btn--light" type="button" data-publish>Publier une annonce <i data-lucide="arrow-right"></i></button>
   </div>
   <div class="wrap footer__legal">
-    <p><i data-lucide="info"></i><span>Cohabitt est une plateforme de mise en relation entre propriétaires et personnes à la recherche d’un logement. Elle facilite les échanges entre les deux parties, mais n’intervient pas directement dans les transactions, les paiements ou la conclusion des contrats de location. À ce titre, Cohabitt ne saurait être tenue responsable des litiges, engagements ou transactions conclus directement entre les utilisateurs.</span></p>
+    <p><i data-lucide="info"></i><span>Cohabitt met en relation propriétaires, colocataires et personnes qui cherchent un logement. La plateforme n’intervient ni dans les paiements entre utilisateurs ni dans les contrats de location, et ne peut être tenue responsable des accords conclus entre eux.</span></p>
   </div>
   <div class="wrap footer__base">
     <img src="assets/cohabitt-logo-light.webp" alt="Cohabitt" width="177" height="32" loading="lazy" decoding="async">
@@ -301,11 +299,7 @@
 
       <section class="resa" id="sResa" hidden aria-labelledby="resaTitle"></section>
 
-      <div class="safety safety--sm" role="note">
-        <span class="safety__ico"><i data-lucide="shield-alert"></i></span>
-        <p>Ne versez aucune somme d’argent à un agent immobilier ou à un propriétaire avant d’avoir visité le logement et vérifié les informations relatives à l’annonce.</p>
-      </div>
-      <p class="role-note">Cohabitt est une plateforme de mise en relation entre propriétaires et personnes à la recherche d’un logement. Elle facilite les échanges entre les deux parties, mais n’intervient pas directement dans les transactions, les paiements ou la conclusion des contrats de location. À ce titre, Cohabitt ne saurait être tenue responsable des litiges, engagements ou transactions conclus directement entre les utilisateurs.</p>
+      <p class="role-note">Cohabitt met en relation propriétaires, colocataires et personnes qui cherchent un logement. La plateforme n’intervient ni dans les paiements entre utilisateurs ni dans les contrats de location, et ne peut être tenue responsable des accords conclus entre eux.</p>
 
       <p class="pass-note" id="passNote"></p>
       <div class="info__cta">
@@ -513,7 +507,7 @@
         </div>
       </section>
 
-      <p class="consent">Votre annonce est mise en ligne dès que le paiement est confirmé, pour 30 jours renouvelables. Un crédit n’est décompté qu’au moment de la publication. En publiant, vous acceptez les <a href="conditions.html" target="_blank">conditions d’utilisation</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
+      <p class="consent">Annonce en ligne dès le paiement, pour 30 jours renouvelables. En publiant, vous acceptez les <a href="conditions.html" target="_blank">conditions d’utilisation</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
       <p class="form-msg is-error" id="pubErr" role="alert"></p>
     </div>
 
@@ -753,6 +747,6 @@
 </svg>
 
 <script src="assets/icons.js?v=1" defer></script>
-<script src="script.js?v=40" defer></script>
+<script src="script.js?v=41" defer></script>
 </body>
 </html>
