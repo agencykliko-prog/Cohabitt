@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pont SaaS → Chaîne WhatsApp</title>
+<style>
+  :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2320; --muted:#66706b; --ok:#1f8a4c; --warn:#b26a00; --err:#b3261e; --line:#e3e6e3; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:760px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 12px; display:flex; align-items:center; gap:10px; }
+  .step { width:24px; height:24px; border-radius:50%; background:var(--ink); color:#fff; display:inline-grid; place-items:center; font-size:13px; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:99px; font-size:13px; font-weight:600; }
+  .ok { background:#e3f4ea; color:var(--ok); } .warn { background:#fdf0dc; color:var(--warn); } .err { background:#fbe4e2; color:var(--err); }
+  input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  button { padding:10px 16px; border:0; border-radius:8px; background:var(--ink); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
+  .row { display:flex; gap:8px; margin-top:8px; } .row input { flex:1; }
+  .muted { color:var(--muted); font-size:13px; }
+  #qr img { display:block; margin:12px 0; border:1px solid var(--line); border-radius:8px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td { padding:6px 0; border-top:1px solid var(--line); }
+  #msg { min-height:20px; font-size:14px; margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pont SaaS → Chaîne WhatsApp</h1>
+  <p class="sub">Chaque nouvelle annonce envoyée par votre SaaS est publiée automatiquement dans votre chaîne.</p>
+
+  <section>
+    <h2><span class="step">1</span> Lier le compte WhatsApp <span id="waPill" class="pill warn">…</span></h2>
+    <div id="waBody"></div>
+  </section>
+
+  <section>
+    <h2><span class="step">2</span> Choisir la chaîne <span id="chPill" class="pill warn">…</span></h2>
+    <p class="muted">Collez le lien d'invitation de votre chaîne (WhatsApp › Actualités › votre chaîne › Partager le lien). Le compte lié doit être propriétaire ou administrateur de la chaîne.</p>
+    <div class="row"><input id="invite" placeholder="https://whatsapp.com/channel/0029Va..." /><button onclick="saveChannel()">Enregistrer</button></div>
+    <div class="row"><button class="ghost" onclick="post('/admin/api/test')">Envoyer un message de test</button></div>
+  </section>
+
+  <section>
+    <h2><span class="step">3</span> Activité</h2>
+    <div id="activity" class="muted">…</div>
+  </section>
+  <div id="msg"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+let qrShown = null;
+
+async function post(url, body) {
+  $('msg').textContent = '…';
+  const r = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  $('msg').textContent = r.ok ? 'OK' : 'Erreur : ' + (j.error || r.status);
+  refresh();
+  return j;
+}
+const saveChannel = () => post('/admin/api/channel', { invite: $('invite').value });
+async function pairing() {
+  const j = await post('/admin/api/pairing-code', { phone: $('phone').value });
+  if (j.code) $('msg').textContent = 'Code à saisir sur le téléphone : ' + j.code;
+}
+
+async function refresh() {
+  const s = await fetch('/admin/api/status').then((r) => r.json());
+  const w = s.whatsapp;
+  const pill = $('waPill');
+  if (w.status === 'open') {
+    pill.className = 'pill ok'; pill.textContent = 'Connecté';
+    $('waBody').innerHTML = `<p>Compte lié : <b>${esc(w.me)}</b></p><button class="ghost" onclick="if(confirm('Délier ce compte ?')) post('/admin/api/logout')">Délier le compte</button>`;
+    qrShown = null;
+  } else if (w.status === 'qr' && w.qr) {
+    pill.className = 'pill warn'; pill.textContent = 'En attente du scan';
+    if (qrShown !== w.qr) {
+      qrShown = w.qr;
+      $('waBody').innerHTML = `<p class="muted">Sur le téléphone qui administre la chaîne : WhatsApp › Paramètres › Appareils connectés › Connecter un appareil, puis scannez :</p>
+        <div id="qr"><img src="${w.qr}" width="260" height="260" alt="QR code WhatsApp"></div>
+        <p class="muted">Ou liez avec un numéro (format international, ex. 2250700000000) :</p>
+        <div class="row"><input id="phone" placeholder="2250700000000"><button onclick="pairing()">Obtenir un code</button></div>`;
+    }
+  } else {
+    pill.className = 'pill err'; pill.textContent = 'Déconnecté';
+    $('waBody').innerHTML = `<p class="muted">Connexion en cours… ${esc(w.lastError || '')}</p>`;
+    qrShown = null;
+  }
+
+  const ch = $('chPill');
+  if (s.channel) { ch.className = 'pill ok'; ch.textContent = s.channel.name; }
+  else { ch.className = 'pill warn'; ch.textContent = 'Non configurée'; }
+
+  const rows = (list, label) => list.map((j) => `<tr><td>${label} #${esc(j.annonceId || j.id)}</td><td>${j.at ? new Date(j.at).toLocaleString('fr-FR') : esc(j.lastError || 'en attente')}</td></tr>`).join('');
+  $('activity').innerHTML = `<p>${s.queue.length} en attente · ${s.failed.length} en échec
+    ${s.failed.length ? ' <button class="ghost" onclick="post(\'/admin/api/retry-failed\')">Réessayer</button>' : ''}</p>
+    <table>${rows(s.queue, 'En file')}${rows(s.failed, 'Échec')}${rows(s.recent, 'Publiée')}</table>`;
+}
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "whatsapp-channel-bridge",
+  "version": "1.0.0",
+  "description": "Publie automatiquement les nouvelles annonces du SaaS dans la chaîne WhatsApp",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "dev": "node --watch --env-file-if-exists=.env src/index.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "baileys": "^7.2.0",
+    "express": "^5.3.0",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.9"
+  }
+}
