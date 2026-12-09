@@ -1500,3 +1500,21 @@ body:not(.menu-open) .menu__nav a, body:not(.menu-open) .menu__card, body:not(.m
 .channel-link { margin-top: 1rem; font-size: .9375rem; color: var(--forest-90); line-height: 1.5; }
 .channel-link a { font-weight: 600; color: var(--forest); text-decoration: underline; text-decoration-color: var(--lime-deep); text-decoration-thickness: 2px; text-underline-offset: .25em; overflow-wrap: anywhere; display: inline-block; padding: .35rem 0; }
 .channel-link a:hover { color: var(--lime-deep); }
+
+/* Localisation : annonces près de chez toi */
+.locate { display: flex; align-items: center; gap: 1rem; padding: 1rem 1rem 1rem 1.1rem; margin: -.5rem 0 1.5rem; border: 1px solid var(--line); border-radius: 20px; background: var(--white); max-width: 560px; }
+.locate__ico { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--forest); color: var(--paper); }
+.locate__ico svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.locate__txt { flex: 1; min-width: 0; display: grid; gap: .15rem; margin: 0; }
+.locate__txt strong { font-size: 1rem; color: var(--forest); }
+.locate__txt span { font-size: .875rem; line-height: 1.4; color: var(--forest-70); }
+.locate__btn { flex: none; }
+.locate[data-state="on"] .locate__ico { background: var(--lime); color: var(--forest); }
+.locate[data-state="on"] .locate__btn { background: transparent; color: var(--forest); box-shadow: inset 0 0 0 1.5px var(--line); }
+.locate[data-state="denied"] .locate__txt span { color: var(--forest-90); }
+.locate__btn:disabled { opacity: .7; cursor: progress; }
+.card__dist { font-weight: 600; color: var(--lime-deep); white-space: nowrap; }
+@media (max-width: 420px) { .locate { gap: .75rem; padding: .85rem; } .locate__ico { width: 40px; height: 40px; } }
+.sort button { white-space: nowrap; }
+@media (max-width: 480px) { .sort { display: flex; width: 100%; } .sort button { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .875rem; } }
+.locate__txt strong { line-height: 1.3; }

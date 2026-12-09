@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=1" as="script">
-  <link rel="preload" href="script.js?v=43" as="script">
+  <link rel="preload" href="script.js?v=44" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=73">
+  <link rel="stylesheet" href="styles.css?v=76">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -180,7 +180,13 @@
         <div class="sort" role="radiogroup" aria-label="Trier">
           <button role="radio" aria-checked="true" data-sort="recent">Plus récentes</button>
           <button role="radio" aria-checked="false" data-sort="prix">Moins chères</button>
+          <button role="radio" aria-checked="false" data-sort="pres" id="sortNear" hidden>Plus proches</button>
         </div>
+      </div>
+      <div class="locate" id="locate">
+        <span class="locate__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></span>
+        <p class="locate__txt"><strong id="locTitle">Activer la localisation</strong><span id="locMsg">Pour voir les annonces près de chez toi</span></p>
+        <button class="btn btn--dark btn--sm locate__btn" id="locBtn" type="button">Activer</button>
       </div>
       <div class="grid" id="grid" aria-busy="true"><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article></div>
       <div class="empty" id="empty" hidden>
@@ -740,6 +746,6 @@
 </svg>
 
 <script src="assets/icons.js?v=1" defer></script>
-<script src="script.js?v=43" defer></script>
+<script src="script.js?v=44" defer></script>
 </body>
 </html>

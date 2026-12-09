@@ -199,12 +199,52 @@ function fitToken(sel) {
 const fitAll = () => [sQ, sB, sD].forEach(fitToken);
 
 let sortBy = 'recent';
+/* ---------- Localisation : annonces près de chez toi ----------
+   Position approximative de chaque commune / quartier / ville (centre). La position de
+   l'utilisateur reste dans son navigateur : elle n'est ni envoyée ni enregistrée ailleurs. */
+const GEO = {
+  // Abidjan : communes
+  'Abobo': [5.4180, -4.0200], 'Adjamé': [5.3600, -4.0260], 'Anyama': [5.4940, -4.0520], 'Attécoubé': [5.3350, -4.0400],
+  'Bingerville': [5.3550, -3.8850], 'Cocody': [5.3480, -3.9900], 'Koumassi': [5.2950, -3.9500], 'Marcory': [5.3030, -3.9830],
+  'Plateau': [5.3230, -4.0200], 'Port-Bouët': [5.2550, -3.9300], 'Songon': [5.3170, -4.2580], 'Treichville': [5.2940, -4.0030],
+  'Yopougon': [5.3360, -4.0890],
+  // Abidjan : quartiers fréquents (plus précis que la commune)
+  'Riviera': [5.3590, -3.9620], 'Riviera 2': [5.3520, -3.9720], 'Riviera 3': [5.3600, -3.9600], 'Angré': [5.3950, -3.9900],
+  'Deux-Plateaux': [5.3680, -4.0000], 'Zone 4': [5.2970, -3.9770], 'Niangon': [5.3300, -4.1000], 'Remblais': [5.2930, -3.9440],
+  // Autres villes
+  'Abengourou': [6.7300, -3.4960], 'Aboisso': [5.4680, -3.2070], 'Adzopé': [6.1070, -3.8600], 'Agboville': [5.9280, -4.2130],
+  'Assinie': [5.1330, -3.2830], 'Bondoukou': [8.0400, -2.8000], 'Bonoua': [5.2720, -3.5960], 'Bouaflé': [6.9900, -5.7440],
+  'Bouaké': [7.6900, -5.0300], 'Boundiali': [9.5210, -6.4870], 'Dabou': [5.3250, -4.3770], 'Daloa': [6.8770, -6.4500],
+  'Daoukro': [7.0590, -3.9630], 'Dimbokro': [6.6470, -4.7050], 'Divo': [5.8370, -5.3570], 'Duékoué': [6.7420, -7.3490],
+  'Ferkessédougou': [9.5930, -5.1970], 'Gagnoa': [6.1310, -5.9510], 'Grand-Bassam': [5.2110, -3.7380], 'Guiglo': [6.5440, -7.4930],
+  'Issia': [6.4920, -6.5860], 'Jacqueville': [5.2050, -4.4150], 'Katiola': [8.1370, -5.1010], 'Korhogo': [9.4580, -5.6290],
+  'Man': [7.4120, -7.5540], 'Odienné': [9.5100, -7.5690], 'San-Pédro': [4.7480, -6.6360], 'Sassandra': [4.9510, -6.0830],
+  'Sinfra': [6.6210, -5.9110], 'Soubré': [5.7850, -6.6080], 'Séguéla': [7.9610, -6.6730], 'Tiassalé': [5.8980, -4.8230],
+  'Touba': [8.2830, -7.6830], 'Toumodi': [6.5570, -5.0190], 'Yamoussoukro': [6.8270, -5.2890], 'Abidjan': [5.3450, -4.0240],
+};
+let userPos = null;
+const geoOf = l => {
+  const q = (l.quartier || '').replace(/\s*\d+(e|ᵉ).*$/, '').trim();
+  return GEO[l.quartier] || GEO[q] || GEO[l.commune] || GEO[l.ville] || null;
+};
+function distKm(l) {
+  const g = geoOf(l);
+  if (!userPos || !g) return 1e6;
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(g[0] - userPos[0]), dLon = rad(g[1] - userPos[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(userPos[0])) * Math.cos(rad(g[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const distTxt = l => {
+  const d = distKm(l);
+  return d >= 1e6 ? '' : d < 1 ? 'à moins d’1 km' : `à ${d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)} km`;
+};
 let kindF = 'all';
 function filtered() {
   const q = sQ.value, b = +sB.value, d = +sD.value;
   const [kind, place] = q.split(':');
   const res = LISTINGS.filter(l => getStatus(l.id).s !== 'loue' && !(l.until && l.until < Date.now()) && (kindF === 'all' || (kindF === 'recherche') === isSeek(l)) && (!q || (kind === 'c' ? l.commune === place : l.ville === place)) && (!b || per(l) <= b) && l.dispo <= d);
-  return res.sort((a, z) => sortBy === 'prix' ? per(a) - per(z) : a.age - z.age);
+  return res.sort((a, z) => sortBy === 'prix' ? per(a) - per(z) : sortBy === 'pres' && userPos ? distKm(a) - distKm(z) : a.age - z.age);
 }
 
 /* ---------- Count-up ---------- */
@@ -255,7 +295,7 @@ const card = (l, i) => `
       <span class="card__flag">${KIND_LABEL(l)}</span>
     </button>
     <div class="card__body">
-      <p class="card__place"><span>${isSeek(l) ? 'Recherche à ' : ''}${esc(lieuCourt(l))}</span><span class="card__ago${l.age < 48 ? ' is-new' : ''}">${l.age < 48 ? 'Nouveau · ' : ''}${ago(l.age)}</span></p>
+      <p class="card__place"><span>${isSeek(l) ? 'Recherche à ' : ''}${esc(lieuCourt(l))}</span>${userPos && distTxt(l) ? `<span class="card__dist">${distTxt(l)}</span>` : `<span class="card__ago${l.age < 48 ? ' is-new' : ''}">`}${userPos && distTxt(l) ? '' : `${l.age < 48 ? 'Nouveau · ' : ''}${ago(l.age)}</span>`}</p>
       <h3 class="card__title">${esc(l.title)}</h3>
       <p class="card__meta">${cardMeta(l).map(m => `<span>${esc(m)}</span>`).join('')}</p>
       <div class="card__foot">
@@ -306,12 +346,49 @@ $$('.kinds button').forEach(b => b.addEventListener('click', () => {
   $$('.kinds button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
   render();
 }));
-$$('.sort button').forEach(b => b.addEventListener('click', () => {
-  sortBy = b.dataset.sort;
-  $$('.sort button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
-  render();
-}));
+$$('.sort button').forEach(b => b.addEventListener('click', () => { setSort(b.dataset.sort); render(); }));
 $('#menuNew').textContent = LISTINGS.filter(l => l.age < 48).length;
+
+const locBox = $('#locate'), locBtn = $('#locBtn'), locMsg = $('#locMsg'), locTitle = $('#locTitle'), sortNear = $('#sortNear');
+function setSort(key) {
+  sortBy = key;
+  $$('.sort button').forEach(x => x.setAttribute('aria-checked', String(x.dataset.sort === key)));
+}
+function locState(state, msg) {
+  locBox.dataset.state = state;
+  locBtn.disabled = state === 'busy';
+  locBtn.textContent = state === 'busy' ? 'Recherche…' : state === 'on' ? 'Désactiver' : state === 'denied' ? 'Réessayer' : 'Activer';
+  locTitle.textContent = state === 'on' ? 'Localisation activée' : 'Activer la localisation';
+  locMsg.textContent = msg;
+}
+function locOn(pos) {
+  userPos = [pos.coords.latitude, pos.coords.longitude];
+  sortNear.hidden = false;
+  setSort('pres');
+  locState('on', 'Annonces classées de la plus proche à la plus éloignée');
+  render();
+  try { sessionStorage.setItem('mc_geo', '1'); } catch {}
+}
+function locOff() {
+  userPos = null;
+  sortNear.hidden = true;
+  if (sortBy === 'pres') setSort('recent');
+  locState('off', 'Pour voir les annonces près de chez toi');
+  render();
+  try { sessionStorage.removeItem('mc_geo'); } catch {}
+}
+function locAsk() {
+  if (!('geolocation' in navigator) || !window.isSecureContext) { locState('denied', 'Localisation indisponible sur ce navigateur. Choisissez votre commune dans la recherche.'); return; }
+  locState('busy', 'Autorisez la localisation dans la fenêtre du navigateur');
+  navigator.geolocation.getCurrentPosition(locOn, err => {
+    locState('denied', err.code === 1
+      ? 'Localisation refusée. Autorisez-la dans les réglages du navigateur, ou choisissez votre commune.'
+      : 'Position introuvable pour l’instant. Réessayez dans un endroit dégagé.');
+  }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60 * 1000 });
+}
+locBtn.addEventListener('click', () => (userPos ? locOff() : locAsk()));
+// Déjà autorisée pendant cette visite : on réactive sans redemander
+try { if (sessionStorage.getItem('mc_geo') && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locAsk(); }).catch(() => {}); } catch {}
 
 /* ---------- Apartment sheet + photo tour ---------- */
 const sheet = $('#sheet');
