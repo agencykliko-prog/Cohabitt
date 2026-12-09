@@ -21,6 +21,10 @@ const PRODUCTS = [
   ['sk2', 1000, 'Pack découverte · 2 annonces', 'sk'], ['sk5', 2000, 'Pack standard · 5 annonces', 'sk'],
   ['c3', 1000, 'Pack découverte · 3 contacts', 'contact'], ['week', 2500, 'Pass semaine · contacts 7 j', 'contact'],
 ];
+/* Chaîne WhatsApp : annonces publiées sur le site, en attente de diffusion (même navigateur que le site) */
+const CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEzXPEJ93wYmmn2ML3m';
+const channelQueue = () => { try { return JSON.parse(localStorage.getItem('mc_channel_queue')) || []; } catch { return []; } };
+const saveChannel = q => localStorage.setItem('mc_channel_queue', JSON.stringify(q));
 const AUD = { own: 'Propriétaires', sk: 'Colocataires', contact: 'Recherche de logement' };
 
 /* ---------- Demo data (seeded, reproducible) ---------- */
@@ -240,6 +244,16 @@ VIEWS.vue = () => {
     <article class="kpi kpi--alert"><p class="kpi__label">Signalements ouverts</p><p class="kpi__value">${c.signalements}</p><p class="kpi__delta"><a href="#signalements">Traiter maintenant →</a></p></article>
   </section>
 
+  ${(() => { const q = channelQueue(), todo = q.filter(p => p.status !== 'sent'); return `
+  <section class="card channel" aria-labelledby="chTitle">
+    <header class="card__head"><h2 id="chTitle">Chaîne WhatsApp</h2><p class="muted">${todo.length ? `${todo.length} annonce${todo.length > 1 ? 's' : ''} à diffuser` : 'Tout est diffusé'}</p>
+      <a class="btn btn--ghost btn--sm" href="${CHANNEL_URL}" target="_blank" rel="noopener"><i data-lucide="arrow-up-right"></i> Ouvrir la chaîne</a></header>
+    ${q.length ? `<ul class="channel__list">${q.slice(0, 8).map(p => `<li class="${p.status === 'sent' ? 'is-sent' : ''}">
+      <pre class="channel__text">${esc(p.text)}</pre>
+      <span class="channel__meta">${p.status === 'sent' ? 'Diffusée' : p.status === 'sending' ? 'Envoi en cours…' : 'À diffuser'} · ${ago(p.at)}</span>
+      <span class="channel__acts">${p.status !== 'sent' ? `<button class="btn btn--ghost btn--xs" type="button" data-ch-copy="${p.id}"><i data-lucide="file"></i> Copier</button><button class="btn btn--dark btn--xs" type="button" data-ch-done="${p.id}"><i data-lucide="check"></i> Marquer diffusée</button>` : ''}</span>
+    </li>`).join('')}</ul>` : '<p class="empty-line muted">Les nouvelles annonces publiées sur le site apparaîtront ici, avec leur message prêt à copier dans la chaîne.</p>'}
+  </section>`; })()}
   <div class="cc-grid">
     <section class="card card--chart">
       <header class="card__head"><h2>Revenus par jour</h2><p class="muted">30 derniers jours · FCFA · total ${fmt(rev30)}</p></header>
@@ -277,6 +291,14 @@ VIEWS.vue = () => {
   </div>`;
 };
 VIEWS.vue.after = () => {
+  $$('[data-ch-copy]').forEach(b => b.addEventListener('click', async () => {
+    const p = channelQueue().find(x => x.id === b.dataset.chCopy); if (!p) return;
+    try { await navigator.clipboard.writeText(p.text); toast('Message copié : collez-le dans la chaîne'); } catch { toast('Copie impossible : sélectionnez le texte', 'circle-alert'); }
+  }));
+  $$('[data-ch-done]').forEach(b => b.addEventListener('click', () => {
+    saveChannel(channelQueue().map(x => x.id === b.dataset.chDone ? { ...x, status: 'sent' } : x));
+    logAction('Annonce diffusée sur la chaîne WhatsApp'); render(); toast('Annonce marquée comme diffusée');
+  }));
   const svg = $('#chart svg'), tip = $('#tip');
   if (!svg) return;
   const paid = DB.payments.filter(p => p.status === 'paid');
@@ -607,7 +629,7 @@ setInterval(() => { if (!COLOC_AUTH.session()) COLOC_AUTH.logout(); }, 60000);
 })();
 // Mise à jour automatique : compte à rebours, expirations, changements faits sur le site
 setInterval(() => { if (!panel.open && !cf.open) render(); }, 60000);
-addEventListener('storage', e => { if (e.key === 'mc_status' && !panel.open && !cf.open) { render(); toast('Statut d’une annonce mis à jour depuis le site', 'refresh-cw'); } });
+addEventListener('storage', e => { if (e.key === 'mc_channel_queue' && !panel.open && !cf.open) render(); if (e.key === 'mc_status' && !panel.open && !cf.open) { render(); toast('Statut d’une annonce mis à jour depuis le site', 'refresh-cw'); } });
 
 save();
 const firstId = render();

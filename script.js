@@ -980,6 +980,7 @@ function publishNow() {
   pubPhotos = [];
   pubDirty = false;
   LISTINGS.unshift(l);
+  announceToChannel(l);               // nouvelle annonce → chaîne WhatsApp
   unlocked.add(l.id);            // l'annonceur voit son propre contact
   pubDlg.close();
   sQ.value = ''; sB.value = '0'; sD.value = '9'; fitAll();
@@ -1202,30 +1203,31 @@ $('#sResa').addEventListener('click', e => {
 // Mise à jour automatique des badges (expiration des 72 h)
 setInterval(() => { render(); if (sheet.open && cur) renderResa(); }, 60000);
 
-/* ---------- WhatsApp : alerts, help ---------- */
-const phone = $('#phone');
-phone.addEventListener('input', () => {
-  const d = phone.value.replace(/\D/g, '').slice(0, 10);
-  phone.value = d.replace(/(\d{2})(?=\d)/g, '$1 ');
-  phone.closest('.phone').classList.remove('is-error');
-});
-$('#alertForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const msg = $('#phoneMsg');
-  const digits = phone.value.replace(/\D/g, '');
-  if (digits.length !== 10) {
-    phone.closest('.phone').classList.add('is-error');
-    msg.className = 'form-msg is-error';
-    msg.textContent = 'Il manque des chiffres : un numéro ivoirien en a 10, par exemple 07 00 00 00 00.';
-    phone.focus();
-    return;
-  }
-  const zone = sQ.value ? sQ.value.split(':')[1] : 'toute la Côte d’Ivoire';
-  const budget = +sB.value ? `jusqu’à ${fmt(+sB.value)} FCFA / mois` : 'tout budget';
-  msg.className = 'form-msg is-ok';
-  msg.textContent = 'Parfait ! Envoyez le message qui s’ouvre dans WhatsApp pour activer vos alertes.';
-  window.open(wa(`Bonjour Cohabitt, je veux recevoir les nouvelles annonces sur WhatsApp.\nMon numéro : +225 ${phone.value}\nQuartier : ${zone}\nBudget : ${budget}`), '_blank', 'noopener');
-});
+/* ---------- Chaîne WhatsApp : nouvelles annonces ---------- */
+// Lien public de la chaîne (bouton « Suivre » de l'accueil, centre de contrôle).
+const WHATSAPP_CHANNEL = 'https://whatsapp.com/channel/0029VbEzXPEJ93wYmmn2ML3m';
+/* Publication automatique : Meta ne propose pas d'API officielle pour les chaînes. Il faut un petit
+   serveur (la clé d'accès ne doit jamais être dans le site) qui relaie le message vers un service
+   tiers, par exemple Whapi.Cloud (POST /messages/text, destinataire = identifiant de la chaîne).
+   Renseignez son adresse ici : chaque nouvelle annonce y est envoyée automatiquement.
+   Vide : l'annonce est mise en file dans le centre de contrôle, prête à copier dans la chaîne. */
+const CHANNEL_ENDPOINT = '';
+function channelText(l) {
+  const prix = isSeek(l) ? `budget ${fmt(l.budget)} F / pers.` : isRent(l) ? `${fmt(l.loyer)} F / mois` : `${fmt(per(l))} F / pers. / mois`;
+  const what = isSeek(l) ? `🤝 Cherche ${l.besoin} colocataire${l.besoin > 1 ? 's' : ''}` : isRent(l) ? `🏠 ${typeTxt(l)} à louer` : '🏠 Place en colocation';
+  return `${what}\n*${l.title}*\n📍 ${lieu(l)} · ${prix}\n👉 ${location.origin}${location.pathname}#${l.id}`;
+}
+function announceToChannel(l) {
+  const post = { id: l.id, title: l.title, text: channelText(l), at: Date.now(), status: CHANNEL_ENDPOINT ? 'sending' : 'pending' };
+  const queue = store.get('mc_channel_queue', []) || [];
+  store.set('mc_channel_queue', [post, ...queue.filter(p => p.id !== l.id)].slice(0, 100));
+  if (!CHANNEL_ENDPOINT) return;
+  const mark = status => store.set('mc_channel_queue', (store.get('mc_channel_queue', []) || []).map(p => p.id === l.id ? { ...p, status } : p));
+  fetch(CHANNEL_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: post.id, text: post.text }) })
+    .then(r => mark(r.ok ? 'sent' : 'pending'), () => mark('pending'));
+}
+const followBtn = $('#followChannel');
+if (followBtn) followBtn.href = WHATSAPP_CHANNEL;
 const WA_TEXT = {
   owner: 'Bonjour Cohabitt, je souhaite publier une annonce de colocation.',
   help: 'Bonjour Cohabitt, j’ai une question.',
