@@ -59,7 +59,7 @@ function mapListing(r) {
 }
 try { localStorage.removeItem(KEY); } catch {}   // ancien stockage local (réglages, journal)
 let DB = {
-  users: [], listings: [], payments: [], reports: [],
+  users: [], listings: [], payments: [], reports: [], resa: [],
   settings: { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
   log: [],
 };
@@ -72,6 +72,8 @@ async function load() {
     DB.reports = (d.reports || []).map(r => ({ id: r.id, at: ms(r.created_at), listing: r.listing_id, by: r.tel, reason: r.reason, text: r.text || '', status: r.status, closedAt: ms(r.closed_at), closedBy: r.closed_by }));
     DB.payments = (d.payments || []).map(p => ({ id: p.id, at: ms(p.created_at), user: p.tel, product: p.product, label: p.label, amount: p.amount, status: p.status, listing: p.listing_id, demo: p.demo }));
     if (d.settings) DB.settings = { ...d.settings.prices, whatsapp: d.settings.whatsapp, email: d.settings.email, hours: d.settings.hours, updatedAt: ms(d.settings.updated_at), updatedBy: d.settings.updated_by };
+    DB.resa = (d.reservations || []).map(r => ({ id: r.id, listing: r.listing_id, state: r.state, prenom: r.prenom || (r.demo ? 'Exemple' : ''), demo: r.demo,
+      until: ms(r.until), closedAt: ms(r.closed_at), intentTenant: r.intent_tenant, intentOwner: r.intent_owner, finalTenant: r.final_tenant, finalOwner: r.final_owner }));
     DB.log = (d.log || []).map(x => ({ at: ms(x.at), text: x.text, email: x.email }));
     loaded = true; loadError = '';
   } catch (e) { loadError = 'Impossible de charger les données. Vérifiez la connexion puis rechargez la page.'; }
@@ -99,14 +101,16 @@ function logAction(text) {
 
 
 /* ---------- Disponibilité (Disponible → En cours de réservation 72 h → Loué) ----------
-   Les annonces du site enregistrent leur statut dans « mc_status » (même navigateur) :
-   le centre de contrôle le lit en priorité, et se met à jour tout seul. */
+   Réservations enregistrées dans la base (table reservations), confirmées par les deux parties sur le site. */
 const RESA_H = 72;
-function siteStatus() { try { return JSON.parse(localStorage.getItem('mc_status')) || {}; } catch { return {}; } }
 function avail(l) {
-  let a = (l.siteId && siteStatus()[l.siteId]) || l.avail || { s: 'dispo' };
-  if (a.s === 'reserve' && a.until < Date.now()) a = { s: 'dispo', expired: a.until };   // expiration automatique
-  return a;
+  const rs = DB.resa.filter(r => r.listing === l.id);
+  const rented = rs.find(r => r.state === 'rented');
+  if (rented) return { s: 'loue', at: rented.closedAt, who: rented.prenom };
+  const res = rs.find(r => r.state === 'reserved' && r.until > Date.now());
+  if (res) return { s: 'reserve', until: res.until, who: res.prenom, demo: res.demo, intent: { tenant: res.intentTenant, owner: res.intentOwner }, final: { tenant: res.finalTenant, owner: res.finalOwner } };
+  const exp = rs.filter(r => r.state === 'expired').sort((a, b) => b.closedAt - a.closedAt)[0];
+  return { s: 'dispo', expired: exp ? exp.closedAt : 0, requests: rs.filter(r => r.state === 'intent').length };
 }
 const leftTxt = until => { const m = Math.max(0, Math.round((until - Date.now()) / 60000)); const h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} j ${h % 24} h` : h ? `${h} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
 function availBadge(l, withTime = true) {
@@ -355,10 +359,10 @@ function openListing(id) {
     ${l.status === 'published' ? (() => { const a = avail(l); return `
     <section class="pn-avail">
       <h4 class="pn-h">Disponibilité</h4>
-      ${a.s === 'reserve' ? `<p>Réservée jusqu’au <strong>${dFr(a.until, { weekday: 'long', day: 'numeric', month: 'long' })} à ${hFr(a.until)}</strong>, soit encore ${leftTxt(a.until)}.</p>${resaMeter(a)}${steps(a)}<p class="muted small">Sans les deux confirmations de location avant cette heure, l’annonce redevient « Disponible » automatiquement.</p>`
+      ${a.s === 'reserve' ? `<p>Réservée${a.who ? ` par <strong>${esc(a.who)}</strong>` : ''} jusqu’au <strong>${dFr(a.until, { weekday: 'long', day: 'numeric', month: 'long' })} à ${hFr(a.until)}</strong>, soit encore ${leftTxt(a.until)}.</p>${resaMeter(a)}${steps(a)}<p class="muted small">Sans les deux confirmations de location avant cette heure, l’annonce redevient « Disponible » automatiquement.</p>`
         : a.s === 'loue' ? `<p>Location confirmée par les deux parties${a.at ? ` le ${dFr(a.at, { day: 'numeric', month: 'long' })}` : ''}. L’annonce est retirée du site.</p>`
-        : `<p>Visible sur le site.${a.expired ? ` La dernière réservation a expiré le ${dFr(a.expired, { day: 'numeric', month: 'long' })} sans confirmation.` : ''}</p>`}
-      ${l.siteId ? '<p class="muted small"><i data-lucide="refresh-cw"></i> Synchronisé avec le site.</p>' : ''}
+        : `<p>Visible sur le site.${a.requests ? ` ${a.requests} demande${a.requests > 1 ? 's' : ''} de réservation en attente de l’annonceur.` : ''}${a.expired ? ` La dernière réservation a expiré le ${dFr(a.expired, { day: 'numeric', month: 'long' })} sans confirmation.` : ''}</p>`}
+      <p class="muted small"><i data-lucide="refresh-cw"></i> Confirmations faites sur le site par les deux parties.</p>
     </section>`; })() : ''}
 `;
   const foot = {
@@ -386,11 +390,7 @@ function listingAction(l, act) {
   if (act === 'free') {
     return confirmBox({ title: 'Remettre l’annonce disponible', ok: 'Remettre disponible',
       body: '<p>À utiliser seulement en cas d’erreur ou de litige : la réservation ou la location en cours sera annulée et l’annonce réapparaîtra sur le site.</p>',
-      onOk: () => {
-        l.avail = { s: 'dispo' };
-        if (l.siteId) { const all = siteStatus(); all[l.siteId] = { s: 'dispo', intent: {}, final: {} }; localStorage.setItem('mc_status', JSON.stringify(all)); }
-        done('Annonce remise disponible', `Annonce remise disponible : ${l.title}`);
-      } });
+      onOk: () => window.act('admin_free_listing', { p_id: l.id }, 'Annonce remise disponible') });
   }
   if (act === 'republish') return window.act('admin_set_listing', { p_id: l.id, p_status: 'published' }, 'Annonce remise en ligne', `Annonce remise en ligne : ${l.title}`);
 }
@@ -624,15 +624,9 @@ $$('[data-logout]').forEach(b => b.addEventListener('click', () => COLOC_AUTH.lo
 // session expirée pendant l'utilisation
 setInterval(() => { if (!COLOC_AUTH.session()) location.replace('connexion-admin.html?expired=1'); }, 60000);
 
-// Démo : les statuts d'exemple du centre sont recopiés côté site s'il n'en a pas encore
-(() => {
-  const all = siteStatus(); let changed = false;
-  DB.listings.forEach(l => { if (l.siteId && l.avail && l.avail.s !== 'dispo' && !all[l.siteId]) { all[l.siteId] = { intent: {}, final: {}, ...l.avail }; changed = true; } });
-  if (changed) localStorage.setItem('mc_status', JSON.stringify(all));
-})();
 // Mise à jour automatique : compte à rebours, expirations, changements faits sur le site
 setInterval(() => { if (!panel.open && !cf.open) render(); }, 60000);
-addEventListener('storage', e => { if (e.key === 'mc_channel_queue' && !panel.open && !cf.open) render(); if (e.key === 'mc_status' && !panel.open && !cf.open) { render(); toast('Statut d’une annonce mis à jour depuis le site', 'refresh-cw'); } });
+addEventListener('storage', e => { if (e.key === 'mc_channel_queue' && !panel.open && !cf.open) render(); });
 
 render();
 load().then(() => {

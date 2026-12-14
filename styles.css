@@ -1536,3 +1536,8 @@ body:not(.menu-open) .menu__nav a, body:not(.menu-open) .menu__card, body:not(.m
 #report .rep-reasons { display: flex; flex-wrap: wrap; gap: .5rem; }
 #report .rep-reasons label { flex: 0 0 auto; }
 #repErr:empty { display: none; }
+/* Réservations : demandes reçues par l'annonceur */
+.resa__reqs { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.resa__reqs li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .7rem .85rem; border: 1px solid var(--line); border-radius: 14px; background: var(--white); }
+.resa__reqs li span { display: inline-flex; align-items: center; gap: .45rem; font-weight: 600; font-size: .9375rem; }
+.resa__reqs li svg { width: 17px; height: 17px; }

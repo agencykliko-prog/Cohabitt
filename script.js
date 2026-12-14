@@ -670,6 +670,7 @@ async function unlockContact(l) {
   setWallet(tel, res.wallet);
   if (res.tel) { l.tel = res.tel; if (res.contact) l.contact = res.contact; }
   unlocked.add(l.id);
+  resaFor = null;
   rpc('my_unlocks', { p_session: sid() }).then(applyUnlocks).catch(() => {});   // les autres annonces du même annonceur
   renderContact();
   icons();
@@ -892,7 +893,7 @@ async function loadListings() {
   const live = new Set(rows.map(r => r.id));
   for (let i = LISTINGS.length - 1; i >= 0; i--) if (!LISTINGS[i].user && !live.has(LISTINGS[i].id)) LISTINGS.splice(i, 1);   // masquées par la modération
   rows.filter(r => !r.demo && !LISTINGS.some(l => l.id === r.id)).reverse().forEach(r => LISTINGS.unshift(fromRow(r)));
-  await syncAccount();
+  await Promise.all([syncAccount(), loadResa()]);
   render();
   $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
   const h = location.hash.slice(1);
@@ -1403,20 +1404,22 @@ $('#otpResend').addEventListener('click', () => { sendCode(otp.tel); boxes.forEa
 $('#otpChange').addEventListener('click', () => { otpDlg.close(); otpBack && otpBack(); });
 otpDlg.addEventListener('close', () => clearInterval(otpTimerId));
 
-/* ---------- Statut des annonces : Disponible → En cours de réservation (72 h) → Loué ---------- */
+/* ---------- Statut des annonces : Disponible → En cours de réservation (72 h) → Loué ----------
+   Tenu par le serveur (table reservations). Le site garde une copie des statuts publics
+   (sans identité) et demande à la base la vue de la personne connectée. */
 const RESA_HOURS = 72;
-const statusStore = () => store.get('mc_status', {});
+let RESA = {};
+async function loadResa() {
+  try { RESA = (await rpc('resa_states')) || {}; } catch { return; }
+  render();
+  if (sheet.open && cur) renderResa();
+}
 function getStatus(id) {
-  const all = statusStore();
-  const st = all[id] || { s: 'dispo', intent: {}, final: {} };
-  if (st.s === 'reserve' && st.until < Date.now()) {          // expiration automatique
-    all[id] = { s: 'dispo', intent: {}, final: {}, expired: Date.now() };
-    store.set('mc_status', all);
-    return all[id];
-  }
+  const st = RESA[id];
+  if (!st) return { s: 'dispo' };
+  if (st.s === 'reserve' && st.until < Date.now()) return { s: 'dispo' };   // expiration automatique
   return st;
 }
-function setStatus(id, st) { const all = statusStore(); all[id] = st; store.set('mc_status', all); }
 const leftTxt = until => { const m = Math.max(0, Math.round((until - Date.now()) / 60000)); const h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} j ${h % 24} h` : h ? `${h} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
 function statusBadge(l, small) {
   const st = getStatus(l.id);
@@ -1425,69 +1428,91 @@ function statusBadge(l, small) {
   if (st.s === 'reserve') return `<span class="avail avail--orange"><i data-lucide="hourglass"></i>En cours de réservation${small ? '' : ` · ${leftTxt(st.until)}`}</span>`;
   return `<span class="avail avail--green"><i data-lucide="circle-check"></i>Disponible</span>`;
 }
-const isOwnerView = l => { const a = account(); return !!(l.tel && a && a.tel === l.tel); };
 
+// Vue de la personne connectée pour l'annonce ouverte (annonceur ou colocataire)
+let resaView = null, resaFor = null;
+async function refreshResaView(l) {
+  resaFor = l.id;
+  try { resaView = await rpc('resa_mine', { p_session: sid(), p_listing: l.id }); } catch { resaView = null; }
+  if (cur === l) renderResa();
+}
+const dateLong = t => new Date(t).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 function renderResa() {
   const l = cur, box = $('#sResa');
-  const owner = isOwnerView(l);
   $('#sStatus').innerHTML = statusBadge(l);
-  if (isSeek(l) || (!isUnlocked(l) && !owner)) { box.hidden = true; icons(); return; }
-  const st = getStatus(l.id);
-  const me = owner ? 'owner' : 'tenant', other = owner ? 'tenant' : 'owner';
-  const who = { tenant: 'Le colocataire', owner: 'L’annonceur' };
+  if (isSeek(l) || !account() || !sid()) { box.hidden = true; icons(); return; }
+  if (resaFor !== l.id) { box.hidden = true; refreshResaView(l); return; }
+  const v = resaView;
+  if (!v || !v.can) { box.hidden = true; icons(); return; }
   const step = (label, done) => `<li class="${done ? 'is-done' : ''}"><i data-lucide="${done ? 'circle-check' : 'circle-dashed'}"></i>${label}</li>`;
+  const a = v.active;
   let html = `<div class="resa__head"><h3 class="info__h" id="resaTitle">Statut de l’annonce</h3>${statusBadge(l)}</div>`;
-  if (st.s === 'dispo') {
-    html += `<p class="resa__text">Vous êtes d’accord après la visite ? Chacun confirme son intention de réserver. Le logement est alors bloqué <strong>${RESA_HOURS} h</strong> pour finaliser.</p>
-      <ul class="resa__steps">${step(`${who.tenant} confirme`, st.intent.tenant)}${step(`${who.owner} confirme`, st.intent.owner)}</ul>
-      ${st.intent[me] ? `<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de ${who[other].toLowerCase()}.</p>` : `<button class="btn btn--orange" type="button" data-resa="intent"><i data-lucide="handshake"></i> Je confirme mon intention de réserver</button>`}`;
-    if (st.expired) html += `<p class="resa__note">La dernière réservation a expiré sans confirmation : l’annonce est de nouveau disponible.</p>`;
-  } else if (st.s === 'reserve') {
-    html += `<p class="resa__text">Réservation en cours jusqu’au <strong>${new Date(st.until).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</strong>. Sans confirmation de la location par les deux parties d’ici là, l’annonce redevient disponible.</p>
-      <ul class="resa__steps">${step(`${who.tenant} confirme la location`, st.final.tenant)}${step(`${who.owner} confirme la location`, st.final.owner)}</ul>
-      ${st.final[me] ? `<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de ${who[other].toLowerCase()}.</p>` : `<button class="btn btn--red" type="button" data-resa="final"><i data-lucide="key-round"></i> Je confirme la location</button>`}
-      <button class="resa__cancel" type="button" data-resa="cancel">Annuler la réservation</button>`;
+
+  if (a && a.state === 'rented') {
+    html += `<p class="resa__text">${a.mine ? 'Location confirmée par les deux parties.' : 'Ce logement a été loué.'} L’annonce est retirée de la plateforme.</p>`;
+  } else if (v.role === 'owner') {
+    const res = (v.requests || []).find(r => r.state === 'reserved');
+    if (res) {
+      html += `<p class="resa__text">Réservé par <strong>${esc(res.prenom)}</strong> jusqu’au <strong>${dateLong(res.until)}</strong>. Sans confirmation de la location par vous deux d’ici là, l’annonce redevient disponible.</p>
+        <ul class="resa__steps">${step(`${esc(res.prenom)} confirme la location`, res.final_tenant)}${step('Vous confirmez la location', res.final_owner)}</ul>
+        ${res.final_owner ? `<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de ${esc(res.prenom)}.</p>` : `<button class="btn btn--red" type="button" data-resa="final" data-id="${res.id}"><i data-lucide="key-round"></i> Je confirme la location</button>`}
+        <button class="resa__cancel" type="button" data-resa="cancel" data-id="${res.id}">Annuler la réservation</button>`;
+    } else {
+      const reqs = (v.requests || []).filter(r => r.state === 'intent');
+      html += reqs.length
+        ? `<p class="resa__text">Ces personnes ont visité et veulent réserver. Choisissez avec qui : le logement est alors bloqué <strong>${RESA_HOURS} h</strong> pour finaliser.</p>
+          <ul class="resa__reqs">${reqs.map(r => `<li><span><i data-lucide="user-round-check"></i>${esc(r.prenom)} souhaite réserver</span><button class="btn btn--orange btn--sm" type="button" data-resa="intent" data-id="${r.id}">Réserver avec ${esc(r.prenom)}</button></li>`).join('')}</ul>`
+        : `<p class="resa__text">Aucune demande de réservation pour l’instant. Les personnes qui ont débloqué votre contact peuvent confirmer ici leur intention de réserver après la visite.</p>`;
+    }
+  } else if (a && a.state === 'reserved' && !a.mine) {
+    html += `<p class="resa__text">Une autre personne a réservé ce logement jusqu’au <strong>${dateLong(a.until)}</strong>. Si la location n’est pas confirmée d’ici là, l’annonce redeviendra disponible.</p>`;
   } else {
-    html += `<p class="resa__text">Location confirmée par les deux parties. L’annonce est retirée de la plateforme.</p>`;
-  }
-  if (OTP_DEMO && !owner && st.s !== 'loue' && (st.s === 'dispo' ? st.intent.tenant && !st.intent.owner : st.final.tenant && !st.final.owner)) {
-    html += `<button class="resa__demo" type="button" data-resa="demo-owner"><i data-lucide="flask-conical"></i> Démo : simuler la confirmation de l’annonceur</button>`;
+    const m = v.mine;
+    if (m && m.state === 'reserved') {
+      html += `<p class="resa__text">Réservation en cours jusqu’au <strong>${dateLong(m.until)}</strong>. Sans confirmation de la location par les deux parties d’ici là, l’annonce redevient disponible.</p>
+        <ul class="resa__steps">${step('Vous confirmez la location', m.final_tenant)}${step('L’annonceur confirme la location', m.final_owner)}</ul>
+        ${m.final_tenant ? '<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de l’annonceur.</p>' : '<button class="btn btn--red" type="button" data-resa="final"><i data-lucide="key-round"></i> Je confirme la location</button>'}
+        <button class="resa__cancel" type="button" data-resa="cancel">Annuler la réservation</button>`;
+      if (v.demo && !m.final_owner) html += '<button class="resa__demo" type="button" data-resa="demo_owner"><i data-lucide="flask-conical"></i> Démo : simuler la confirmation de l’annonceur</button>';
+    } else {
+      html += `<p class="resa__text">Vous êtes d’accord après la visite ? Chacun confirme son intention de réserver. Le logement est alors bloqué <strong>${RESA_HOURS} h</strong> pour finaliser.</p>
+        <ul class="resa__steps">${step('Vous confirmez', m && m.intent_tenant)}${step('L’annonceur confirme', m && m.intent_owner)}</ul>
+        ${m ? '<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de l’annonceur.</p><button class="resa__cancel" type="button" data-resa="cancel">Retirer ma demande</button>'
+            : '<button class="btn btn--orange" type="button" data-resa="intent"><i data-lucide="handshake"></i> Je confirme mon intention de réserver</button>'}`;
+      if (v.demo && m && !m.intent_owner) html += '<button class="resa__demo" type="button" data-resa="demo_owner"><i data-lucide="flask-conical"></i> Démo : simuler la confirmation de l’annonceur</button>';
+      if (v.expired && !a) html += '<p class="resa__note">La dernière réservation a expiré sans confirmation : l’annonce est de nouveau disponible.</p>';
+    }
   }
   box.innerHTML = html;
   box.hidden = false;
   icons();
 }
-$('#sResa').addEventListener('click', e => {
-  const b = e.target.closest('[data-resa]'); if (!b) return;
-  const l = cur, st = getStatus(l.id);
-  const me = isOwnerView(l) ? 'owner' : 'tenant';
-  const act = b.dataset.resa;
-  const confirmAs = who => {
-    if (st.s === 'dispo') {
-      st.intent[who] = true;
-      if (st.intent.tenant && st.intent.owner) { st.s = 'reserve'; st.until = Date.now() + RESA_HOURS * 36e5; st.final = {}; delete st.expired; toast(`Logement réservé pour ${RESA_HOURS} h`, 'hourglass'); }
-      else toast('Intention de réserver enregistrée', 'handshake');
-    } else if (st.s === 'reserve') {
-      st.final[who] = true;
-      if (st.final.tenant && st.final.owner) { st.s = 'loue'; st.at = Date.now(); }
-      else toast('Confirmation enregistrée', 'check');
-    }
-  };
-  if (act === 'intent' || act === 'final') confirmAs(me);
-  if (act === 'demo-owner') confirmAs('owner');
-  if (act === 'cancel') { Object.assign(st, { s: 'dispo', intent: {}, final: {} }); delete st.until; toast('Réservation annulée : l’annonce est de nouveau disponible'); }
-  setStatus(l.id, st);
-  render();
-  if (st.s === 'loue') {
-    renderResa();
+$('#sResa').addEventListener('click', async e => {
+  const b = e.target.closest('[data-resa]'); if (!b || b.disabled) return;
+  const l = cur, action = b.dataset.resa;
+  b.disabled = true;
+  let v;
+  try { v = await rpc('resa_act', { p_session: sid(), p_listing: l.id, p_action: action, p_resa: b.dataset.id || null }); }
+  catch (err) {
+    b.disabled = false;
+    toast({ not_available: 'Une autre réservation est déjà en cours pour ce logement.', not_unlocked: 'Débloquez d’abord le contact de l’annonceur.', bad_state: 'La situation a changé : affichage mis à jour.' }[err.code] || sbError(err), 'triangle-alert');
+    return refreshResaView(l);
+  }
+  resaView = v; resaFor = l.id;
+  await loadResa();
+  const a = v.active;
+  if (a && a.state === 'rented') {
     toast('Location confirmée : l’annonce est retirée de la plateforme', 'key-round');
     setTimeout(() => sheet.open && sheet.close(), 2200);
     return;
   }
-  renderResa();
+  if (action === 'cancel') toast('Réservation annulée : l’annonce est de nouveau disponible');
+  else if (a && a.state === 'reserved' && (action === 'intent' || action === 'demo_owner') && a.mine) toast(`Logement réservé pour ${RESA_HOURS} h`, 'hourglass');
+  else if (action === 'intent') toast('Intention de réserver enregistrée', 'handshake');
+  else toast('Confirmation enregistrée', 'check');
 });
-// Mise à jour automatique des badges (expiration des 72 h)
-setInterval(() => { render(); if (sheet.open && cur) renderResa(); }, 60000);
+// Mise à jour automatique (expiration des 72 h, changements faits par l'autre partie)
+setInterval(() => { if (!document.hidden) { loadResa(); if (sheet.open && cur && resaFor === cur.id) refreshResaView(cur); } }, 60000);
 
 /* ---------- Chaîne WhatsApp : nouvelles annonces ---------- */
 // Lien public de la chaîne (bouton « Recevoir les annonces », centre de contrôle).

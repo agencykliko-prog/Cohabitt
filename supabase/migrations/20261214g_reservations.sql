@@ -1,0 +1,16 @@
+-- Cohabitt — réservations (appliqué le 14/12/2026 : migrations « reservations » et
+-- « reservations_correctif_annonceur_absent »)
+-- Résumé fidèle :
+--  * public.reservations (listing_id, tenant_tel, state intent|reserved|rented|cancelled|expired,
+--    intent_tenant/owner, final_tenant/owner, until, demo, closed_at) ; RLS, aucun accès direct ;
+--    une demande ouverte par colocataire et par annonce, une seule réservation active par annonce.
+--  * Exemples repris de l'ancienne démo : cocody-villa et angre-duplex réservées, plateau-4p louée.
+--  * private.resa_expire : une réservation non confirmée passe « expirée » après 72 h.
+--  * public.resa_states() : statut public (réservée / louée) de chaque annonce, sans identité.
+--  * public.resa_mine(session, listing) : vue de l'annonceur (demandes reçues, prénom seulement)
+--    ou du colocataire (sa demande, sa réservation).
+--  * public.resa_act(session, listing, action, resa) : intent | final | cancel | demo_owner
+--    (colocataire : contact débloqué obligatoire ; annonceur : choisit la demande ;
+--     demo_owner : uniquement sur les annonces d'exemple).
+--  * public.admin_free_listing(id) : annule réservation / location (litige) et l'inscrit au journal.
+--  * public.admin_dump() renvoie aussi les réservations (actives + 30 derniers jours).
