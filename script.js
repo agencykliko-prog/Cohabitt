@@ -1259,6 +1259,36 @@ async function deleteListing(id) {
 }
 
 
+/* ---------- Signaler une annonce (enregistré dans la base, traité dans le centre de contrôle) ---------- */
+const repDlg = $('#report');
+const repForm = $('#repForm');
+function openReport(l) {
+  if (!account() || !sid()) return openSignup({
+    reason: 'Connectez-vous pour signaler une annonce : l’équipe pourra vous recontacter sur WhatsApp.',
+    then: () => openReport(l),
+  });
+  repForm.reset();
+  repForm.dataset.listing = l.id;
+  $('#repListing').textContent = l.title;
+  $('#repErr').textContent = '';
+  icons();
+  repDlg.showModal();
+}
+$('#reportBtn').addEventListener('click', () => { if (cur) openReport(cur); });
+repDlg.addEventListener('click', e => { if (e.target === repDlg) repDlg.close(); });
+repForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#repSubmit');
+  btn.disabled = true;
+  try {
+    const res = await rpc('report_listing', { p_session: sid(), p_listing: repForm.dataset.listing, p_reason: repForm.repReason.value, p_text: repForm.repText.value.trim() || null });
+    repDlg.close();
+    toast(res.already ? 'Vous avez déjà signalé cette annonce : l’équipe s’en occupe.' : 'Signalement envoyé. Merci, l’équipe Cohabitt va vérifier.', 'flag');
+  } catch (err) {
+    $('#repErr').textContent = err.code === 'too_many' ? 'Trop de signalements aujourd’hui. Contactez le service client sur WhatsApp.' : sbError(err);
+  } finally { btn.disabled = false; }
+});
+
 /* ---------- Vérification du numéro WhatsApp (code à 6 chiffres) ---------- */
 // À brancher : envoi réel via l'API WhatsApp Business, côté serveur (le code ne doit jamais être généré dans le navigateur).
 // Le code est généré et envoyé par le serveur (fonction Supabase « send-otp ») ; il n'apparaît à l'écran

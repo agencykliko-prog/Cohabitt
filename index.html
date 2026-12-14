@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=1" as="script">
-  <link rel="preload" href="script.js?v=52" as="script">
+  <link rel="preload" href="script.js?v=53" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=77">
+  <link rel="stylesheet" href="styles.css?v=79">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -300,6 +300,8 @@
 
       <p class="role-note">Cohabitt met en relation propriétaires, colocataires et personnes qui cherchent un logement. La plateforme n’intervient ni dans les paiements entre utilisateurs ni dans les contrats de location, et ne peut être tenue responsable des accords conclus entre eux.</p>
 
+      <button class="report-link" id="reportBtn" type="button"><i data-lucide="flag"></i> Signaler cette annonce</button>
+
       <p class="pass-note" id="passNote"></p>
       <div class="info__cta">
         <button class="btn btn--dark btn--lg" id="visitBtn" type="button"><i data-lucide="lock-keyhole-open"></i> <span id="visitLabel">Visiter ou contacter · 1&nbsp;000&nbsp;F</span></button>
@@ -574,6 +576,39 @@
   </div>
 </dialog>
 
+<!-- ============ SIGNALER UNE ANNONCE ============ -->
+<dialog class="modal modal--sm" id="report" aria-labelledby="repTitle">
+  <form class="modal__inner" id="repForm" novalidate>
+    <header class="modal__head">
+      <div>
+        <p class="modal__step" id="repListing">Annonce</p>
+        <h2 class="modal__title" id="repTitle">Signaler l’annonce</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+    <div class="modal__body">
+      <fieldset class="field">
+        <legend>Que se passe-t-il ?</legend>
+        <div class="checks checks--radio rep-reasons">
+            <label><input type="radio" name="repReason" value="Arnaque" checked><span>Arnaque</span></label>
+            <label><input type="radio" name="repReason" value="Demande d’argent avant la visite"><span>Demande d’argent avant la visite</span></label>
+            <label><input type="radio" name="repReason" value="Déjà louée"><span>Déjà louée</span></label>
+            <label><input type="radio" name="repReason" value="Photos trompeuses"><span>Photos trompeuses</span></label>
+            <label><input type="radio" name="repReason" value="Prix différent"><span>Prix différent</span></label>
+            <label><input type="radio" name="repReason" value="Autre"><span>Autre</span></label>
+        </div>
+      </fieldset>
+      <label class="field">
+        <span>Précisions <small>(facultatif)</small></span>
+        <textarea name="repText" maxlength="1000" placeholder="Ce qui s’est passé, montant demandé, date…"></textarea>
+      </label>
+      <p class="form-msg is-error" id="repErr" role="alert"></p>
+      <button class="btn btn--dark btn--lg btn--block" type="submit" id="repSubmit"><i data-lucide="flag"></i> Envoyer le signalement</button>
+      <p class="rep-note">L’équipe Cohabitt examine chaque signalement. En cas de fraude, l’annonce est retirée et le contact payé est remboursé.</p>
+    </div>
+  </form>
+</dialog>
+
 <!-- ============ INSCRIPTION GRATUITE / CONNEXION ============ -->
 <dialog class="modal modal--sm signup" id="signup" aria-labelledby="suTitle">
   <form class="modal__inner" id="suForm" novalidate>
@@ -747,6 +782,6 @@
 </svg>
 
 <script src="assets/icons.js?v=1" defer></script>
-<script src="script.js?v=52" defer></script>
+<script src="script.js?v=53" defer></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* ==========================================================
    Cohabitt — Centre de contrôle
    Annonces, utilisateurs et paiements : base Supabase (fonctions réservées aux admins).
-   Signalements, réglages et journal : encore enregistrés dans ce navigateur.
+   Signalements : base Supabase. Réglages et journal : encore enregistrés dans ce navigateur.
    ========================================================== */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -14,7 +14,7 @@ const dFr = (t, o = { day: 'numeric', month: 'short' }) => new Date(t).toLocaleD
 const hFr = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const ago = t => { const h = Math.round((NOW - t) / 36e5); return h < 1 ? 'à l’instant' : h < 24 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} j`; };
 const photo = (id, w = 160, h = 120) => /^https?:/.test(id || '') ? id : `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&h=${h}&q=60`;
-const KEY = 'coloc_admin_local_v1';   // signalements, réglages, journal
+const KEY = 'coloc_admin_local_v1';   // réglages, journal
 /* Grille tarifaire (FCFA) : clé, montant, libellé, public */
 const PRODUCTS = [
   ['own3', 1000, 'Pack découverte · 3 annonces', 'own'], ['own10', 2000, 'Pack standard · 10 annonces', 'own'], ['ownPro', 5000, 'Pack professionnel · illimité 14 j', 'own'],
@@ -60,7 +60,7 @@ function mapListing(r) {
 const LOCAL = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 let DB = {
   users: [], listings: [], payments: [],
-  reports: LOCAL.reports || [],
+  reports: [],
   settings: LOCAL.settings || { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
   log: LOCAL.log || [],
 };
@@ -70,6 +70,7 @@ async function load() {
     const d = await adminRpc('admin_dump');
     DB.users = (d.accounts || []).map(a => ({ id: a.tel, name: a.prenom, tel: a.tel, role: ROLE[a.role] || a.role, since: ms(a.created_at), id_status: a.id_status, suspended: a.suspended }));
     DB.listings = (d.listings || []).map(mapListing);
+    DB.reports = (d.reports || []).map(r => ({ id: r.id, at: ms(r.created_at), listing: r.listing_id, by: r.tel, reason: r.reason, text: r.text || '', status: r.status, closedAt: ms(r.closed_at), closedBy: r.closed_by }));
     DB.payments = (d.payments || []).map(p => ({ id: p.id, at: ms(p.created_at), user: p.tel, product: p.product, label: p.label, amount: p.amount, status: p.status, listing: p.listing_id, demo: p.demo }));
     loaded = true; loadError = '';
   } catch (e) { loadError = 'Impossible de charger les données. Vérifiez la connexion puis rechargez la page.'; }
@@ -84,7 +85,7 @@ async function act(fn, args, ok, log) {
   render(); toast(ok);
   return true;
 }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ reports: DB.reports, settings: DB.settings, log: DB.log })); } catch {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ settings: DB.settings, log: DB.log })); } catch {} };
 const user = id => DB.users.find(u => u.id === id) || (String(id).startsWith('demo:') ? { name: 'Annonceur d’exemple', tel: '', role: 'Annonce de démonstration', id_status: 'none' } : { name: 'Inconnu', tel: '', role: '', id_status: 'none' });
 const listing = id => DB.listings.find(l => l.id === id);
 const tel = t => '+225 ' + String(t).replace(/(\d{2})(?=\d)/g, '$1 ');
@@ -514,11 +515,12 @@ VIEWS.signalements = () => {
   ${rows.length ? `<div class="reports">${rows.map(r => { const l = listing(r.listing); const by = user(r.by); const pay = DB.payments.find(p => p.user === r.by && p.listing === r.listing && p.status === 'paid') || DB.payments.find(p => p.listing === r.listing && p.status === 'paid'); return `
     <article class="card report">
       <header class="report__head">${badge(r.status, r.reason)}<span class="muted">${ago(r.at)}</span></header>
-      <blockquote>« ${esc(r.text)} »</blockquote>
+      ${r.text ? `<blockquote>« ${esc(r.text)} »</blockquote>` : '<p class="muted">Aucune précision donnée.</p>'}
       <dl class="pn-dl pn-dl--tight">
         <dt>Annonce</dt><dd>${esc(l?.title)} ${l ? badge(l.status) : ''}</dd>
         <dt>Annonceur</dt><dd>${esc(user(l?.owner).name)}</dd>
         <dt>Signalé par</dt><dd>${esc(by.name)} · ${tel(by.tel)}</dd>
+        ${r.status === 'closed' && r.closedBy ? `<dt>Classé par</dt><dd>${esc(r.closedBy)} · ${dFr(r.closedAt, { day: 'numeric', month: 'long' })}</dd>` : ''}
       </dl>
       ${r.status === 'open' ? `<footer class="report__foot">
         <a class="btn btn--ghost btn--xs" href="https://wa.me/225${by.tel}" target="_blank" rel="noopener"><i data-lucide="message-circle"></i> Contacter</a>
@@ -533,7 +535,7 @@ VIEWS.signalements.after = () => {
   $$('[data-rf]').forEach(b => b.addEventListener('click', () => { repFilter = b.dataset.rf; render(); }));
   $$('[data-r]').forEach(b => b.addEventListener('click', () => {
     const r = DB.reports.find(x => x.id === b.dataset.id); const l = listing(r.listing);
-    if (b.dataset.r === 'close') { r.status = 'closed'; logAction(`Signalement classé : ${l?.title}`); save(); render(); toast('Signalement classé'); }
+    if (b.dataset.r === 'close') act('admin_close_report', { p_id: r.id }, 'Signalement classé', `Signalement classé : ${l?.title || 'annonce supprimée'}`);
     if (b.dataset.r === 'hide') act('admin_set_listing', { p_id: l.id, p_status: 'hidden', p_reason: r.reason }, 'Annonce masquée', `Annonce masquée suite à signalement : ${l.title}`);
     if (b.dataset.r === 'refund') refund(b.dataset.pay);
     if (b.dataset.r === 'suspend') openUser(l.owner);

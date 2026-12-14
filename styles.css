@@ -1522,3 +1522,17 @@ body:not(.menu-open) .menu__nav a, body:not(.menu-open) .menu__card, body:not(.m
 /* Paiement Wave : aide pendant l'attente de confirmation */
 .pay__wait-help { margin-top: .9rem; font-size: .875rem; line-height: 1.45; color: var(--forest-70); max-width: 32ch; margin-inline: auto; text-align: center; }
 .pay__wait-help a { color: var(--forest); font-weight: 600; text-underline-offset: .2em; }
+
+/* Signaler une annonce */
+.report-link { display: inline-flex; align-items: center; gap: .4rem; margin-top: .75rem; padding: .5rem 0; border: 0; background: none; font: inherit; font-size: .8125rem; font-weight: 600; color: var(--forest-70); cursor: pointer; text-decoration: underline; text-underline-offset: .2em; text-decoration-color: var(--line); }
+.report-link svg { width: 15px; height: 15px; }
+.report-link:hover { color: var(--forest); }
+.rep-reasons { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.rep-reasons label span { justify-content: flex-start; text-align: left; }
+#report .modal__body { display: grid; gap: 1.1rem; }
+.rep-note { margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--forest-70); }
+@media (max-width: 420px) { .rep-reasons { grid-template-columns: 1fr; } }
+.field textarea { font-family: inherit; }
+#report .rep-reasons { display: flex; flex-wrap: wrap; gap: .5rem; }
+#report .rep-reasons label { flex: 0 0 auto; }
+#repErr:empty { display: none; }

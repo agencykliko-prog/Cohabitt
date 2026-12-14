@@ -1,0 +1,10 @@
+-- Cohabitt — signalements (appliqué le 14/12/2026 : migration « signalements »)
+-- Résumé fidèle :
+--  * table public.reports (id uuid, listing_id → listings, tel → accounts, reason parmi
+--    Arnaque | Demande d’argent avant la visite | Déjà louée | Photos trompeuses | Prix différent | Autre,
+--    text ≤ 1000, status open|closed, created_at, closed_at, closed_by) ; RLS, aucun accès direct ;
+--    un seul signalement ouvert par annonce et par compte (index unique partiel).
+--  * public.report_listing(session, listing, reason, text) : session obligatoire, annonce en ligne,
+--    5 signalements max par compte et par 24 h ; doublon ouvert → { already: true }.
+--  * public.admin_close_report(id) : admins uniquement, note qui a classé et quand.
+--  * public.admin_dump() : renvoie aussi les signalements.
