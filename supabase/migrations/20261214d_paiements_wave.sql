@@ -1,0 +1,15 @@
+-- Cohabitt — paiements Wave (appliqué le 14/12/2026 : migration « paiements_wave »)
+-- Résumé fidèle :
+--  * payments : statuts pending | paid | refunded | failed | expired (défaut pending) ;
+--    colonnes checkout_id (unique), wave_url, transaction_id, paid_at.
+--  * private.credit_offer(tel, offer) : ajoute les crédits d'une offre (logique de l'ancien buy_offer).
+--  * public.pay_open(session, offer, listing, demo)  → paiement « pending » (montant fixé par le serveur)
+--  * public.pay_attach(payment, checkout, url)       → rattache la session Wave
+--  * public.pay_complete(payment, amount, transaction, checkout) → idempotent ; refuse un montant
+--    ou une session différents ; crédite le compte une seule fois
+--  * public.pay_fail(payment, status)                → failed | expired
+--    (ces 4 fonctions : service_role uniquement, appelées par les Edge Functions)
+--  * public.payment_status(session, payment)         → suivi par le site (session obligatoire)
+--  * public.buy_offer supprimée : plus aucun crédit sans passer par wave-checkout.
+-- Edge Functions : supabase/functions/wave-checkout (création, suivi, remboursement admin)
+--                  supabase/functions/wave-webhook  (confirmations signées de Wave)

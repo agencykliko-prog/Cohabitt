@@ -679,6 +679,7 @@ $('#visitBtn').addEventListener('click', () => {
     offers: OFFERS.contact,
     tel: account().tel,
     listing: l.id,
+    kind: 'unlock',
     onSuccess: () => unlockContact(l),
   });
 });
@@ -707,7 +708,7 @@ function pay(ctx) {
     </button>`).join('');
   pickOffer(ctx.selected || ctx.offers[0].key);
   $('#payErr').textContent = '';
-  $('#payDemo').hidden = !PAYMENT_DEMO;
+  $('#payDemo').hidden = PAY_LIVE;
   $('#payTel').closest('.phone').classList.remove('is-error');
   const saved = ctx.tel ? ctx.tel.replace(/(\d{2})(?=\d)/g, '$1 ') : store.get('mc_tel', '');
   if (saved && !$('#payTel').value) $('#payTel').value = saved;
@@ -735,6 +736,37 @@ function confetti() {
     return `<i class="${shape}" style="--x:${x.toFixed(0)}px;--y:${y.toFixed(0)}px;--r:${Math.round(Math.random() * 540 - 270)}deg;--c:${colors[i % colors.length]};--d:${(Math.random() * .15).toFixed(2)}s"></i>`;
   }).join('');
 }
+/* Paiement Wave : le serveur crée la session de paiement ; les crédits ne sont ajoutés qu'à la
+   confirmation de Wave (webhook ou vérification serveur). Sans clé Wave côté serveur : paiement simulé. */
+const WAVE_FN = `${SB_URL}/functions/v1/wave-checkout`;
+let PAY_LIVE = false;
+fetch(WAVE_FN, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(d => { PAY_LIVE = !!d.live; }).catch(() => {});
+async function waveFn(body) {
+  let r, d;
+  try { r = await fetch(WAVE_FN, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); d = await r.json().catch(() => ({})); }
+  catch { throw Object.assign(new Error('network'), { code: 'network' }); }
+  if (!r.ok) throw Object.assign(new Error(d.error || 'server'), { code: d.error || 'server' });
+  return d;
+}
+const PAY_ERR = { wave_unavailable: 'Wave ne répond pas pour le moment. Réessayez dans un instant.', expired: 'Le délai de paiement est dépassé.', failed: 'Le paiement n’a pas abouti.',
+  insufficient_funds: 'Solde Wave insuffisant.', 'insufficient-funds': 'Solde Wave insuffisant.', 'payer-mobile-mismatch': 'Payez avec le numéro Wave indiqué.', timeout: 'Paiement non confirmé pour l’instant.' };
+// Attend la confirmation (toutes les 3 s, jusqu'à 20 min) ; s'arrête si la fenêtre est fermée
+function waitPayment(payment, stillWaiting = () => true) {
+  return new Promise((resolve, reject) => {
+    const end = Date.now() + 20 * 60000;
+    const tick = async () => {
+      if (!stillWaiting()) return reject(Object.assign(new Error('cancel'), { code: 'cancel' }));
+      try {
+        const st = await waveFn({ action: 'check', session: sid(), payment });
+        if (st.status === 'paid') return resolve(st);
+        if (st.status === 'failed' || st.status === 'expired') return reject(Object.assign(new Error(st.status), { code: st.status }));
+      } catch {}
+      if (Date.now() > end) return reject(Object.assign(new Error('timeout'), { code: 'timeout' }));
+      setTimeout(tick, 3000);
+    };
+    setTimeout(tick, 2500);
+  });
+}
 $('#payForm').addEventListener('submit', e => {
   e.preventDefault();
   const tel = $('#payTel');
@@ -749,11 +781,27 @@ $('#payForm').addEventListener('submit', e => {
   $('#payWaitAmount').textContent = `${fmt(offer.amount)} F`;
   $('#payWaitTel').textContent = `+225 ${tel.value}`;
   payView('wait');
-  // Paiement simulé : le serveur enregistre le paiement et crédite le compte.
-  // Avec Wave : ouvrir Wave Checkout, et c'est le webhook de confirmation qui créditera le compte.
+  $('#payWaitHelp').hidden = true;
   const ctx = payCtx;
   const started = Date.now();
-  rpc('buy_offer', { p_session: sid(), p_offer: offer.key, p_listing: ctx.listing || null }).then(res => new Promise(ok => setTimeout(() => ok(res), Math.max(0, (PAYMENT_DEMO ? 1900 : 0) - (Date.now() - started))))).then(res => {
+  // Fenêtre ouverte tout de suite (sinon le navigateur la bloque), remplie quand Wave répond
+  const win = PAY_LIVE ? window.open('', '_blank') : null;
+  waveFn({ action: 'create', session: sid(), offer: offer.key, listing: ctx.listing || null, payer: digits(tel.value), return_url: location.origin })
+    .then(async res => {
+      if (res.demo) {                                   // paiement simulé, confirmé par le serveur
+        await new Promise(ok => setTimeout(ok, Math.max(0, 1900 - (Date.now() - started))));
+        return { ...res, wallet: await rpc('wallet_get', { p_session: sid() }) };
+      }
+      store.set('mc_pending_pay', { payment: res.payment, kind: ctx.kind || '', listing: ctx.listing || ctx.renew || '', at: Date.now() });
+      if (win && !win.closed) win.location.href = res.url;
+      else { location.href = res.url; return new Promise(() => {}); }   // fenêtre bloquée : on part sur Wave et on reviendra
+      $('#payWaitHelp').hidden = false;
+      $('#payReopen').onclick = ev => { ev.preventDefault(); window.open(res.url, '_blank'); };
+      const st = await waitPayment(res.payment, () => payDlg.open);
+      store.set('mc_pending_pay', null);
+      return { ...st, payment: res.payment };
+    })
+    .then(res => {
     if (!payCtx || !payDlg.open) return;
     setWallet(ctx.tel, res.wallet);
     $('#payOkAmount').textContent = `${offer.label} · ${fmt(offer.amount)} F`;
@@ -768,11 +816,37 @@ $('#payForm').addEventListener('submit', e => {
       if (done) done(offer);
     }, reduceMotion ? 900 : 2100);
   }).catch(e => {
-    if (!payDlg.open) return;
+    if (win && !win.closed && e.code !== 'timeout') win.close();
+    if (!payDlg.open || e.code === 'cancel') return;
     payView('form');
-    $('#payErr').textContent = `Paiement non enregistré. ${sbError(e)}`;
+    $('#payErr').textContent = `Paiement non enregistré. ${PAY_ERR[e.code] || sbError(e)}`;
   });
 });
+
+/* Retour depuis Wave (?wave=ok|err&p=…) : onglet ouvert par Wave, ou page quittée pour payer */
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const w = q.get('wave'), pid = q.get('p');
+  if (!w) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (window.opener && !window.opener.closed) {       // l'onglet d'origine attend déjà la confirmation
+    toast(w === 'ok' ? 'Paiement envoyé. Revenez sur l’onglet Cohabitt précédent.' : 'Paiement annulé.', w === 'ok' ? 'circle-check' : 'circle-x');
+    setTimeout(() => window.close(), 2500);
+    return;
+  }
+  const pend = store.get('mc_pending_pay', null);
+  if (w !== 'ok' || !pid) { store.set('mc_pending_pay', null); return toast('Paiement annulé ou refusé. Aucun montant n’a été débité.', 'circle-x'); }
+  toast('Confirmation du paiement Wave…', 'refresh-cw');
+  let st;
+  try { st = await waitPayment(pid); } catch (e) { return toast(PAY_ERR[e.code] || 'Paiement non confirmé. S’il a été débité, il sera crédité automatiquement.', 'triangle-alert'); }
+  store.set('mc_pending_pay', null);
+  if (account()) setWallet(account().tel, st.wallet);
+  toast(`Paiement confirmé : ${st.label}.`, 'circle-check');
+  if (!pend || pend.payment !== pid) return;
+  if (pend.kind === 'unlock' && pend.listing) { openSheet(pend.listing); setTimeout(() => $('#visitBtn').click(), 400); }
+  else if (pend.kind === 'renew' && pend.listing) renewListing(pend.listing);
+  else if (pend.kind === 'publish') { toast('Crédits ajoutés : publiez votre annonce, elle sera mise en ligne sans repayer.', 'circle-check'); openPublish(); }
+})();
 payDlg.addEventListener('close', () => { if (!payDlg.classList.contains('is-done')) payCtx = null; });
 payDlg.addEventListener('cancel', e => { if (!$('[data-pay="form"]', payDlg).hidden) return; e.preventDefault(); });
 payDlg.addEventListener('click', e => { if (e.target === payDlg && !$('[data-pay="form"]', payDlg).hidden) payDlg.close(); });
@@ -1141,6 +1215,7 @@ pubForm.addEventListener('submit', e => {
       lead: 'En ligne dès le paiement. Les crédits restants sont gardés sur votre compte.',
       offers: OFFERS[group],
       tel,
+      kind: 'publish',
       onSuccess: () => publishNow(fresh),
     });
   };
@@ -1167,7 +1242,7 @@ function renewListing(id) {
     toast(`Annonce renouvelée jusqu’au ${dateFr(until)}`, 'refresh-cw');
   };
   if (canPublish(tel, group)) return apply();
-  pay({ title: 'Renouveler l’annonce', lead: `« ${m.title} » repart pour 30 jours.`, offers: OFFERS[group], tel, onSuccess: () => apply() });
+  pay({ title: 'Renouveler l’annonce', lead: `« ${m.title} » repart pour 30 jours.`, offers: OFFERS[group], tel, kind: 'renew', renew: id, onSuccess: () => apply() });
 }
 async function deleteListing(id) {
   const m = store.get('mc_my', []).find(x => x.id === id);

@@ -128,7 +128,7 @@ function toast(msg, icon = 'circle-check') {
 const STATUS = {
   published: ['En ligne', 'ok'], refused: ['Retirée', 'bad'], hidden: ['Masquée', 'mute'], pending: ['À valider', 'wait'],
   verified: ['Vérifiée', 'ok'], none: ['Non fournie', 'mute'],
-  paid: ['Payé', 'ok'], refunded: ['Remboursé', 'mute'], failed: ['Échoué', 'bad'],
+  paid: ['Payé', 'ok'], refunded: ['Remboursé', 'mute'], failed: ['Échoué', 'bad'], expired: ['Expiré', 'mute'],
   open: ['À traiter', 'bad'], closed: ['Classé', 'mute'],
 };
 const KIND = { coloc: 'Place en colocation', location: 'Logement à louer', recherche: 'Cherche colocataires' };
@@ -471,7 +471,7 @@ VIEWS.paiements = () => {
       <td>${esc(user(p.user).name)}<small class="block muted">${tel(user(p.user).tel)}</small></td>
       <td>${p.label}${p.listing ? `<small class="block muted">${esc(listing(p.listing)?.title || '')}</small>` : ''}</td>
       <td class="num">${fmt(p.amount)}</td>
-      <td>${badge(p.status)}</td>
+      <td>${badge(p.status, p.status === 'pending' ? 'En attente' : null)}</td>
       <td class="act">${p.status === 'paid' ? `<button class="btn btn--ghost btn--xs" type="button" data-refund="${p.id}">Rembourser</button>` : ''}</td></tr>`).join('')}
     </tbody></table>
     ${rows.length > 80 ? `<p class="tbl-more muted">80 opérations affichées sur ${rows.length}.</p>` : ''}
@@ -486,7 +486,20 @@ function refund(pid, then) {
   confirmBox({
     title: 'Rembourser le paiement', ok: `Rembourser ${fmt(p.amount)} FCFA`, danger: true,
     body: `<p><strong>${fmt(p.amount)} FCFA</strong> seront renvoyés sur le compte Wave de ${esc(user(p.user).name)} (${tel(user(p.user).tel)}).</p><p class="muted">Référence ${p.id} · ${p.label} du ${dFr(p.at, { day: 'numeric', month: 'long' })}.</p>`,
-    onOk: () => act('admin_refund', { p_payment: p.id }, `${fmt(p.amount)} FCFA marqués remboursés`, `Remboursement ${fmt(p.amount)} FCFA : ${user(p.user).name} (${p.id})`).then(ok => ok && then && then()),
+    onOk: async () => {
+      // Remboursement réel par Wave (fonction serveur wave-checkout, réservée aux admins)
+      const s = await COLOC_AUTH.refresh(false);
+      if (!s) return location.replace('connexion-admin.html?expired=1');
+      let r, d;
+      try {
+        r = await fetch(`${SB_URL}/functions/v1/wave-checkout`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'refund', payment: p.id }) });
+        d = await r.json().catch(() => ({}));
+      } catch { d = { error: 'network' }; }
+      if (!r || !r.ok) return toast({ forbidden: 'Remboursement refusé : compte non administrateur', wave_refund_failed: 'Wave a refusé le remboursement : réessayez ou passez par Wave Business', not_configured: 'Clé Wave non configurée', not_refundable: 'Ce paiement n’est plus remboursable' }[d.error] || 'Remboursement impossible pour le moment', 'circle-alert');
+      logAction(`Remboursement ${fmt(p.amount)} FCFA : ${user(p.user).name} (${p.id})${d.real ? '' : ' · simulé'}`);
+      await load(); render(); toast(d.real ? `${fmt(p.amount)} FCFA remboursés sur le compte Wave du client` : `${fmt(p.amount)} FCFA marqués remboursés (paiement simulé)`);
+      then && then();
+    },
   });
 }
 

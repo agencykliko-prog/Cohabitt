@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=1" as="script">
-  <link rel="preload" href="script.js?v=51" as="script">
+  <link rel="preload" href="script.js?v=52" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=76">
+  <link rel="stylesheet" href="styles.css?v=77">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -719,7 +719,8 @@
         <span class="phone-anim__body"><img src="assets/wave.png" alt="" loading="lazy"></span>
       </div>
       <p class="pay__wait-title" role="status">Validez dans Wave</p>
-      <p class="muted"><strong id="payWaitAmount">1 000 F</strong> demandés au <strong id="payWaitTel"></strong></p>
+      <p class="muted" id="payWaitText"><strong id="payWaitAmount">1 000 F</strong> demandés au <strong id="payWaitTel"></strong></p>
+      <p class="pay__wait-help" id="payWaitHelp" hidden>La page de paiement Wave s’est ouverte. Payez, puis revenez ici : la suite se fait toute seule. <a href="#" id="payReopen">Rouvrir Wave</a></p>
       <div class="pay__bar" aria-hidden="true"><span></span></div>
     </div>
 
@@ -746,6 +747,6 @@
 </svg>
 
 <script src="assets/icons.js?v=1" defer></script>
-<script src="script.js?v=51" defer></script>
+<script src="script.js?v=52" defer></script>
 </body>
 </html>

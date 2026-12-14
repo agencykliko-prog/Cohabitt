@@ -1518,3 +1518,7 @@ body:not(.menu-open) .menu__nav a, body:not(.menu-open) .menu__card, body:not(.m
 .sort button { white-space: nowrap; }
 @media (max-width: 480px) { .sort { display: flex; width: 100%; } .sort button { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: .875rem; } }
 .locate__txt strong { line-height: 1.3; }
+
+/* Paiement Wave : aide pendant l'attente de confirmation */
+.pay__wait-help { margin-top: .9rem; font-size: .875rem; line-height: 1.45; color: var(--forest-70); max-width: 32ch; margin-inline: auto; text-align: center; }
+.pay__wait-help a { color: var(--forest); font-weight: 600; text-underline-offset: .2em; }
