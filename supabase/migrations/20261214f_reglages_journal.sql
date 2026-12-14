@@ -1,0 +1,12 @@
+-- Cohabitt — réglages et journal de l'équipe (appliqué le 14/12/2026 :
+-- migrations « reglages_et_journal » et « reglages_correctif_nom_variable »)
+-- Résumé fidèle :
+--  * public.app_settings (ligne unique id = 1) : prices (jsonb own3, own10, ownPro, sk2, sk5, c3, week),
+--    whatsapp ('' ou 0XXXXXXXXX), email, hours, updated_at, updated_by.
+--  * public.admin_log (at, email, text ≤ 300).  RLS, aucun accès direct.
+--  * private.offer(key) lit désormais les prix dans app_settings : le serveur facture le tarif réglé.
+--  * public.public_settings() : tarifs + service client, lisible par tous (site).
+--  * public.admin_save_settings(p) : admins ; contrôle des prix (100 à 1 000 000), du numéro, de
+--    l'e-mail et des horaires ; inscrit « Réglages mis à jour » au journal.
+--  * public.admin_log_add(text) : admins ; l'e-mail vient de la session (non falsifiable).
+--  * public.admin_dump() renvoie aussi settings et log (50 dernières actions).

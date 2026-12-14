@@ -1,7 +1,7 @@
 /* ==========================================================
    Cohabitt — Centre de contrôle
    Annonces, utilisateurs et paiements : base Supabase (fonctions réservées aux admins).
-   Signalements : base Supabase. Réglages et journal : encore enregistrés dans ce navigateur.
+   Signalements, réglages (tarifs appliqués par le serveur) et journal : base Supabase.
    ========================================================== */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -57,12 +57,11 @@ function mapListing(r) {
     reason: r.reason, creditBack: r.credit_back, views: 0, unlocks: r.unlocks || 0, siteId: r.id, avail: { s: 'dispo' },
   };
 }
-const LOCAL = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+try { localStorage.removeItem(KEY); } catch {}   // ancien stockage local (réglages, journal)
 let DB = {
-  users: [], listings: [], payments: [],
-  reports: [],
-  settings: LOCAL.settings || { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
-  log: LOCAL.log || [],
+  users: [], listings: [], payments: [], reports: [],
+  settings: { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
+  log: [],
 };
 let loaded = false, loadError = '';
 async function load() {
@@ -72,6 +71,8 @@ async function load() {
     DB.listings = (d.listings || []).map(mapListing);
     DB.reports = (d.reports || []).map(r => ({ id: r.id, at: ms(r.created_at), listing: r.listing_id, by: r.tel, reason: r.reason, text: r.text || '', status: r.status, closedAt: ms(r.closed_at), closedBy: r.closed_by }));
     DB.payments = (d.payments || []).map(p => ({ id: p.id, at: ms(p.created_at), user: p.tel, product: p.product, label: p.label, amount: p.amount, status: p.status, listing: p.listing_id, demo: p.demo }));
+    if (d.settings) DB.settings = { ...d.settings.prices, whatsapp: d.settings.whatsapp, email: d.settings.email, hours: d.settings.hours, updatedAt: ms(d.settings.updated_at), updatedBy: d.settings.updated_by };
+    DB.log = (d.log || []).map(x => ({ at: ms(x.at), text: x.text, email: x.email }));
     loaded = true; loadError = '';
   } catch (e) { loadError = 'Impossible de charger les données. Vérifiez la connexion puis rechargez la page.'; }
 }
@@ -79,17 +80,22 @@ async function load() {
 async function act(fn, args, ok, log) {
   try { await adminRpc(fn, args); }
   catch (e) { toast(`Action refusée : ${e.message === 'forbidden' ? 'compte non administrateur' : 'réessayez'}`, 'circle-alert'); return false; }
-  if (log) logAction(log);
+  if (log) await logAction(log);
   await load();
   if (panel.open) panel.close();
   render(); toast(ok);
   return true;
 }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ settings: DB.settings, log: DB.log })); } catch {} };
+const save = () => {};   // tout est enregistré côté serveur
 const user = id => DB.users.find(u => u.id === id) || (String(id).startsWith('demo:') ? { name: 'Annonceur d’exemple', tel: '', role: 'Annonce de démonstration', id_status: 'none' } : { name: 'Inconnu', tel: '', role: '', id_status: 'none' });
 const listing = id => DB.listings.find(l => l.id === id);
 const tel = t => '+225 ' + String(t).replace(/(\d{2})(?=\d)/g, '$1 ');
-function logAction(text) { DB.log.unshift({ at: Date.now(), text }); DB.log = DB.log.slice(0, 40); save(); }
+// Journal partagé par l'équipe : enregistré dans la base avec l'e-mail de l'administrateur connecté
+function logAction(text) {
+  DB.log.unshift({ at: Date.now(), text, email: (window.COLOC_SESSION || {}).email });
+  DB.log = DB.log.slice(0, 50);
+  return adminRpc('admin_log_add', { p_text: text }).catch(() => toast('Action faite, mais non inscrite au journal', 'triangle-alert'));
+}
 
 
 /* ---------- Disponibilité (Disponible → En cours de réservation 72 h → Loué) ----------
@@ -262,7 +268,7 @@ VIEWS.vue = () => {
 
     <section class="card">
       <header class="card__head"><h2>Activité récente</h2><p class="muted">Vos dernières actions</p></header>
-      ${DB.log.length ? `<ul class="log">${DB.log.slice(0, 6).map(l => `<li><span>${esc(l.text)}</span><time>${ago(l.at)}</time></li>`).join('')}</ul>` : '<p class="empty-line muted">Les actions faites ici (masquages, remboursements…) s’afficheront dans cette liste.</p>'}
+      ${DB.log.length ? `<ul class="log">${DB.log.slice(0, 8).map(l => `<li><span>${esc(l.text)}${l.email ? `<small class="block muted">${esc(l.email)}</small>` : ''}</span><time>${ago(l.at)}</time></li>`).join('')}</ul>` : '<p class="empty-line muted">Les actions faites ici (masquages, remboursements…) s’afficheront dans cette liste.</p>'}
     </section>
   </div>`;
 };
@@ -549,7 +555,7 @@ VIEWS.reglages = () => {
   return `
   <form class="cc-grid cc-grid--settings" id="settings">
     <section class="card">
-      <header class="card__head"><h2>Tarifs</h2><p class="muted">Appliqués aux nouveaux paiements</p></header>
+      <header class="card__head"><h2>Tarifs</h2><p class="muted">Appliqués par le serveur aux nouveaux paiements${s.updatedBy ? ` · modifiés par ${esc(s.updatedBy)} le ${dFr(s.updatedAt, { day: 'numeric', month: 'long' })}` : ''}</p></header>
       <div class="form-grid">
         ${PRODUCTS.map(([k, , name, aud]) => money(k, name, AUD[aud])).join('')}
       </div>
@@ -564,7 +570,7 @@ VIEWS.reglages = () => {
     </section>
     <section class="card">
       <header class="card__head"><h2>Base de données</h2><p class="muted">Supabase · projet cohabitt</p></header>
-      <p class="muted">Annonces, utilisateurs et paiements viennent de la base. Les paiements restent simulés tant que Wave n’est pas branché.</p>
+      <p class="muted">Annonces, utilisateurs, paiements, signalements, réglages et journal viennent de la base. Les paiements restent simulés tant que la clé Wave n’est pas configurée.</p>
       <button class="btn btn--ghost btn--sm" type="button" id="resetDemo"><i data-lucide="rotate-ccw"></i> Recharger les données</button>
     </section>
     <div class="save-bar"><button class="btn btn--dark" type="submit"><i data-lucide="save"></i> Enregistrer les réglages</button></div>
@@ -573,12 +579,17 @@ VIEWS.reglages = () => {
 VIEWS.reglages.after = () => {
   const f = $('#settings');
   $$('.suffix input', f).forEach(i => i.addEventListener('input', () => { const d = i.value.replace(/\D/g, '').slice(0, 6); i.value = d ? fmt(+d) : ''; }));
-  f.addEventListener('submit', e => {
+  f.addEventListener('submit', async e => {
     e.preventDefault();
-    PRODUCTS.map(x => x[0]).forEach(k => { const v = +f[k].value.replace(/\D/g, ''); if (v) DB.settings[k] = v; });
-    DB.settings.whatsapp = f.whatsapp.value.replace(/\D/g, '').slice(0, 10);
-    DB.settings.email = f.email.value.trim(); DB.settings.hours = f.hours.value.trim();
-    logAction('Réglages mis à jour'); save(); toast('Réglages enregistrés');
+    const prices = Object.fromEntries(PRODUCTS.map(x => [x[0], +f[x[0]].value.replace(/\D/g, '')]));
+    const payload = { prices, whatsapp: f.whatsapp.value.replace(/\D/g, '').slice(0, 10), email: f.email.value.trim(), hours: f.hours.value.trim() };
+    const btn = $('button[type=submit]', f); btn.disabled = true;
+    try { await adminRpc('admin_save_settings', { p: payload }); }
+    catch (err) {
+      btn.disabled = false;
+      return toast({ bad_price: 'Chaque tarif doit être entre 100 et 1 000 000 FCFA', bad_whatsapp: 'Numéro WhatsApp : 10 chiffres, commençant par 0', bad_email: 'Adresse e-mail invalide', bad_hours: 'Horaires : entre 3 et 80 caractères', forbidden: 'Compte non administrateur' }[err.message] || 'Enregistrement impossible, réessayez', 'circle-alert');
+    }
+    await load(); render(); toast('Réglages enregistrés : appliqués sur le site et aux nouveaux paiements');
   });
   $('#resetDemo').addEventListener('click', async () => { await load(); render(); toast('Données rechargées'); });
 };

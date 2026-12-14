@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=1" as="script">
-  <link rel="preload" href="script.js?v=53" as="script">
+  <link rel="preload" href="script.js?v=54" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
@@ -55,7 +55,7 @@
       <a href="#publier" class="menu__card menu__card--publish" data-publish>
         <i data-lucide="plus"></i>
         <span><strong>Publier une annonce</strong><small>Logement ou colocation, en ligne tout de suite</small></span>
-        <em class="menu__count">dès 1 000 F</em>
+        <em class="menu__count">dès <span data-price="min">1 000</span> F</em>
       </a>
       <a href="#inscription" class="menu__card" data-signup id="menuSignup">
         <i data-lucide="user-round"></i>
@@ -227,7 +227,7 @@
 <!-- ============ FOOTER ============ -->
 <footer class="footer" id="proprietaires">
   <div class="wrap footer__owner">
-    <p>Un logement à louer ou des colocataires à trouver&nbsp;? <br class="hide-sm">Publiez en 2 minutes, dès 1&nbsp;000&nbsp;F.</p>
+    <p>Un logement à louer ou des colocataires à trouver&nbsp;? <br class="hide-sm">Publiez en 2 minutes, dès <span data-price="min">1&nbsp;000</span>&nbsp;F.</p>
     <button class="btn btn--light" type="button" data-publish>Publier une annonce <i data-lucide="arrow-right"></i></button>
   </div>
   <div class="wrap footer__legal">
@@ -527,16 +527,16 @@
 
 <template id="helpTpl">
   <div class="help">
-    <p class="help__intro"><strong>Service client Cohabitt</strong> · 7j/7, de 8 h à 20 h. On répond en moins d’une heure en journée.</p>
+    <p class="help__intro"><strong>Service client Cohabitt</strong> · <span data-support="hours">7j/7, de 8 h à 20 h</span>. On répond en moins d’une heure en journée.</p>
     <div class="help__channels">
       <a href="#" class="channel" data-wa="help">
         <span class="channel__ico channel__ico--wa"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa"/></svg></span>
         <span><strong>WhatsApp</strong><small>Le plus rapide</small></span>
         <i data-lucide="arrow-up-right"></i>
       </a>
-      <a href="mailto:support@cohabitt.ci" class="channel">
+      <a href="mailto:support@cohabitt.ci" class="channel" data-support="mailto">
         <span class="channel__ico"><i data-lucide="mail"></i></span>
-        <span><strong>support@cohabitt.ci</strong><small>Réponse sous 24 h</small></span>
+        <span><strong data-support="email">support@cohabitt.ci</strong><small>Réponse sous 24 h</small></span>
         <i data-lucide="arrow-up-right"></i>
       </a>
       <a href="#" class="channel" data-wa="report">
@@ -547,12 +547,12 @@
     </div>
     <h3 class="info__h">Questions fréquentes</h3>
     <div class="faq-mini">
-      <details><summary>Comment fonctionnent les contacts&nbsp;?<i data-lucide="plus"></i></summary><p>Le pack découverte (1&nbsp;000&nbsp;F) donne 3 contacts d’annonceurs au choix ; le pass semaine (2&nbsp;500&nbsp;F) donne des contacts illimités pendant 7 jours. Vous ne payez jamais deux fois le même annonceur : une fois son contact débloqué, toutes ses annonces le sont.</p></details>
+      <details><summary>Comment fonctionnent les contacts&nbsp;?<i data-lucide="plus"></i></summary><p>Le pack découverte (<span data-price="c3">1&nbsp;000</span>&nbsp;F) donne 3 contacts d’annonceurs au choix ; le pass semaine (<span data-price="week">2&nbsp;500</span>&nbsp;F) donne des contacts illimités pendant 7 jours. Vous ne payez jamais deux fois le même annonceur : une fois son contact débloqué, toutes ses annonces le sont.</p></details>
       <details><summary>J’ai payé mais je ne vois pas le contact<i data-lucide="plus"></i></summary><p>Rouvrez l’annonce : le contact s’affiche sous le prix. S’il n’apparaît toujours pas, écrivez-nous sur WhatsApp avec le numéro Wave utilisé, on vérifie le paiement immédiatement.</p></details>
       <details><summary>Puis-je être remboursé&nbsp;?<i data-lucide="plus"></i></summary><p>Oui si l’annonce se révèle frauduleuse ou était déjà louée au moment de votre paiement : signalez-la sous 7 jours, nous vous remboursons sur votre compte Wave.</p></details>
       <details><summary>Quand mon annonce est-elle en ligne&nbsp;?<i data-lucide="plus"></i></summary><p>Tout de suite : dès que le paiement est confirmé, l’annonce est publiée pour 30 jours, renouvelables depuis votre compte. Le crédit n’est décompté qu’au moment de la publication ; si une annonce est refusée par la modération, il vous est restitué.</p></details>
       <details><summary>L’inscription est-elle payante&nbsp;?<i data-lucide="plus"></i></summary><p>Non, l’inscription est gratuite. Vous ne payez que pour publier une annonce ou pour contacter des annonceurs.</p></details>
-      <details><summary>Comment supprimer mon compte&nbsp;?<i data-lucide="plus"></i></summary><p>Écrivez-nous sur WhatsApp ou à support@cohabitt.ci. Vos annonces et vos données sont supprimées sous 30 jours, sauf obligation légale de conservation.</p></details>
+      <details><summary>Comment supprimer mon compte&nbsp;?<i data-lucide="plus"></i></summary><p>Écrivez-nous sur WhatsApp ou à <span data-support="email">support@cohabitt.ci</span>. Vos annonces et vos données sont supprimées sous 30 jours, sauf obligation légale de conservation.</p></details>
     </div>
     <nav class="help__legal" aria-label="Informations légales">
       <a href="conditions.html">Conditions d’utilisation</a>
@@ -782,6 +782,6 @@
 </svg>
 
 <script src="assets/icons.js?v=1" defer></script>
-<script src="script.js?v=53" defer></script>
+<script src="script.js?v=54" defer></script>
 </body>
 </html>

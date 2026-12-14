@@ -5,7 +5,7 @@ document.documentElement.classList.add('js');
    (format international, sans + ni espaces, ex. "2250700000000").
    Tant qu'il est vide, WhatsApp s'ouvre et laisse choisir le contact.
    ========================================================== */
-const COHABITT_WHATSAPP = '';
+let COHABITT_WHATSAPP = '';   // numéro du service client : lu dans les réglages (centre de contrôle)
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s);
@@ -77,6 +77,20 @@ function uploadPhoto(path, blob) {
   return sbFetch(`/storage/v1/object/listing-photos/${path}`, { method: 'POST', headers: { 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'false' }, body: blob })
     .then(() => `${SB_URL}/storage/v1/object/public/listing-photos/${path}`);
 }
+/* Réglages publics (tarifs, service client) : modifiables dans le centre de contrôle.
+   Le serveur applique les mêmes tarifs ; ceux du code ne servent qu'en attendant la réponse. */
+const allOffers = () => Object.values(OFFERS).flat();
+const minPrice = () => Math.min(...allOffers().map(o => o.amount));
+const nb = n => fmt(n).replace(/ /g, '\u00a0');
+function applySettings(s) {
+  if (!s) return;
+  allOffers().forEach(o => { const v = +((s.prices || {})[o.key]); if (v > 0) o.amount = v; });
+  if (/^0\d{9}$/.test(s.whatsapp || '')) COHABITT_WHATSAPP = '225' + s.whatsapp;
+  $$('[data-price]').forEach(el => { const k = el.dataset.price; const o = allOffers().find(x => x.key === k); el.textContent = nb(k === 'min' ? minPrice() : o ? o.amount : 0); });
+  if (s.email) { $$('[data-support="email"]').forEach(el => el.textContent = s.email); $$('[data-support="mailto"]').forEach(a => a.href = 'mailto:' + s.email); }
+  if (s.hours) $$('[data-support="hours"]').forEach(el => el.textContent = s.hours);
+}
+rpc('public_settings').then(applySettings).catch(() => {});
 const newToken = () => (crypto.randomUUID ? crypto.randomUUID() + crypto.randomUUID() : String(Math.random()).slice(2) + Date.now() + String(Math.random()).slice(2)).replace(/-/g, '');
 
 /* ---------- Toast ---------- */
@@ -618,12 +632,12 @@ function renderContact() {
   $('#sContact').hidden = !open;
   $('#visitBtn').hidden = open;
   $('#passNote').hidden = open;
-  $('#visitLabel').textContent = st.week ? `${verb} · inclus` : st.left ? `${verb} · 1 contact` : `${verb} · dès 1 000 F`;
+  $('#visitLabel').textContent = st.week ? `${verb} · inclus` : st.left ? `${verb} · 1 contact` : `${verb} · dès ${fmt(OFFERS.contact[0].amount)} F`;
   $('#passNote').innerHTML = st.week
     ? `<i data-lucide="ticket"></i> Pass semaine actif jusqu’au <strong>${dateFr(st.week)}</strong> : contacts illimités.`
     : st.left
     ? `<i data-lucide="ticket"></i> Il vous reste <strong>${plural2(st.left, 'contact')}</strong>.`
-    : `<i data-lucide="ticket"></i> 3 contacts pour 1 000 F ou illimité 7 jours pour 2 500 F. Chaque annonceur ne se paie qu’une fois.`;
+    : `<i data-lucide="ticket"></i> ${OFFERS.contact[0].credits} contacts pour ${fmt(OFFERS.contact[0].amount)} F ou illimité 7 jours pour ${fmt(OFFERS.contact[1].amount)} F. Chaque annonceur ne se paie qu’une fois.`;
   if (typeof renderResa === 'function') renderResa();
   if (!open) return;
   // Annonces publiées sur le site : contact direct de l'annonceur.
@@ -1661,7 +1675,7 @@ function renderAccount() {
       ${row('users', 'Annonces colocation', w.sk)}
       ${row('ticket', 'Contacts', w.weekUntil > now ? `illimités jusqu’au ${dateFr(w.weekUntil)}` : w.contacts)}
     </ul>
-    ${active ? '' : '<p class="plan-card__text">Les crédits s’achètent à la publication ou au premier contact, dès 1 000 F.</p>'}`;
+    ${active ? '' : `<p class="plan-card__text">Les crédits s’achètent à la publication ou au premier contact, dès ${fmt(minPrice())} F.</p>`}`;
   $('#accCountMine').textContent = mine.length;
   $('#accCountContacts').textContent = w.weekUntil > now ? '∞' : w.contacts;
   $('#tabMine').innerHTML = mine.length
