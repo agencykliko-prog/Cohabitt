@@ -1544,3 +1544,38 @@ body:not(.menu-open) .menu__nav a, body:not(.menu-open) .menu__card, body:not(.m
 
 /* Menu : « Recevoir les annonces » ouvre la chaîne WhatsApp */
 .menu__nav a.menu__channel .wa-ico { width: .55em; height: .55em; flex: none; fill: currentColor; color: var(--lime); }
+
+/* ==========================================================
+   v22 — Couleurs rafraîchies (palette Cohabitt)
+   Fond plus frais, héros teinté Tea Mist, actions principales contrastées,
+   accents Matcha Lime, pied de page plus vivant.
+   ========================================================== */
+:root { --paper: #F6F8EE; --tint: #EAF0D2; }
+body { background: var(--paper); }
+.nav { background: rgba(246, 248, 238, .86); }
+
+/* Héros : bande teintée (pas de halo), qui se fond dans la page */
+.hero { background: linear-gradient(180deg, var(--tint) 0%, #F0F4E0 55%, var(--paper) 100%); }
+.hero__trust svg { color: var(--lime-deep); }
+
+/* En-tête : « Publier » devient l'action principale foncée, WhatsApp reste en vert matcha */
+.nav__publish { --bg: var(--forest); --fg: var(--paper); background: var(--forest); color: var(--paper); }
+.nav__publish:hover { background: #2B4228; }
+.nav__publish svg { color: var(--lime); }
+
+/* Annonces : cartes blanches qui ressortent sur le fond frais */
+.card { background: var(--white); border-color: rgba(29, 46, 27, .08); }
+.card__price strong { color: var(--forest); }
+.results__title { color: var(--forest); }
+.locate { background: var(--white); border-color: rgba(29, 46, 27, .1); }
+.locate__ico { background: var(--forest); color: var(--lime); }
+
+/* Pied de page : appel à publier en vert matcha */
+.footer__owner .btn--light { --bg: var(--lime); --fg: var(--forest); background: var(--lime); color: var(--forest); }
+.footer__owner .btn--light:hover { background: #B8D440; }
+.footer__owner p [data-price] { color: var(--lime); }
+.footer__owner p { color: var(--paper); }
+
+/* Notification masquée : entièrement hors de l'écran (ne dépasse plus en bas) */
+.toast:not(.is-on) { transform: translate(-50%, calc(100% + 3rem)); visibility: hidden; transition: transform .32s var(--ease-out), visibility 0s .32s; }
+.toast.is-on { visibility: visible; transition: transform .32s var(--ease-out); }

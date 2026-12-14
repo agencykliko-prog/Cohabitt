@@ -233,7 +233,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.class
 /* ---------- Search sentence ---------- */
 const sQ = $('#sQuartier'), sB = $('#sBudget'), sD = $('#sDispo');
 const measurer = document.createElement('span');
-measurer.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;pointer-events:none';
+measurer.style.cssText = 'position:absolute;top:0;left:0;visibility:hidden;white-space:pre;pointer-events:none';
 document.body.appendChild(measurer);
 function fitToken(sel) {
   const cs = getComputedStyle(sel);
@@ -311,7 +311,7 @@ const grid = $('#grid');
 // Photos d'exemple : taille adaptée à l'écran (moins de données sur mobile et en connexion lente)
 const CAN_HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const CARD_SIZES = '(max-width: 600px) 92vw, (max-width: 1024px) 46vw, 380px';
-const imgAttrs = p => p.src ? `src="${p.src}"`
+const imgAttrs = p => !p ? `src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="` : p.src ? `src="${p.src}"`
   : `src="${photo(p.id, 800, 600)}" srcset="${photo(p.id, 480, 360)} 480w, ${photo(p.id, 800, 600)} 800w" sizes="${CARD_SIZES}"`;
 // Colocataire : la carte affiche l'initiale du prénom ; sa photo n'apparaît qu'en miniature dans « Voir le profil »
 const seekInitial = (l, cls) => `<span class="${cls}">${esc((l.prenom || '?').charAt(0).toUpperCase())}</span>`;
@@ -1563,13 +1563,6 @@ document.addEventListener('click', e => {
   e.preventDefault();
   window.open(wa(WA_TEXT[a.dataset.wa] || WA_TEXT.help), '_blank', 'noopener');
 });
-
-/* ---------- Chat bubbles appear when visible ---------- */
-const chat = $('.chat');
-if ('IntersectionObserver' in window && !reduceMotion) {
-  const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { chat.classList.add('is-in'); io.disconnect(); } }, { threshold: .4 });
-  io.observe(chat);
-} else chat.classList.add('is-in');
 
 /* ---------- Service client ---------- */
 const helpDlg = $('#help');
