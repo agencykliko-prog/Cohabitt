@@ -60,6 +60,10 @@ const SB_ERR = {
   too_big: 'Annonce trop volumineuse : retirez des photos.', network: 'Connexion impossible. Vérifiez votre réseau et réessayez.',
 };
 const sbError = e => SB_ERR[e && e.code] || 'Une erreur est survenue. Réessayez dans un instant.';
+SB_ERR.no_session = 'Votre session a expiré : confirmez à nouveau votre numéro.';
+// Session ouverte après vérification du numéro par code WhatsApp (30 jours)
+const session = () => store.get('mc_session', null);
+const sid = () => (session() || {}).token || '';
 async function sbFetch(path, opt = {}) {
   let r;
   try { r = await fetch(SB_URL + path, { ...opt, headers: { apikey: SB_KEY, ...(opt.headers || {}) } }); }
@@ -591,12 +595,15 @@ async function syncAccount() {
   const acc = account();
   if (!acc) return;
   try {
-    const [a, list] = await Promise.all([rpc('account_upsert', { p_tel: acc.tel }), rpc('my_unlocks', { p_tel: acc.tel })]);
+    if (!session() || session().tel !== acc.tel) throw Object.assign(new Error('no_session'), { code: 'no_session' });
+    const [a, list] = await Promise.all([rpc('account_upsert', { p_session: sid() }), rpc('my_unlocks', { p_session: sid() })]);
     if (!a) { store.set('mc_account', null); renderAccountBtn(); return; }
     setWallet(acc.tel, a.wallet);
     applyUnlocks(list);
     if (sheet.open && cur) renderContact();
-  } catch {}
+  } catch (e) {
+    if (e.code === 'no_session') { store.set('mc_account', null); store.set('mc_session', null); renderAccountBtn(); }   // session expirée : reconnexion par code
+  }
 }
 function contactState() {
   const w = wallet();
@@ -639,7 +646,7 @@ async function unlockContact(l) {
   const btn = $('#visitBtn');
   btn.disabled = true;
   let res;
-  try { res = await rpc('unlock_contact', { p_tel: tel, p_listing: l.id }); }
+  try { res = await rpc('unlock_contact', { p_session: sid(), p_listing: l.id }); }
   catch (e) {
     btn.disabled = false;
     if (e.code === 'no_credit') { setWallet(tel, { ...wallet(tel), contacts: 0, weekUntil: 0 }); return btn.click(); }
@@ -649,7 +656,7 @@ async function unlockContact(l) {
   setWallet(tel, res.wallet);
   if (res.tel) { l.tel = res.tel; if (res.contact) l.contact = res.contact; }
   unlocked.add(l.id);
-  rpc('my_unlocks', { p_tel: tel }).then(applyUnlocks).catch(() => {});   // les autres annonces du même annonceur
+  rpc('my_unlocks', { p_session: sid() }).then(applyUnlocks).catch(() => {});   // les autres annonces du même annonceur
   renderContact();
   icons();
   const w = res.wallet;
@@ -746,7 +753,7 @@ $('#payForm').addEventListener('submit', e => {
   // Avec Wave : ouvrir Wave Checkout, et c'est le webhook de confirmation qui créditera le compte.
   const ctx = payCtx;
   const started = Date.now();
-  rpc('buy_offer', { p_tel: ctx.tel, p_offer: offer.key, p_listing: ctx.listing || null }).then(res => new Promise(ok => setTimeout(() => ok(res), Math.max(0, (PAYMENT_DEMO ? 1900 : 0) - (Date.now() - started))))).then(res => {
+  rpc('buy_offer', { p_session: sid(), p_offer: offer.key, p_listing: ctx.listing || null }).then(res => new Promise(ok => setTimeout(() => ok(res), Math.max(0, (PAYMENT_DEMO ? 1900 : 0) - (Date.now() - started))))).then(res => {
     if (!payCtx || !payDlg.open) return;
     setWallet(ctx.tel, res.wallet);
     $('#payOkAmount').textContent = `${offer.label} · ${fmt(offer.amount)} F`;
@@ -1089,7 +1096,7 @@ async function publishNow(fresh = false) {
       return { room: `Photo ${i + 1}`, src: full, thumb };
     }));
     const { tel: _t, contact: _c, user: _u, age: _a, at: _at, until: _un, ...payload } = l;
-    const res = await rpc('publish_listing', { p_tel: tel, p_listing: { ...payload, id: l.id, contact: l.contact }, p_token: token });
+    const res = await rpc('publish_listing', { p_session: sid(), p_listing: { ...payload, id: l.id, contact: l.contact }, p_token: token });
     l.until = res.until;
     setWallet(tel, res.wallet);
   } catch (e) {
@@ -1179,17 +1186,37 @@ async function deleteListing(id) {
 
 /* ---------- Vérification du numéro WhatsApp (code à 6 chiffres) ---------- */
 // À brancher : envoi réel via l'API WhatsApp Business, côté serveur (le code ne doit jamais être généré dans le navigateur).
-const OTP_DEMO = true;
+// Le code est généré et envoyé par le serveur (fonction Supabase « send-otp ») ; il n'apparaît à l'écran
+// qu'en mode démonstration, tant qu'aucun fournisseur WhatsApp n'est configuré côté serveur.
 const otpDlg = $('#otp');
 const boxes = $$('#otpBoxes input');
-const isVerified = tel => store.get('mc_verified', []).includes(tel);
+const isVerified = tel => { const s = session(); return !!(s && s.tel === tel && s.token); };
 let otp = null, otpDone = null, otpBack = null, otpTimerId = null;
-function sendCode(tel) {
-  const code = String(Math.floor(100000 + Math.random() * 900000));
-  otp = { tel, code, until: Date.now() + 10 * 60000, tries: 0, resendAt: Date.now() + 60000 };
-  $('#otpDemoCode').textContent = code;
-  $('#otpDemo').hidden = !OTP_DEMO;
+async function sendCode(tel) {
+  otp = { tel, resendAt: Date.now() + 60000 };
+  $('#otpDemo').hidden = true;
+  $('#otpErr').textContent = '';
   tickResend();
+  let r, data;
+  try {
+    r = await fetch(`${SB_URL}/functions/v1/send-otp`, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ tel }) });
+    data = await r.json().catch(() => ({}));
+  } catch { data = { error: 'network' }; }
+  if (!otp || otp.tel !== tel) return;
+  if (data.retry_in) { otp.resendAt = Date.now() + data.retry_in * 1000; tickResend(); }
+  if (data.ok) {
+    if (data.demo) { $('#otpDemoCode').textContent = data.code; $('#otpDemo').hidden = false; }
+    return;
+  }
+  otp.resendAt = data.error === 'too_soon' || data.error === 'too_many' ? otp.resendAt : Date.now();
+  tickResend();
+  $('#otpErr').textContent = {
+    too_soon: 'Un code vient d’être envoyé : patientez avant d’en demander un autre.',
+    too_many: 'Trop de demandes de code. Réessayez dans une heure.',
+    bad_tel: 'Ce numéro n’est pas valide.',
+    send_failed: 'Envoi du code impossible pour le moment. Réessayez dans un instant.',
+    not_configured: 'La vérification par WhatsApp est momentanément indisponible.',
+  }[data.error] || 'Connexion impossible. Vérifiez votre réseau puis demandez un nouveau code.';
 }
 function tickResend() {
   clearInterval(otpTimerId);
@@ -1226,21 +1253,28 @@ boxes.forEach((b, i) => {
     if (e.key === 'ArrowRight' && boxes[i + 1]) boxes[i + 1].focus();
   });
 });
-$('#otpForm').addEventListener('submit', e => {
+let otpBusy = false;
+$('#otpForm').addEventListener('submit', async e => {
   e.preventDefault();
+  if (otpBusy || !otp) return;
   const typed = boxes.map(b => b.value).join('');
   const fail = msg => { $('#otpErr').textContent = msg; boxes.forEach(b => b.classList.add('is-invalid')); };
   if (typed.length < 6) return fail('Entrez les 6 chiffres du code.');
-  if (Date.now() > otp.until) return fail('Ce code a expiré. Demandez-en un nouveau.');
-  if (typed !== otp.code) {
-    otp.tries += 1;
+  otpBusy = true;
+  let res;
+  try { res = await rpc('otp_check', { p_tel: otp.tel, p_code: typed }); }
+  catch (err) {
+    otpBusy = false;
     boxes.forEach(b => b.value = ''); boxes[0].focus();
-    if (otp.tries >= 3) { otp.until = 0; otp.resendAt = Date.now(); tickResend(); return fail('Trop d’erreurs. Demandez un nouveau code.'); }
-    return fail(`Code incorrect. Il vous reste ${3 - otp.tries} essai${3 - otp.tries > 1 ? 's' : ''}.`);
+    const m = String(err.message || '');
+    if (m.startsWith('otp_wrong')) { const left = +(m.split(':')[1] || 0); return fail(left > 0 ? `Code incorrect. Il vous reste ${left} essai${left > 1 ? 's' : ''}.` : 'Trop d’erreurs. Demandez un nouveau code.'); }
+    if (m === 'otp_locked') { otp.resendAt = Date.now(); tickResend(); return fail('Trop d’erreurs. Demandez un nouveau code.'); }
+    if (m === 'otp_expired') { otp.resendAt = Date.now(); tickResend(); return fail('Ce code a expiré. Demandez-en un nouveau.'); }
+    return fail(sbError(err));
   }
-  const list = store.get('mc_verified', []);
-  if (!list.includes(otp.tel)) list.push(otp.tel);
-  store.set('mc_verified', list);
+  otpBusy = false;
+  store.set('mc_session', { tel: res.tel, token: res.session });
+  if (res.account && (!account() || account().tel === res.tel)) setAccount(res.account);
   clearInterval(otpTimerId);
   otpDlg.close();
   toast('Numéro WhatsApp vérifié', 'badge-check');
@@ -1420,10 +1454,10 @@ function setAccount(a) {
 }
 // Crée le compte (prénom fourni) ou retrouve celui du numéro ; renvoie null si aucun compte
 async function signIn(tel, prenom, role) {
-  const a = await rpc('account_upsert', { p_tel: tel, p_prenom: prenom || null, p_role: role || null });
+  const a = await rpc('account_upsert', { p_session: sid(), p_prenom: prenom || null, p_role: role || null });
   if (!a) return null;
   setAccount(a);
-  rpc('my_unlocks', { p_tel: tel }).then(applyUnlocks).catch(() => {});
+  rpc('my_unlocks', { p_session: sid() }).then(applyUnlocks).catch(() => {});
   return a;
 }
 function renderAccountBtn() {
@@ -1559,6 +1593,8 @@ accDlg.addEventListener('click', e => {
   if (g) { accDlg.close(); openSheet(g.dataset.goto); }
 });
 $('#logout').addEventListener('click', () => {
+  if (sid()) rpc('session_end', { p_session: sid() }).catch(() => {});
+  store.set('mc_session', null);
   store.set('mc_account', null);
   WALLET = { tel: null, ...EMPTY_WALLET };
   unlocked.clear();

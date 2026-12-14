@@ -58,6 +58,26 @@ app.post('/webhook/annonce', verifyWebhook, (req, res) => {
   res.status(202).json({ ok: true, queued: added, duplicate: !added });
 });
 
+// ---------- Code de vérification (appelé par la fonction Supabase « send-otp ») ----------
+// Corps : { tel: "22507XXXXXXXX", code: "123456", minutes: 10 }. Envoi immédiat, sans file d'attente.
+app.post('/webhook/otp', verifyWebhook, async (req, res) => {
+  const tel = String(req.body?.tel || '').replace(/\D/g, '');
+  const code = String(req.body?.code || '');
+  const minutes = Math.min(60, Math.max(1, Number(req.body?.minutes) || 10));
+  if (!/^225\d{10}$/.test(tel) || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'tel ou code invalide' });
+  if (wa.status !== 'open') return res.status(503).json({ error: 'WhatsApp non connecté' });
+  try {
+    await publish(`${tel}@s.whatsapp.net`, {
+      caption: `*${code}* est votre code de vérification Cohabitt.\nIl expire dans ${minutes} minutes. Ne le communiquez à personne : Cohabitt ne vous le demandera jamais.`,
+    });
+    console.log(`[otp] code envoyé à +${tel.slice(0, 5)}…${tel.slice(-2)}`);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(`[otp] envoi impossible : ${err.message}`);
+    res.status(502).json({ error: 'envoi impossible' });
+  }
+});
+
 app.get('/health', (_req, res) => {
   const s = store.getState();
   res.json({ ok: true, whatsapp: wa.status, channel: !!s.channel, queue: s.queue.length, failed: s.failed.length });

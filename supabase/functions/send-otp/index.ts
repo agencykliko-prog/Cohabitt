@@ -1,0 +1,132 @@
+// Cohabitt — envoi du code de vérification WhatsApp (Supabase Edge Function « send-otp »)
+//
+// Le code est généré ici, seule son empreinte est enregistrée (table otp_codes),
+// puis il est envoyé par WhatsApp. La vérification se fait dans la base (fonction otp_check).
+//
+// Fournisseur d'envoi, choisi automatiquement selon les secrets définis
+// (Supabase → Edge Functions → Secrets) :
+//   A. API officielle WhatsApp Cloud (Meta) :
+//        WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_TEMPLATE (modèle « Authentification »),
+//        WHATSAPP_LANG (défaut fr)
+//   B. Pont WhatsApp auto-hébergé (dossier whatsapp-bridge/) :
+//        WA_BRIDGE_URL, WA_BRIDGE_SECRET
+//   Aucun des deux : mode démonstration, le code est renvoyé au site et affiché à l'écran.
+//        Pour interdire ce mode en production : OTP_DEMO=off
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const env = (k: string) => Deno.env.get(k) || '';
+const CORS = {
+  'Access-Control-Allow-Origin': env('SITE_ORIGIN') || '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'apikey, content-type, authorization, x-client-info',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+const RESEND_S = 60;        // délai entre deux envois pour un même numéro
+const PER_TEL_HOUR = 5;     // envois max par numéro et par heure
+const PER_IP_HOUR = 15;     // envois max par adresse IP et par heure
+const CODE_MINUTES = 10;    // validité du code
+
+async function sha256(text: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function randomCode() {
+  const n = new Uint32Array(1);
+  crypto.getRandomValues(n);
+  return String(100000 + (n[0] % 900000));
+}
+
+function provider() {
+  if (env('WHATSAPP_TOKEN') && env('WHATSAPP_PHONE_ID') && env('WHATSAPP_TEMPLATE')) return 'meta';
+  if (env('WA_BRIDGE_URL') && env('WA_BRIDGE_SECRET')) return 'bridge';
+  return env('OTP_DEMO') === 'off' ? 'none' : 'demo';
+}
+
+async function sendMeta(tel: string, code: string) {
+  const body: Record<string, unknown> = {
+    messaging_product: 'whatsapp',
+    to: '225' + tel,
+    type: 'template',
+    template: {
+      name: env('WHATSAPP_TEMPLATE'),
+      language: { code: env('WHATSAPP_LANG') || 'fr' },
+      components: [
+        { type: 'body', parameters: [{ type: 'text', text: code }] },
+        // Les modèles « Authentification » de Meta ont un bouton « Copier le code »
+        ...(env('WHATSAPP_COPY_BUTTON') === 'off' ? [] : [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] }]),
+      ],
+    },
+  };
+  const r = await fetch(`https://graph.facebook.com/v21.0/${env('WHATSAPP_PHONE_ID')}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env('WHATSAPP_TOKEN')}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`meta ${r.status} ${(await r.text()).slice(0, 200)}`);
+}
+
+async function sendBridge(tel: string, code: string) {
+  const r = await fetch(env('WA_BRIDGE_URL').replace(/\/+$/, '') + '/webhook/otp', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env('WA_BRIDGE_SECRET')}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tel: '225' + tel, code, minutes: CODE_MINUTES }),
+  });
+  if (!r.ok) throw new Error(`bridge ${r.status} ${(await r.text()).slice(0, 200)}`);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+
+  const { tel } = await req.json().catch(() => ({ tel: '' }));
+  if (!/^0[0-9]{9}$/.test(String(tel || ''))) return json({ error: 'bad_tel' }, 400);
+
+  const mode = provider();
+  if (mode === 'none') return json({ error: 'not_configured' }, 503);
+
+  const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  const now = Date.now();
+
+  // Limite par adresse IP
+  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'inconnue';
+  const { data: ipRow } = await db.from('otp_ips').select('*').eq('ip', ip).maybeSingle();
+  const ipFresh = !ipRow || now - Date.parse(ipRow.window_start) > 3600e3;
+  if (!ipFresh && ipRow.sent_count >= PER_IP_HOUR) return json({ error: 'too_many', retry_in: 3600 }, 429);
+
+  // Limite par numéro
+  const { data: row } = await db.from('otp_codes').select('*').eq('tel', tel).maybeSingle();
+  if (row) {
+    const since = (now - Date.parse(row.last_sent_at)) / 1000;
+    if (since < RESEND_S) return json({ error: 'too_soon', retry_in: Math.ceil(RESEND_S - since) }, 429);
+    if (now - Date.parse(row.window_start) < 3600e3 && row.sent_count >= PER_TEL_HOUR) return json({ error: 'too_many', retry_in: 3600 }, 429);
+  }
+
+  const code = randomCode();
+  try {
+    if (mode === 'meta') await sendMeta(tel, code);
+    if (mode === 'bridge') await sendBridge(tel, code);
+  } catch (e) {
+    console.error('envoi du code impossible', String(e));
+    return json({ error: 'send_failed' }, 502);
+  }
+
+  const fresh = !row || now - Date.parse(row.window_start) >= 3600e3;
+  await db.from('otp_codes').upsert({
+    tel,
+    code_hash: await sha256(`${tel}:${code}`),
+    expires_at: new Date(now + CODE_MINUTES * 60e3).toISOString(),
+    attempts: 0,
+    sent_count: fresh ? 1 : row.sent_count + 1,
+    window_start: fresh ? new Date(now).toISOString() : row.window_start,
+    last_sent_at: new Date(now).toISOString(),
+  });
+  await db.from('otp_ips').upsert({
+    ip,
+    window_start: ipFresh ? new Date(now).toISOString() : ipRow.window_start,
+    sent_count: ipFresh ? 1 : ipRow.sent_count + 1,
+  });
+
+  return json({ ok: true, retry_in: RESEND_S, minutes: CODE_MINUTES, ...(mode === 'demo' ? { demo: true, code } : {}) });
+});

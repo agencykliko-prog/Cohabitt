@@ -102,3 +102,16 @@ Chambre lumineuse dans une coloc de 3...
 - **Nouvelles tentatives** : 5 essais espacés (30 s, 1 min, 2 min, 4 min), puis l'annonce passe « en échec » ; bouton « Réessayer » dans `/admin`.
 - **Reconnexion automatique**. Si la session est déliée depuis le téléphone, un nouveau QR code apparaît dans `/admin`.
 - **Supervision** : `GET /health` renvoie l'état (`whatsapp: "open"` quand tout va bien).
+
+## Code de vérification (`POST /webhook/otp`)
+
+Utilisé par la fonction Supabase `send-otp` (voir `CODE-WHATSAPP.md`, option B) pour envoyer
+le code à 6 chiffres directement au numéro de l'utilisateur. Même authentification que
+`/webhook/annonce` (`Authorization: Bearer <WEBHOOK_SECRET>` ou signature HMAC).
+
+```json
+{ "tel": "22507XXXXXXXX", "code": "123456", "minutes": 10 }
+```
+
+Envoi immédiat (pas de file d'attente). Réponses : `200 { ok: true }`, `400` (numéro ou code
+invalide), `503` (WhatsApp non connecté), `502` (envoi refusé par WhatsApp).

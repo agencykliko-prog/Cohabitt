@@ -1,0 +1,18 @@
+-- Cohabitt — code de vérification WhatsApp et sessions (appliqué le 14/12/2026)
+-- Le code est généré et envoyé par la fonction Edge « send-otp » (supabase/functions/send-otp) ;
+-- la base n'en garde que l'empreinte. Après vérification, une session de 30 jours est ouverte et
+-- toutes les fonctions du site exigent p_session au lieu d'un simple numéro.
+--
+-- Contenu appliqué (résumé fidèle) :
+--  * tables public.otp_codes (tel, code_hash, expires_at, attempts, sent_count, window_start, last_sent_at),
+--    public.sessions (token_hash, tel, created_at, expires_at), public.otp_ips (ip, window_start, sent_count) ;
+--    RLS activée, aucun droit pour anon/authenticated.
+--  * public.otp_check(p_tel, p_code) : 5 essais, code à usage unique (empreinte vidée après succès),
+--    renvoie { session, tel, account } ; erreurs otp_expired / otp_locked / otp_wrong:<essais restants>.
+--  * private.session_tel(p_session) : numéro d'une session valide, sinon erreur no_session.
+--  * private.account_get_internal(p_tel), public.session_end(p_session).
+--  * account_upsert, wallet_get, buy_offer, publish_listing, unlock_contact, my_unlocks :
+--    recréées avec p_session en premier paramètre (anciennes versions p_tel supprimées).
+--  * renew_listing / delete_listing : inchangées (clé propre à l'annonce).
+-- Le SQL complet est consultable dans Supabase → Database → Migrations
+-- (code_whatsapp_et_sessions, limite_envois_par_ip, otp_garde_limite_apres_succes).
