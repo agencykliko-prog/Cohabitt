@@ -1541,3 +1541,6 @@ body:not(.menu-open) .menu__nav a, body:not(.menu-open) .menu__card, body:not(.m
 .resa__reqs li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .7rem .85rem; border: 1px solid var(--line); border-radius: 14px; background: var(--white); }
 .resa__reqs li span { display: inline-flex; align-items: center; gap: .45rem; font-weight: 600; font-size: .9375rem; }
 .resa__reqs li svg { width: 17px; height: 17px; }
+
+/* Menu : « Recevoir les annonces » ouvre la chaîne WhatsApp */
+.menu__nav a.menu__channel .wa-ico { width: .55em; height: .55em; flex: none; fill: currentColor; color: var(--lime); }
