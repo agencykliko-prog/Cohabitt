@@ -619,7 +619,7 @@ if (window.COLOC_SESSION) {
 }
 $$('[data-logout]').forEach(b => b.addEventListener('click', () => COLOC_AUTH.logout()));
 // session expirée pendant l'utilisation
-setInterval(() => { if (!COLOC_AUTH.session()) COLOC_AUTH.logout(); }, 60000);
+setInterval(() => { if (!COLOC_AUTH.session()) location.replace('connexion-admin.html?expired=1'); }, 60000);
 
 // Démo : les statuts d'exemple du centre sont recopiés côté site s'il n'en a pas encore
 (() => {

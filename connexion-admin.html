@@ -12,10 +12,10 @@
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=62">
   <link rel="stylesheet" href="admin.css?v=20">
-  <script src="admin-auth.js?v=20"></script>
+  <script src="admin-auth.js?v=30"></script>
   <script>
     // Déjà connecté : direction le centre de contrôle
-    if (COLOC_AUTH.session()) location.replace(new URLSearchParams(location.search).get('next') || 'admin.html');
+    if (COLOC_AUTH.session() && !COLOC_AUTH.recoveryToken()) location.replace(new URLSearchParams(location.search).get('next') || 'admin.html');
   </script>
 </head>
 <body class="admin auth">
@@ -77,6 +77,8 @@
   window.lucide && lucide.createIcons();
 
   if (params.get('out')) { notice.hidden = false; notice.textContent = 'Vous êtes déconnecté.'; }
+  else if (params.get('reset')) { notice.hidden = false; notice.textContent = 'Mot de passe enregistré. Connectez-vous.'; }
+  else if (params.get('expired')) { notice.hidden = false; notice.textContent = 'Votre session a expiré ou votre accès a changé. Reconnectez-vous.'; }
   else if (params.get('next')) { notice.hidden = false; notice.textContent = 'Connectez-vous pour accéder au centre de contrôle.'; }
 
   $('#togglePwd').addEventListener('click', e => {
@@ -90,11 +92,28 @@
   });
   $('#password').addEventListener('keyup', e => { $('#caps').hidden = !(e.getModifierState && e.getModifierState('CapsLock')); });
   ['email', 'password'].forEach(id => $('#' + id).addEventListener('input', () => { $('#' + id).classList.remove('is-invalid'); err.textContent = ''; }));
-  $('#forgot').addEventListener('click', e => {
+  $('#forgot').addEventListener('click', async e => {
     e.preventDefault();
+    const email = $('#email');
+    if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) {
+      email.classList.add('is-invalid'); err.textContent = 'Entrez d’abord votre adresse e-mail, puis cliquez sur « Mot de passe oublié ».'; email.focus(); return;
+    }
+    await COLOC_AUTH.sendReset(email.value);
     notice.hidden = false;
-    notice.textContent = 'Demandez à un administrateur principal de réinitialiser votre accès.';
+    notice.textContent = 'Si ce compte existe, un lien pour choisir un nouveau mot de passe vient d’être envoyé par e-mail.';
   });
+
+  // Retour du lien « mot de passe oublié » : choisir le nouveau mot de passe
+  const recovery = COLOC_AUTH.recoveryToken();
+  if (recovery) {
+    history.replaceState(null, '', location.pathname);
+    $('.auth__title').textContent = 'Nouveau mot de passe';
+    $('.auth__lead').textContent = 'Choisissez un mot de passe d’au moins 10 caractères, puis connectez-vous.';
+    $('#email').closest('.field').hidden = true;
+    $('.auth__row').hidden = true;
+    $('#password').autocomplete = 'new-password';
+    $('#submitLabel').textContent = 'Enregistrer';
+  }
 
   let timer;
   function lockCountdown(sec) {
@@ -111,6 +130,15 @@
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const email = $('#email'), pwd = $('#password');
+    if (recovery) {
+      if (pwd.value.length < 10) { pwd.classList.add('is-invalid'); err.textContent = 'Au moins 10 caractères.'; pwd.focus(); return; }
+      btn.classList.add('is-loading');
+      const r = await COLOC_AUTH.setPassword(recovery, pwd.value);
+      btn.classList.remove('is-loading');
+      if (!r.ok) { err.textContent = r.weak ? 'Mot de passe trop faible : allongez-le ou ajoutez des chiffres et symboles.' : 'Lien expiré ou déjà utilisé. Redemandez « Mot de passe oublié ».'; return; }
+      location.replace('connexion-admin.html?reset=1');
+      return;
+    }
     const bad = [];
     if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) bad.push(email);
     if (!pwd.value) bad.push(pwd);
@@ -129,6 +157,9 @@
     $('#submitLabel').textContent = 'Se connecter';
     pwd.value = ''; pwd.classList.add('is-invalid'); pwd.focus();
     if (res.locked) return lockCountdown(res.locked);
+    if (res.network) { err.textContent = 'Connexion au serveur impossible. Vérifiez votre réseau et réessayez.'; return; }
+    if (res.unconfirmed) { err.textContent = 'Adresse e-mail pas encore confirmée : ouvrez le lien reçu par e-mail.'; return; }
+    if (res.notAdmin) { err.textContent = 'Ce compte n’a pas accès au centre de contrôle.'; return; }
     err.textContent = `E-mail ou mot de passe incorrect.${res.left ? ` Encore ${res.left} essai${res.left > 1 ? 's' : ''} avant un blocage d’une minute.` : ''}`;
     form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
   });
