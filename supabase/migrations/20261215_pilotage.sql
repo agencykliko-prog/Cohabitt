@@ -1,0 +1,12 @@
+-- Cohabitt — outils de pilotage du centre de contrôle (appliqué le 15/12/2026 :
+-- migrations « pilotage_centre_de_controle » et « journal_format_credits »)
+-- Résumé fidèle :
+--  * public.admin_adjust_wallet(tel, own, sk, contacts, motif) : ajoute / retire des crédits
+--    (±100 max, jamais sous zéro, motif obligatoire), inscrit au journal.
+--  * public.admin_extend_listing(id, jours) : prolonge une annonce (1 à 90 jours), journal.
+--  * public.admin_set_admin(email, nom, ajouter) : ajoute / retire un administrateur
+--    (impossible de se retirer soi-même), journal.
+--  * public.admin_dump() renvoie aussi : unlocks (dates), wallets (crédits par numéro),
+--    admins (équipe) et me (e-mail de l'admin connecté).
+-- Edge Functions : GET send-otp → { mode }, GET wave-checkout → { live, webhook, demo }
+-- (état des services, sans aucune clé).

@@ -17,7 +17,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const env = (k: string) => Deno.env.get(k) || '';
 const CORS = {
   'Access-Control-Allow-Origin': env('SITE_ORIGIN') || '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'apikey, content-type, authorization, x-client-info',
 };
 const json = (body: unknown, status = 200) =>
@@ -78,6 +78,7 @@ async function sendBridge(tel: string, code: string) {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (req.method === 'GET') return json({ mode: provider() });   // état du service (centre de contrôle), sans secret
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
 
   const { tel } = await req.json().catch(() => ({ tel: '' }));

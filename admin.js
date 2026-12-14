@@ -59,7 +59,7 @@ function mapListing(r) {
 }
 try { localStorage.removeItem(KEY); } catch {}   // ancien stockage local (réglages, journal)
 let DB = {
-  users: [], listings: [], payments: [], reports: [], resa: [],
+  users: [], listings: [], payments: [], reports: [], resa: [], unlocks: [], wallets: {}, admins: [], me: '',
   settings: { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
   log: [],
 };
@@ -74,6 +74,10 @@ async function load() {
     if (d.settings) DB.settings = { ...d.settings.prices, whatsapp: d.settings.whatsapp, email: d.settings.email, hours: d.settings.hours, updatedAt: ms(d.settings.updated_at), updatedBy: d.settings.updated_by };
     DB.resa = (d.reservations || []).map(r => ({ id: r.id, listing: r.listing_id, state: r.state, prenom: r.prenom || (r.demo ? 'Exemple' : ''), demo: r.demo,
       until: ms(r.until), closedAt: ms(r.closed_at), intentTenant: r.intent_tenant, intentOwner: r.intent_owner, finalTenant: r.final_tenant, finalOwner: r.final_owner }));
+    DB.unlocks = (d.unlocks || []).map(u => ({ at: ms(u.at), listing: u.listing }));
+    DB.wallets = d.wallets || {};
+    DB.admins = (d.admins || []).map(a => ({ email: a.email, name: a.name, role: a.role, since: ms(a.created_at) }));
+    DB.me = d.me || '';
     DB.log = (d.log || []).map(x => ({ at: ms(x.at), text: x.text, email: x.email }));
     loaded = true; loadError = '';
   } catch (e) { loadError = 'Impossible de charger les données. Vérifiez la connexion puis rechargez la page.'; }
@@ -92,6 +96,20 @@ const save = () => {};   // tout est enregistré côté serveur
 const user = id => DB.users.find(u => u.id === id) || (String(id).startsWith('demo:') ? { name: 'Annonceur d’exemple', tel: '', role: 'Annonce de démonstration', id_status: 'none' } : { name: 'Inconnu', tel: '', role: '', id_status: 'none' });
 const listing = id => DB.listings.find(l => l.id === id);
 const tel = t => '+225 ' + String(t).replace(/(\d{2})(?=\d)/g, '$1 ');
+// Export CSV (séparateur « ; » et BOM : s'ouvre directement dans Excel en français)
+function csv(name, head, rows) {
+  const cell = v => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const text = '\ufeff' + [head, ...rows].map(r => r.map(cell).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  a.download = `cohabitt-${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  logAction(`Export CSV : ${name} (${rows.length} lignes)`);
+}
+const dIso = t => (t ? new Date(t).toLocaleString('fr-FR') : '');
+const isExpired = l => !l.demo && l.until && l.until < Date.now();
+const expiresSoon = l => !l.demo && l.until && l.until >= Date.now() && l.until - Date.now() < 7 * DAY;
 // Journal partagé par l'équipe : enregistré dans la base avec l'e-mail de l'administrateur connecté
 function logAction(text) {
   DB.log.unshift({ at: Date.now(), text, email: (window.COLOC_SESSION || {}).email });
@@ -174,7 +192,7 @@ function counts() {
    VUES
    ========================================================== */
 const VIEWS = {};
-const TITLES = { vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', reglages: 'Réglages' };
+const TITLES = { vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', stats: 'Statistiques', reglages: 'Réglages' };
 
 /* ---- Vue d’ensemble ---- */
 VIEWS.vue = () => {
@@ -185,7 +203,7 @@ VIEWS.vue = () => {
   const rev7 = paid.filter(p => inRange(p, 7, 0)).reduce((a, p) => a + p.amount, 0);
   const revPrev7 = paid.filter(p => inRange(p, 14, 7)).reduce((a, p) => a + p.amount, 0);
   const delta = revPrev7 ? Math.round((rev7 - revPrev7) / revPrev7 * 100) : 0;
-  const pub = DB.listings.filter(l => l.status === 'published');
+  const pub = DB.listings.filter(l => l.status === 'published' && !isExpired(l));
   const active = pub.filter(l => avail(l).s !== 'loue').length;
   const resas = pub.filter(l => avail(l).s === 'reserve').sort((a, b) => avail(a).until - avail(b).until);
   const rented = pub.filter(l => avail(l).s === 'loue').length;
@@ -215,8 +233,17 @@ VIEWS.vue = () => {
   // by product
   const byProd = PRODUCTS.map(([k, , name, aud]) => [k, `${AUD[aud]} · ${name}`]).map(([k, label]) => { const ps = paid.filter(p => p.product === k && inRange(p, 30, 0)); return { label, n: ps.length, total: ps.reduce((a, p) => a + p.amount, 0) }; });
 
+  // indicateurs de pilotage
+  const since = d => NOW - d * DAY;
+  const signups30 = DB.users.filter(u => u.since >= since(30)).length, signups7 = DB.users.filter(u => u.since >= since(7)).length;
+  const unlocks30 = DB.unlocks.filter(u => u.at >= since(30)).length;
+  const pendingPays = DB.payments.filter(p => p.status === 'pending').length;
+  const expiring = DB.listings.filter(l => l.status === 'published' && expiresSoon(l));
+  const rentedMonth = DB.resa.filter(r => r.state === 'rented' && r.closedAt >= since(30)).length;
+
   // to-do queue
   const todo = [
+    ...expiring.filter(l => l.until - NOW < 3 * DAY).map(l => ({ at: l.until, ico: 'clock-3', tone: 'wait', text: `Annonce qui expire dans ${leftTxt(l.until)}`, sub: l.title, go: `#annonces/${l.id}` })),
     ...resas.filter(l => avail(l).until - NOW < 12 * 36e5).map(l => ({ at: NOW, ico: 'hourglass', tone: 'wait', text: `Réservation qui expire dans ${leftTxt(avail(l).until)}`, sub: l.title, go: `#annonces/${l.id}` })),
     ...DB.reports.filter(r => r.status === 'open').map(r => ({ at: r.at, ico: 'flag', tone: 'bad', text: `Signalement « ${r.reason} »`, sub: listing(r.listing)?.title, go: `#signalements` })),
     ...DB.users.filter(u => u.id_status === 'pending').map(u => ({ at: u.since, ico: 'id-card', tone: 'wait', text: 'Pièce d’identité à valider', sub: u.name, go: `#utilisateurs/${u.id}` })),
@@ -228,6 +255,10 @@ VIEWS.vue = () => {
     <article class="kpi"><p class="kpi__label">Annonces en ligne</p><p class="kpi__value">${active}</p><p class="kpi__delta">${resas.length} en réservation · ${rented} louée${rented > 1 ? 's' : ''}</p></article>
     <article class="kpi"><p class="kpi__label">Accès aux contacts vendus, 30 j</p><p class="kpi__value">${unlocks}</p><p class="kpi__delta">${cPays.filter(p => p.product === 'week').length} pass semaine · ${fmt(cPays.reduce((a, p) => a + p.amount, 0))} FCFA</p></article>
     <article class="kpi kpi--alert"><p class="kpi__label">Signalements ouverts</p><p class="kpi__value">${c.signalements}</p><p class="kpi__delta"><a href="#signalements">Traiter maintenant →</a></p></article>
+    <article class="kpi"><p class="kpi__label">Inscriptions, 30 jours</p><p class="kpi__value">${signups30}</p><p class="kpi__delta">${signups7} sur 7 jours · ${DB.users.length} comptes au total</p></article>
+    <article class="kpi"><p class="kpi__label">Contacts débloqués, 30 j</p><p class="kpi__value">${unlocks30}</p><p class="kpi__delta">${rentedMonth} location${rentedMonth > 1 ? 's' : ''} conclue${rentedMonth > 1 ? 's' : ''} sur la période</p></article>
+    <article class="kpi"><p class="kpi__label">Annonces à échéance, 7 j</p><p class="kpi__value">${expiring.length}</p><p class="kpi__delta"><a href="#annonces" data-goto-tab="expire">Voir et prolonger →</a></p></article>
+    <article class="kpi"><p class="kpi__label">Paiements en attente</p><p class="kpi__value">${pendingPays}</p><p class="kpi__delta">${pendingPays ? '<a href="#paiements">Confirmation Wave attendue →</a>' : 'Aucun paiement bloqué'}</p></article>
   </section>
 
   ${(() => { const q = channelQueue(), todo = q.filter(p => p.status !== 'sent'); return `
@@ -277,6 +308,7 @@ VIEWS.vue = () => {
   </div>`;
 };
 VIEWS.vue.after = () => {
+  $$('[data-goto-tab]').forEach(a => a.addEventListener('click', () => { annFilter = a.dataset.gotoTab; }));
   $$('[data-ch-copy]').forEach(b => b.addEventListener('click', async () => {
     const p = channelQueue().find(x => x.id === b.dataset.chCopy); if (!p) return;
     try { await navigator.clipboard.writeText(p.text); toast('Message copié : collez-le dans la chaîne'); } catch { toast('Copie impossible : sélectionnez le texte', 'circle-alert'); }
@@ -308,8 +340,9 @@ VIEWS.vue.after = () => {
 /* ---- Annonces ---- */
 let annFilter = 'dispo', annQuery = '';
 VIEWS.annonces = () => {
-  const F = [['dispo', 'En ligne'], ['reserve', 'En réservation'], ['loue', 'Louées'], ['hidden', 'Masquées'], ['refused', 'Retirées']];
-  const inTab = (l, k) => ['dispo', 'reserve', 'loue'].includes(k) ? l.status === 'published' && avail(l).s === k : l.status === k;
+  const F = [['dispo', 'En ligne'], ['expire', 'À échéance'], ['reserve', 'En réservation'], ['loue', 'Louées'], ['hidden', 'Masquées'], ['refused', 'Retirées']];
+  const inTab = (l, k) => k === 'expire' ? l.status === 'published' && (isExpired(l) || expiresSoon(l))
+    : ['dispo', 'reserve', 'loue'].includes(k) ? l.status === 'published' && !isExpired(l) && avail(l).s === k : l.status === k;
   const q = annQuery.toLowerCase();
   const rows = DB.listings.filter(l => inTab(l, annFilter) && (!q || (l.title + l.lieu + user(l.owner).name).toLowerCase().includes(q)))
     .sort((a, b) => annFilter === 'reserve' ? avail(a).until - avail(b).until : b.created - a.created);
@@ -317,6 +350,7 @@ VIEWS.annonces = () => {
   <div class="toolbar">
     <div class="seg-tabs" role="tablist" aria-label="Statut">${F.map(([k, t]) => `<button role="tab" type="button" data-f="${k}" aria-selected="${k === annFilter}">${t}<em>${DB.listings.filter(l => inTab(l, k)).length}</em></button>`).join('')}</div>
     <label class="search"><i data-lucide="search"></i><span class="sr-only">Rechercher</span><input type="search" id="annQ" placeholder="Titre, lieu, annonceur…" value="${esc(annQuery)}"></label>
+    <button class="btn btn--ghost btn--sm" type="button" id="csvAnn"><i data-lucide="file"></i> Exporter (CSV)</button>
   </div>
   <section class="card card--flush">
     ${rows.length ? `<table class="tbl tbl--rows"><thead><tr><th>Annonce</th><th>Annonceur</th><th class="num">Prix / mois</th><th>${annFilter === 'reserve' ? 'Fin de la réservation' : 'Publiée'}</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
@@ -324,13 +358,17 @@ VIEWS.annonces = () => {
         <td><span class="cell-ann">${l.photos ? `<img src="${photo(l.photo)}" alt="" loading="lazy">` : '<span class="cell-ann__av"><i data-lucide="users"></i></span>'}<span><strong>${esc(l.title)}</strong><small>${KIND[l.kind] || ''} · ${esc(l.lieu)}${l.photos ? ` · ${l.photos} photos` : ''}</small></span></span></td>
         <td>${esc(user(l.owner).name)}<small class="block muted">${user(l.owner).role}</small></td>
         <td class="num">${fmt(l.kind === 'location' ? l.total : l.per)}<small class="block muted">${l.kind === 'location' ? 'loyer' : l.kind === 'recherche' ? 'budget / pers.' : `par pers. · total ${fmt(l.total)}`}</small></td>
-        <td>${annFilter === 'reserve' ? `${dFr(avail(l).until, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hFr(avail(l).until)}${resaMeter(avail(l))}` : `${dFr(l.created)}<small class="block muted">${l.views} vues · ${l.unlocks} contacts</small>`}</td>
+        <td>${annFilter === 'reserve' ? `${dFr(avail(l).until, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hFr(avail(l).until)}${resaMeter(avail(l))}` : annFilter === 'expire' ? `${isExpired(l) ? 'Expirée le' : 'Expire le'} ${dFr(l.until, { day: 'numeric', month: 'short' })}<small class="block muted">${l.unlocks} contact${l.unlocks > 1 ? 's' : ''} débloqué${l.unlocks > 1 ? 's' : ''}</small>` : `${dFr(l.created)}<small class="block muted">${l.unlocks} contact${l.unlocks > 1 ? 's' : ''} débloqué${l.unlocks > 1 ? 's' : ''}</small>`}</td>
         <td>${l.status === 'published' ? availBadge(l) : badge(l.status)}</td>
         <td class="act"><button class="btn btn--ghost btn--xs" type="button" data-open="${l.id}">Ouvrir</button></td>
       </tr>`).join('')}</tbody></table>` : `<p class="empty-line"><i data-lucide="inbox"></i> Aucune annonce dans « ${F.find(f => f[0] === annFilter)[1]} ».</p>`}
   </section>`;
 };
 VIEWS.annonces.after = () => {
+  $('#csvAnn').addEventListener('click', () => csv('annonces',
+    ['Identifiant', 'Titre', 'Type', 'Lieu', 'Ville', 'Loyer total (FCFA)', 'Par personne (FCFA)', 'Statut', 'Disponibilité', 'Annonceur', 'Téléphone', 'Publiée le', 'En ligne jusqu’au', 'Contacts débloqués', 'Exemple'],
+    DB.listings.map(l => [l.id, l.title, KIND[l.kind] || l.kind, l.lieu, l.ville, l.total, Math.round(l.per), STATUS[l.status]?.[0] || l.status, { dispo: 'Disponible', reserve: 'En réservation', loue: 'Loué' }[avail(l).s],
+      user(l.owner).name, user(l.owner).tel, dIso(l.created), dIso(l.until), l.unlocks, l.demo ? 'oui' : 'non'])));
   $$('[data-f]').forEach(b => b.addEventListener('click', () => { annFilter = b.dataset.f; render(); }));
   const q = $('#annQ');
   q.addEventListener('input', () => { annQuery = q.value; const pos = q.selectionStart; render(); const n = $('#annQ'); n.focus(); n.setSelectionRange(pos, pos); });
@@ -355,6 +393,7 @@ function openListing(id) {
       <dt>Publication</dt><dd>Automatique après paiement · ${esc(l.paidWith || 'Une annonce')}<small class="block muted">${dFr(l.created, { day: 'numeric', month: 'long' })} à ${hFr(l.created)}</small></dd>
       ${l.status === 'published' ? `<dt>Audience</dt><dd>${l.views} vues · ${l.unlocks} contacts débloqués</dd>` : ''}
       ${l.reason ? `<dt>Motif</dt><dd>${esc(l.reason)}</dd>` : ''}
+      ${!l.demo && l.until ? `<dt>En ligne jusqu’au</dt><dd>${dFr(l.until, { day: 'numeric', month: 'long' })}${isExpired(l) ? ' · <strong>expirée</strong> (plus visible sur le site)' : ''}</dd>` : ''}
     </dl>
     ${l.status === 'published' ? (() => { const a = avail(l); return `
     <section class="pn-avail">
@@ -366,7 +405,7 @@ function openListing(id) {
     </section>`; })() : ''}
 `;
   const foot = {
-    published: `${avail(l).s !== 'dispo' ? '<button class="btn btn--ghost" type="button" data-act="free"><i data-lucide="rotate-ccw"></i> Remettre disponible</button>' : ''}<button class="btn btn--ghost" type="button" data-act="hide"><i data-lucide="eye-off"></i> Masquer</button><button class="btn btn--ghost" type="button" data-act="refuse"><i data-lucide="ban"></i> Retirer</button><a class="btn btn--ghost" href="index.html" target="_blank"><i data-lucide="external-link"></i> Voir sur le site</a>`,
+    published: `${!l.demo ? `<button class="btn btn--ghost" type="button" data-act="extend"><i data-lucide="calendar-check"></i> Prolonger de 30 jours</button>` : ''}${avail(l).s !== 'dispo' ? '<button class="btn btn--ghost" type="button" data-act="free"><i data-lucide="rotate-ccw"></i> Remettre disponible</button>' : ''}<button class="btn btn--ghost" type="button" data-act="hide"><i data-lucide="eye-off"></i> Masquer</button><button class="btn btn--ghost" type="button" data-act="refuse"><i data-lucide="ban"></i> Retirer</button><a class="btn btn--ghost" href="index.html" target="_blank"><i data-lucide="external-link"></i> Voir sur le site</a>`,
     refused: `<button class="btn btn--dark" type="button" data-act="republish">Remettre en ligne</button>`,
     hidden: `<button class="btn btn--dark" type="button" data-act="republish">Republier</button>`,
   }[l.status];
@@ -392,6 +431,7 @@ function listingAction(l, act) {
       body: '<p>À utiliser seulement en cas d’erreur ou de litige : la réservation ou la location en cours sera annulée et l’annonce réapparaîtra sur le site.</p>',
       onOk: () => window.act('admin_free_listing', { p_id: l.id }, 'Annonce remise disponible') });
   }
+  if (act === 'extend') return window.act('admin_extend_listing', { p_id: l.id, p_days: 30 }, 'Annonce prolongée de 30 jours');
   if (act === 'republish') return window.act('admin_set_listing', { p_id: l.id, p_status: 'published' }, 'Annonce remise en ligne', `Annonce remise en ligne : ${l.title}`);
 }
 
@@ -406,6 +446,7 @@ VIEWS.utilisateurs = () => {
   <div class="toolbar">
     <div class="seg-tabs" role="tablist" aria-label="Filtre">${F.map(([k, t]) => `<button role="tab" type="button" data-uf="${k}" aria-selected="${k === usrFilter}">${t}<em>${k === 'all' ? DB.users.length : k === 'pending' ? DB.users.filter(u => u.id_status === 'pending').length : DB.users.filter(u => u.suspended).length}</em></button>`).join('')}</div>
     <label class="search"><i data-lucide="search"></i><span class="sr-only">Rechercher</span><input type="search" id="usrQ" placeholder="Nom ou numéro…" value="${esc(usrQuery)}"></label>
+    <button class="btn btn--ghost btn--sm" type="button" id="csvUsr"><i data-lucide="file"></i> Exporter (CSV)</button>
   </div>
   <section class="card card--flush">
     ${rows.length ? `<table class="tbl tbl--rows"><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Inscrit</th><th class="num">Annonces</th><th class="num">Dépensé (FCFA)</th><th>Identité</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
@@ -419,6 +460,10 @@ VIEWS.utilisateurs = () => {
   </section>`;
 };
 VIEWS.utilisateurs.after = () => {
+  $('#csvUsr').addEventListener('click', () => csv('utilisateurs',
+    ['Prénom', 'Téléphone', 'Rôle', 'Inscrit le', 'Identité', 'Suspendu', 'Annonces', 'Dépensé (FCFA)', 'Crédits annonces', 'Crédits colocation', 'Crédits contacts'],
+    DB.users.map(u => { const w = DB.wallets[u.tel] || {}; return [u.name, u.tel, u.role, dIso(u.since), STATUS[u.id_status]?.[0] || u.id_status, u.suspended ? 'oui' : 'non',
+      DB.listings.filter(l => l.owner === u.id).length, DB.payments.filter(p => p.user === u.id && p.status === 'paid').reduce((a, p) => a + p.amount, 0), w.own || 0, w.sk || 0, w.contacts || 0]; })));
   $$('[data-uf]').forEach(b => b.addEventListener('click', () => { usrFilter = b.dataset.uf; render(); }));
   const q = $('#usrQ');
   q.addEventListener('input', () => { usrQuery = q.value; const pos = q.selectionStart; render(); const n = $('#usrQ'); n.focus(); n.setSelectionRange(pos, pos); });
@@ -437,6 +482,9 @@ function openUser(id) {
       <dt>WhatsApp</dt><dd>${tel(u.tel)}</dd>
       <dt>Identité</dt><dd>${badge(u.id_status === 'pending' ? 'pending' : u.id_status, u.id_status === 'pending' ? 'À valider' : null)}</dd>
       <dt>Statut du compte</dt><dd>${u.suspended ? badge('failed', 'Suspendu') : badge('paid', 'Actif')}</dd>
+      <dt>Crédits</dt><dd>${(() => { const w = DB.wallets[u.tel] || {}; const now = Date.now();
+        return `Annonces propriétaire : ${w.ownUntil > now ? `illimitées jusqu’au ${dFr(w.ownUntil)}` : w.own || 0}<br>Annonces colocation : ${w.sk || 0}<br>Contacts : ${w.weekUntil > now ? `illimités jusqu’au ${dFr(w.weekUntil)}` : w.contacts || 0}`; })()}
+        <button class="btn btn--ghost btn--xs" type="button" data-u="credits" style="margin-top:.5rem"><i data-lucide="wallet"></i> Ajuster les crédits</button></dd>
     </dl>
     ${u.id_status === 'pending' ? `<div class="idcheck"><div class="idcheck__doc"><i data-lucide="id-card"></i><span>CNI · recto / verso</span></div><div class="idcheck__doc"><i data-lucide="scan-face"></i><span>Selfie</span></div><p class="muted">Comparez la photo de la pièce et le selfie avant de valider.</p></div>` : ''}
     <h4 class="pn-h">Annonces (${ls.length})</h4>
@@ -449,6 +497,17 @@ function openUser(id) {
   $$('[data-u]', panel).forEach(b => b.addEventListener('click', () => {
     const a = b.dataset.u;
     const upd = (args, msg, log) => act('admin_update_account', { p_tel: u.tel, ...args }, msg, log).then(ok => ok && openUser(id));
+    if (a === 'credits') return confirmBox({ title: `Ajuster les crédits de ${u.name}`, ok: 'Appliquer',
+      body: `<p class="muted">Ajoutez (nombre positif) ou retirez (nombre négatif). L’action est inscrite au journal.</p>
+        <div class="form-grid"><label class="field"><span>Annonces propriétaire</span><input name="own" type="number" value="0" min="-100" max="100"></label>
+        <label class="field"><span>Annonces colocation</span><input name="sk" type="number" value="0" min="-100" max="100"></label>
+        <label class="field"><span>Contacts</span><input name="contacts" type="number" value="0" min="-100" max="100"></label></div>
+        <label class="field"><span>Motif</span><input name="reason" required minlength="3" placeholder="Ex. geste commercial après litige"></label>`,
+      onOk: async fd => {
+        try { await adminRpc('admin_adjust_wallet', { p_tel: u.tel, p_own: +fd.get('own') || 0, p_sk: +fd.get('sk') || 0, p_contacts: +fd.get('contacts') || 0, p_reason: String(fd.get('reason') || '') }); }
+        catch (e) { return toast({ reason_required: 'Indiquez le motif', too_big: '100 crédits maximum par ajustement', forbidden: 'Compte non administrateur' }[e.message] || 'Ajustement impossible', 'circle-alert'); }
+        await load(); render(); openUser(id); toast('Crédits ajustés');
+      } });
     if (a === 'verify') upd({ p_id_status: 'verified' }, 'Identité validée : badge « Profil vérifié » ajouté', `Identité validée : ${u.name}`);
     if (a === 'reject') upd({ p_id_status: 'none' }, 'Pièce refusée, l’utilisateur sera invité à la renvoyer', `Pièce refusée : ${u.name}`);
     if (a === 'unsuspend') upd({ p_suspended: false }, 'Compte réactivé', `Compte réactivé : ${u.name}`);
@@ -469,6 +528,7 @@ VIEWS.paiements = () => {
   <div class="toolbar">
     <div class="seg-tabs" role="tablist" aria-label="Type">${F.map(([k, t]) => `<button role="tab" type="button" data-pf="${k}" aria-selected="${k === payFilter}">${t}</button>`).join('')}</div>
     <p class="toolbar__sum"><strong>${fmt(sum)} FCFA</strong> encaissés · ${rows.length} opérations</p>
+    <button class="btn btn--ghost btn--sm" type="button" id="csvPay"><i data-lucide="file"></i> Exporter (CSV)</button>
   </div>
   <section class="card card--flush">
     <table class="tbl tbl--rows"><thead><tr><th>Date</th><th>Référence Wave</th><th>Client</th><th>Service</th><th class="num">Montant (FCFA)</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
@@ -485,6 +545,9 @@ VIEWS.paiements = () => {
   </section>`;
 };
 VIEWS.paiements.after = () => {
+  $('#csvPay').addEventListener('click', () => csv('paiements',
+    ['Référence', 'Date', 'Client', 'Téléphone', 'Service', 'Montant (FCFA)', 'Statut', 'Annonce', 'Simulé'],
+    DB.payments.map(p => [p.id, dIso(p.at), user(p.user).name, p.user, p.label, p.amount, STATUS[p.status]?.[0] || p.status, listing(p.listing)?.title || '', p.demo ? 'oui' : 'non'])));
   $$('[data-pf]').forEach(b => b.addEventListener('click', () => { payFilter = b.dataset.pf; render(); }));
   $$('[data-refund]').forEach(b => b.addEventListener('click', () => refund(b.dataset.refund)));
 };
@@ -548,6 +611,40 @@ VIEWS.signalements.after = () => {
   }));
 };
 
+/* ---- Statistiques : le marché par commune ---- */
+VIEWS.stats = () => {
+  const zone = l => (l.lieu.split(', ').pop() || l.ville);
+  const zones = {};
+  DB.listings.filter(l => l.status === 'published' && !isExpired(l)).forEach(l => {
+    const z = zones[zone(l)] ||= { name: zone(l), offer: 0, seek: 0, per: [], unlocks: 0, resa: 0, rented: 0 };
+    if (l.kind === 'recherche') z.seek++; else { z.offer++; z.per.push(l.per); }
+    z.unlocks += l.unlocks;
+    const a = avail(l).s; if (a === 'reserve') z.resa++; if (a === 'loue') z.rented++;
+  });
+  const rows = Object.values(zones).sort((a, b) => (b.offer + b.seek) - (a.offer + a.seek));
+  const avg = a => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0);
+  const top = DB.listings.filter(l => l.status === 'published').sort((a, b) => b.unlocks - a.unlocks).slice(0, 5);
+  const maxU = Math.max(1, ...rows.map(r => r.unlocks));
+  return `
+  <div class="cc-grid">
+    <section class="card card--wide">
+      <header class="card__head"><h2>Marché par commune</h2><p class="muted">Annonces en ligne · demande mesurée par les contacts débloqués</p></header>
+      ${rows.length ? `<table class="tbl"><thead><tr><th>Commune / ville</th><th class="num">Logements</th><th class="num">Cherchent des colocataires</th><th class="num">Loyer moyen / pers.</th><th>Contacts débloqués</th><th class="num">Réservées</th><th class="num">Louées</th></tr></thead><tbody>
+        ${rows.map(r => `<tr><td><strong>${esc(r.name)}</strong></td><td class="num">${r.offer}</td><td class="num">${r.seek}</td><td class="num">${r.per.length ? `${fmt(avg(r.per))} F` : '–'}</td>
+          <td><span class="stat-bar"><span style="width:${Math.round(r.unlocks / maxU * 100)}%"></span></span> ${r.unlocks}</td><td class="num">${r.resa}</td><td class="num">${r.rented}</td></tr>`).join('')}
+      </tbody></table>` : '<p class="empty-line muted">Pas encore d’annonce en ligne.</p>'}
+    </section>
+    <section class="card">
+      <header class="card__head"><h2>Annonces les plus demandées</h2><p class="muted">Par contacts débloqués</p></header>
+      ${top.some(l => l.unlocks) ? `<ul class="mini">${top.filter(l => l.unlocks).map(l => `<li><a href="#annonces/${l.id}">${esc(l.title)}</a><span class="num">${l.unlocks}</span></li>`).join('')}</ul>` : '<p class="empty-line muted">Aucun contact débloqué pour l’instant.</p>'}
+    </section>
+    <section class="card">
+      <header class="card__head"><h2>Ventes par offre</h2><p class="muted">30 derniers jours</p></header>
+      <ul class="mini">${PRODUCTS.map(([k, , name, aud]) => { const ps = DB.payments.filter(p => p.product === k && p.status === 'paid' && p.at >= NOW - 30 * DAY); return `<li><span>${AUD[aud]} · ${name}<small class="block muted">${ps.length} vente${ps.length > 1 ? 's' : ''}</small></span><span class="num">${fmt(ps.reduce((a, p) => a + p.amount, 0))} F</span></li>`; }).join('')}</ul>
+    </section>
+  </div>`;
+};
+
 /* ---- Réglages ---- */
 VIEWS.reglages = () => {
   const s = DB.settings;
@@ -567,6 +664,20 @@ VIEWS.reglages = () => {
         <label class="field"><span>E-mail du support</span><input name="email" type="email" value="${esc(s.email)}"></label>
         <label class="field"><span>Horaires</span><input name="hours" value="${esc(s.hours)}"></label>
       </div>
+    </section>
+    <section class="card">
+      <header class="card__head"><h2>Équipe</h2><p class="muted">${DB.admins.length} administrateur${DB.admins.length > 1 ? 's' : ''}</p></header>
+      <ul class="mini">${DB.admins.map(a => `<li><span>${esc(a.name)}<small class="block muted">${esc(a.email)}${a.email === DB.me ? ' · vous' : ''}</small></span>${a.email === DB.me ? '' : `<button class="btn btn--ghost btn--xs" type="button" data-rm-admin="${esc(a.email)}">Retirer</button>`}</li>`).join('')}</ul>
+      <div class="form-grid form-grid--1 team-add">
+        <label class="field"><span>Ajouter : e-mail</span><input id="admEmail" type="email" placeholder="prenom@cohabitt.ci"></label>
+        <label class="field"><span>Nom affiché</span><input id="admName" placeholder="Prénom N."></label>
+        <button class="btn btn--ghost btn--sm" type="button" id="admAdd"><i data-lucide="user-round-plus"></i> Ajouter à l’équipe</button>
+        <small class="muted">La personne doit aussi avoir un compte de connexion : Supabase → Authentication → Users → Add user, avec la même adresse.</small>
+      </div>
+    </section>
+    <section class="card">
+      <header class="card__head"><h2>État des services</h2><p class="muted">Ce qui est branché en production</p></header>
+      <ul class="mini services" id="services"><li><span>Vérification…</span></li></ul>
     </section>
     <section class="card">
       <header class="card__head"><h2>Base de données</h2><p class="muted">Supabase · projet cohabitt</p></header>
@@ -592,6 +703,28 @@ VIEWS.reglages.after = () => {
     await load(); render(); toast('Réglages enregistrés : appliqués sur le site et aux nouveaux paiements');
   });
   $('#resetDemo').addEventListener('click', async () => { await load(); render(); toast('Données rechargées'); });
+  // Équipe
+  $('#admAdd').addEventListener('click', async () => {
+    try { await adminRpc('admin_set_admin', { p_email: $('#admEmail').value, p_name: $('#admName').value, p_add: true }); }
+    catch (e) { return toast({ bad_email: 'Adresse e-mail invalide', bad_name: 'Indiquez le nom affiché' }[e.message] || 'Ajout impossible', 'circle-alert'); }
+    await load(); render(); toast('Administrateur ajouté');
+  });
+  $$('[data-rm-admin]').forEach(b => b.addEventListener('click', () => confirmBox({ title: 'Retirer de l’équipe', danger: true, ok: 'Retirer',
+    body: `<p>${esc(b.dataset.rmAdmin)} n’aura plus accès au centre de contrôle (déconnexion sous 4 minutes).</p>`,
+    onOk: () => window.act('admin_set_admin', { p_email: b.dataset.rmAdmin, p_add: false }, 'Administrateur retiré') })));
+  // État des services (les fonctions serveur indiquent seulement si elles sont configurées, jamais les clés)
+  const fn = n => fetch(`${SB_URL}/functions/v1/${n}`, { headers: { apikey: SB_KEY } }).then(r => r.json()).catch(() => null);
+  Promise.all([fn('send-otp'), fn('wave-checkout')]).then(([otp, wave]) => {
+    const row = (ok, label, detail, warn) => `<li><span>${label}<small class="block muted">${detail}</small></span>${badge(ok ? 'paid' : warn ? 'pending' : 'failed', ok ? 'Actif' : warn ? 'Démo' : 'Non branché')}</li>`;
+    const mode = otp && otp.mode;
+    $('#services').innerHTML = [
+      row(mode === 'meta' || mode === 'bridge', 'Code de vérification WhatsApp', mode === 'meta' ? 'API officielle Meta' : mode === 'bridge' ? 'Pont WhatsApp auto-hébergé' : mode === 'demo' ? 'Code affiché à l’écran : voir CODE-WHATSAPP.md' : 'Désactivé', mode === 'demo'),
+      row(wave && wave.live, 'Paiement Wave', wave && wave.live ? 'Vrais paiements' : wave && wave.demo ? 'Paiements simulés : voir PAIEMENT-WAVE.md' : 'Paiements désactivés', wave && wave.demo),
+      row(wave && wave.webhook, 'Confirmations Wave (webhook)', wave && wave.webhook ? 'Secret configuré' : 'Secret WAVE_WEBHOOK_SECRET absent', false),
+      row(true, 'Base de données et connexion', 'Supabase · Paris'),
+    ].join('');
+    icons();
+  });
 };
 
 /* ---------- Router ---------- */

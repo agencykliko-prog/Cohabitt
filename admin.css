@@ -333,3 +333,11 @@ body.auth { min-height: 100vh; }
 .channel__text { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; font-size: .875rem; line-height: 1.45; color: var(--forest); }
 .channel__meta { font-size: .75rem; font-weight: 600; color: var(--forest-70); }
 .channel__acts { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+/* Pilotage : statistiques, équipe, services */
+.card--wide { grid-column: 1 / -1; }
+.stat-bar { display: inline-block; vertical-align: middle; width: 90px; height: 8px; border-radius: 99px; background: var(--paper); overflow: hidden; margin-right: .35rem; }
+.stat-bar span { display: block; height: 100%; border-radius: 99px; background: var(--lime); }
+.team-add { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.services li { align-items: center; }
+.toolbar .btn { flex: none; }

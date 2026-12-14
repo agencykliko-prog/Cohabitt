@@ -48,7 +48,7 @@ const dbErr = (e: { message?: string } | null) => (e && e.message && /^[a-z_]+$/
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (req.method === 'GET') return json({ live: live() });
+  if (req.method === 'GET') return json({ live: live(), webhook: !!env('WAVE_WEBHOOK_SECRET'), demo: !live() && env('PAYMENT_DEMO') !== 'off' });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
 
   const b = await req.json().catch(() => ({}));
