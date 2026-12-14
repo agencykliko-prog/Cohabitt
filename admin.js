@@ -1,7 +1,7 @@
 /* ==========================================================
-   Cohabitt — Centre de contrôle (prototype)
-   Données de démonstration, enregistrées dans ce navigateur.
-   À brancher plus tard sur la base de données (Supabase).
+   Cohabitt — Centre de contrôle
+   Annonces, utilisateurs et paiements : base Supabase (fonctions réservées aux admins).
+   Signalements, réglages et journal : encore enregistrés dans ce navigateur.
    ========================================================== */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -13,8 +13,8 @@ const NOW = Date.now();
 const dFr = (t, o = { day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('fr-FR', o);
 const hFr = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const ago = t => { const h = Math.round((NOW - t) / 36e5); return h < 1 ? 'à l’instant' : h < 24 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} j`; };
-const photo = (id, w = 160, h = 120) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&h=${h}&q=60`;
-const KEY = 'coloc_admin_v5';
+const photo = (id, w = 160, h = 120) => /^https?:/.test(id || '') ? id : `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&h=${h}&q=60`;
+const KEY = 'coloc_admin_local_v1';   // signalements, réglages, journal
 /* Grille tarifaire (FCFA) : clé, montant, libellé, public */
 const PRODUCTS = [
   ['own3', 1000, 'Pack découverte · 3 annonces', 'own'], ['own10', 2000, 'Pack standard · 10 annonces', 'own'], ['ownPro', 5000, 'Pack professionnel · illimité 14 j', 'own'],
@@ -27,90 +27,65 @@ const channelQueue = () => { try { return JSON.parse(localStorage.getItem('mc_ch
 const saveChannel = q => localStorage.setItem('mc_channel_queue', JSON.stringify(q));
 const AUD = { own: 'Propriétaires', sk: 'Colocataires', contact: 'Recherche de logement' };
 
-/* ---------- Demo data (seeded, reproducible) ---------- */
-function seed() {
-  let s = 7;
-  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const pick = a => a[Math.floor(rnd() * a.length)];
-  const NAMES = ['Aïcha Traoré', 'Kouamé N’Guessan', 'Fatou Diabaté', 'Serge Kouassi', 'Mariam Coulibaly', 'Ange Yao', 'Inès Konan', 'Moussa Ouattara', 'Grâce Bamba', 'Didier Koffi', 'Awa Sanogo', 'Jean-Marc Aka', 'Salimata Touré', 'Hervé Gnagne', 'Nadège Kra', 'Ibrahim Cissé', 'Prisca Ahoua', 'Yannick Zadi'];
-  const users = NAMES.map((n, i) => ({
-    id: 'u' + (i + 1), name: n,
-    tel: '07' + String(10000000 + Math.floor(rnd() * 89999999)).slice(0, 8),
-    role: i % 3 === 0 ? 'Propriétaire' : i % 3 === 1 ? 'Cherche un logement' : 'Cherche des colocataires',
-    since: NOW - Math.floor(rnd() * 60 + 1) * DAY,
-    id_status: i < 11 ? 'verified' : i < 15 ? 'pending' : 'none',
-    suspended: false,
-  }));
-  const P = ['1613575831056-0acd5da8f085', '1665249934445-1de680641f50', '1650137938625-11576502aecd', '1629042306558-7d1e15cc02fa', '1630699144867-37acec97df5a', '1638454795595-0a0abf68614d', '1616486029423-aaa4789e8c9a', '1600210491305-7396500b5b31', '1631048501786-4e97f20eac71', '1560448205-4d9b3e6bb6db', '1640109478916-f445f8f19b11', '1560184897-502a475f7a0d'];
-  // kind : coloc = place dans une colocation, location = logement mis en location par un propriétaire,
-  //        recherche = personne qui cherche des colocataires pour louer ensemble
-  const L = [
-    ['Appartement 3 pièces lumineux', 'Riviera, Cocody', 'Abidjan', 300000, 3, 'published', 'coloc', 'riviera-3p'],
-    ['Villa 5 pièces avec cour', 'Deux-Plateaux, Cocody', 'Abidjan', 480000, 4, 'published', 'coloc', 'cocody-villa'],
-    ['Appartement 3 pièces proche du centre', 'Zone 4, Marcory', 'Abidjan', 240000, 3, 'published', 'coloc', 'marcory-3p'],
-    ['Duplex 5 pièces avec terrasse', 'Angré, Cocody', 'Abidjan', 520000, 4, 'published', 'coloc', 'angre-duplex'],
-    ['Appartement 2 pièces calme', 'Niangon, Yopougon', 'Abidjan', 140000, 2, 'published', 'coloc', 'yop-2p'],
-    ['Appartement 4 pièces vue lagune', 'Plateau', 'Abidjan', 450000, 3, 'published', 'coloc', 'plateau-4p'],
-    ['Maison 4 pièces près de l’université', 'Air France, Bouaké', 'Bouaké', 150000, 3, 'published', 'coloc', 'bouake-4p'],
-    ['Studio meublé à Riviera 3', 'Riviera 3, Cocody', 'Abidjan', 120000, 1, 'published', 'location', 'riviera-studio'],
-    ['Chambre dans une villa familiale', 'Remblais, Koumassi', 'Abidjan', 60000, 1, 'published', 'location', 'koumassi-chambre'],
-    ['Appartement 4 pièces, colocation acceptée', 'Angré 7ᵉ tranche, Cocody', 'Abidjan', 360000, 3, 'published', 'location', 'angre-4p-proprio'],
-    ['Étudiante cherche 2 colocataires à Cocody', 'Cocody', 'Abidjan', 210000, 3, 'published', 'recherche', 'sk-aicha'],
-    ['Jeune salarié cherche 1 colocataire à Marcory', 'Zone 4, Marcory', 'Abidjan', 180000, 2, 'published', 'recherche', 'sk-kevin'],
-    ['Villa 6 pièces avec piscine', 'Assinie', 'Assinie', 600000, 1, 'published', 'location', null],
-    ['Appartement 3 pièces neuf', 'Habitat, Yamoussoukro', 'Yamoussoukro', 165000, 1, 'published', 'location', null],
-    ['Chambre dans une villa', 'Abobo-Baoulé, Abobo', 'Abidjan', 90000, 1, 'refused', 'location', null],
-    ['Appartement 3 pièces Treichville', 'Avenue 16, Treichville', 'Abidjan', 210000, 1, 'refused', 'location', null],
-    ['Duplex 4 pièces', 'Bingerville', 'Abidjan', 330000, 3, 'hidden', 'coloc', null],
-  ];
-  const listings = L.map(([title, lieu, ville, total, colocs, status, kind, siteId], i) => {
-    const owner = users[(i * 5) % users.length];
-    const created = NOW - (i > 6 && i < 12 ? Math.floor(rnd() * 60 + 2) * 36e5 : Math.floor(rnd() * 25 + 3) * DAY);
-    return {
-      id: 'a' + (i + 1), title, lieu, ville, total, colocs, per: total / colocs, status, kind,
-      owner: owner.id, created, photo: P[i % P.length], photos: kind === 'recherche' ? 0 : 3 + Math.floor(rnd() * 4),
-      paidWith: kind === 'recherche' ? pick(['Pack découverte · 2 annonces', 'Pack standard · 5 annonces']) : pick(['Pack découverte · 3 annonces', 'Pack standard · 10 annonces', 'Pack professionnel · illimité 14 j']),
-      reason: status === 'refused' ? pick(['Demande d’argent avant la visite', 'Fausse annonce signalée par plusieurs utilisateurs']) : status === 'hidden' ? 'Signalée comme déjà louée' : null,
-      views: Math.floor(rnd() * 400 + 20), unlocks: status === 'published' ? Math.floor(rnd() * 14 + 1) : 0,
-      siteId,
-      avail: { s: 'dispo' },
-    };
-  });
-  // disponibilité d'exemple : 2 réservations en cours, 1 location conclue
-  listings[1].avail = { s: 'reserve', until: NOW + 52 * 36e5, intent: { tenant: true, owner: true }, final: { owner: true } };
-  listings[3].avail = { s: 'reserve', until: NOW + 7 * 36e5, intent: { tenant: true, owner: true }, final: {} };
-  listings[5].avail = { s: 'loue', at: NOW - 2 * DAY };
-  const payments = [];
-  for (let d = 29; d >= 0; d--) {
-    const n = Math.floor(rnd() * 6 + (29 - d) / 6 + 1);
-    for (let k = 0; k < n; k++) {
-      const r = rnd();
-      const p = r < .42 ? PRODUCTS[5] : r < .55 ? PRODUCTS[6] : r < .7 ? PRODUCTS[0] : r < .8 ? PRODUCTS[1] : r < .86 ? PRODUCTS[2] : r < .95 ? PRODUCTS[3] : PRODUCTS[4];
-      const u = pick(users);
-      payments.push({
-        id: 'WV' + (Math.floor(rnd() * 9e8) + 1e8), at: NOW - d * DAY - Math.floor(rnd() * 20) * 36e5,
-        user: u.id, product: p[0], label: p[2], amount: p[1],
-        status: rnd() < .04 ? 'failed' : 'paid',
-        listing: p[3] === 'contact' ? pick(listings.filter(l => l.status === 'published')).id : null,
-      });
-    }
-  }
-  payments.sort((a, b) => b.at - a.at);
-  const reports = [
-    { id: 'r1', at: NOW - 3 * 36e5, listing: 'a16', by: 'u4', reason: 'Déjà louée', text: 'J’ai payé le contact, le propriétaire dit que c’est loué depuis 2 semaines.', status: 'open' },
-    { id: 'r2', at: NOW - 20 * 36e5, listing: 'a14', by: 'u9', reason: 'Arnaque', text: 'On me demande une avance de 100 000 F avant la visite.', status: 'open' },
-    { id: 'r3', at: NOW - 30 * 36e5, listing: 'a5', by: 'u12', reason: 'Prix différent', text: 'Le loyer annoncé est 140 000, sur place on me dit 180 000.', status: 'open' },
-    { id: 'r4', at: NOW - 3 * DAY, listing: 'a2', by: 'u6', reason: 'Photos trompeuses', text: 'La cour est beaucoup plus petite que sur les photos.', status: 'closed' },
-    { id: 'r5', at: NOW - 5 * DAY, listing: 'a15', by: 'u2', reason: 'Arnaque', text: 'Faux propriétaire, numéro qui ne répond plus.', status: 'closed' },
-  ];
-  payments.find(p => p.product === 'c3').listing = 'a16';
-  return { users, listings, payments, reports,
-    settings: { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
-    log: [] };
+/* ---------- Données : base Supabase ---------- */
+const SB_URL = 'https://nwavbauqfmgliknjowwa.supabase.co';
+const SB_KEY = 'sb_publishable_1e2GYZmpcWHUfJ6iBwFpUg_jjosKYhF';
+async function adminRpc(fn, args = {}) {
+  const call = async s => fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+  let s = await COLOC_AUTH.refresh(false);
+  if (!s) { location.replace('connexion-admin.html?expired=1'); throw new Error('session'); }
+  let r = await call(s);
+  if (r.status === 401) { s = await COLOC_AUTH.refresh(true); if (!s) { location.replace('connexion-admin.html?expired=1'); throw new Error('session'); } r = await call(s); }
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((data && data.message) || 'erreur');
+  return data;
 }
-let DB = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { return seed(); } })();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch {} };
-const user = id => DB.users.find(u => u.id === id) || { name: 'Inconnu', tel: '' };
+const ROLE = { proprietaire: 'Propriétaire', locataire: 'Cherche des colocataires', cherche: 'Cherche un logement' };
+const ms = t => (t ? Date.parse(t) : 0);
+function mapListing(r) {
+  const d = r.data || {};
+  const kind = r.kind;
+  const colocs = kind === 'recherche' ? (d.besoin || 1) + 1 : kind === 'location' ? (d.coloc ? d.occupants || 1 : 1) : d.chambres || 1;
+  const total = kind === 'recherche' ? (d.budget || 0) * colocs : d.loyer || 0;
+  const ph = (d.photos || [])[0];
+  return {
+    id: r.id, title: r.title, ville: r.ville, lieu: [r.quartier, r.commune || r.ville].filter(Boolean).join(', ') || r.ville,
+    total, colocs, per: kind === 'recherche' ? d.budget || 0 : total / colocs, status: r.status, kind, demo: r.demo,
+    owner: r.owner_tel || r.owner_key, created: ms(r.created_at), until: ms(r.until),
+    photo: ph ? ph.thumb || ph.src || ph.id : null, photos: (d.photos || []).length, paidWith: r.paid_with,
+    reason: r.reason, creditBack: r.credit_back, views: 0, unlocks: r.unlocks || 0, siteId: r.id, avail: { s: 'dispo' },
+  };
+}
+const LOCAL = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+let DB = {
+  users: [], listings: [], payments: [],
+  reports: LOCAL.reports || [],
+  settings: LOCAL.settings || { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
+  log: LOCAL.log || [],
+};
+let loaded = false, loadError = '';
+async function load() {
+  try {
+    const d = await adminRpc('admin_dump');
+    DB.users = (d.accounts || []).map(a => ({ id: a.tel, name: a.prenom, tel: a.tel, role: ROLE[a.role] || a.role, since: ms(a.created_at), id_status: a.id_status, suspended: a.suspended }));
+    DB.listings = (d.listings || []).map(mapListing);
+    DB.payments = (d.payments || []).map(p => ({ id: p.id, at: ms(p.created_at), user: p.tel, product: p.product, label: p.label, amount: p.amount, status: p.status, listing: p.listing_id, demo: p.demo }));
+    loaded = true; loadError = '';
+  } catch (e) { loadError = 'Impossible de charger les données. Vérifiez la connexion puis rechargez la page.'; }
+}
+// Action serveur, puis rechargement des données et de la vue
+async function act(fn, args, ok, log) {
+  try { await adminRpc(fn, args); }
+  catch (e) { toast(`Action refusée : ${e.message === 'forbidden' ? 'compte non administrateur' : 'réessayez'}`, 'circle-alert'); return false; }
+  if (log) logAction(log);
+  await load();
+  if (panel.open) panel.close();
+  render(); toast(ok);
+  return true;
+}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ reports: DB.reports, settings: DB.settings, log: DB.log })); } catch {} };
+const user = id => DB.users.find(u => u.id === id) || (String(id).startsWith('demo:') ? { name: 'Annonceur d’exemple', tel: '', role: 'Annonce de démonstration', id_status: 'none' } : { name: 'Inconnu', tel: '', role: '', id_status: 'none' });
 const listing = id => DB.listings.find(l => l.id === id);
 const tel = t => '+225 ' + String(t).replace(/(\d{2})(?=\d)/g, '$1 ');
 function logAction(text) { DB.log.unshift({ at: Date.now(), text }); DB.log = DB.log.slice(0, 40); save(); }
@@ -387,6 +362,7 @@ function openListing(id) {
   openPanel('Annonce', body, foot);
   $$('[data-act]', panel).forEach(b => b.addEventListener('click', () => listingAction(l, b.dataset.act)));
 }
+window.act = act;
 function listingAction(l, act) {
   const done = (msg, log) => { logAction(log); save(); panel.close(); render(); toast(msg); };
   if (act === 'refuse' || act === 'hide') {
@@ -397,7 +373,7 @@ function listingAction(l, act) {
         <label class="field"><span>Motif</span><select name="reason">${(refuse ? ['Logement non conforme à l’annonce', 'Contenu interdit', 'Doublon', 'Demande d’argent avant la visite', 'Fausse annonce ou photos trompeuses'] : ['Signalée comme déjà louée', 'Signalements répétés', 'Demande de l’annonceur']).map(r => `<option>${r}</option>`).join('')}</select></label>
         ${refuse ? '<label class="check"><input type="checkbox" name="refund" checked><span>Restituer le crédit de publication à l’annonceur <small class="block muted">Règle : une annonce refusée rend son crédit. À décocher en cas de fraude.</small></span></label>' : ''}`,
       ok: refuse ? 'Retirer' : 'Masquer', danger: true,
-      onOk: fd => { l.status = refuse ? 'refused' : 'hidden'; l.reason = fd.get('reason'); const back = refuse && fd.get('refund'); l.creditBack = !!back; done(refuse ? (back ? 'Annonce retirée, crédit restitué' : 'Annonce retirée') : 'Annonce masquée', `${refuse ? 'Annonce retirée' : 'Annonce masquée'} : ${l.title} (${l.reason})${back ? ' · crédit restitué' : ''}`); },
+      onOk: fd => { const reason = fd.get('reason'); const back = !!(refuse && fd.get('refund') && !l.demo); window.act('admin_set_listing', { p_id: l.id, p_status: refuse ? 'refused' : 'hidden', p_reason: reason, p_restore: back }, refuse ? (back ? 'Annonce retirée, crédit restitué' : 'Annonce retirée') : 'Annonce masquée', `${refuse ? 'Annonce retirée' : 'Annonce masquée'} : ${l.title} (${reason})${back ? ' · crédit restitué' : ''}`); },
     });
   }
   if (act === 'free') {
@@ -409,7 +385,7 @@ function listingAction(l, act) {
         done('Annonce remise disponible', `Annonce remise disponible : ${l.title}`);
       } });
   }
-  if (act === 'republish') { l.status = 'published'; l.reason = null; return done('Annonce remise en ligne', `Annonce remise en ligne : ${l.title}`); }
+  if (act === 'republish') return window.act('admin_set_listing', { p_id: l.id, p_status: 'published' }, 'Annonce remise en ligne', `Annonce remise en ligne : ${l.title}`);
 }
 
 /* ---- Utilisateurs ---- */
@@ -465,13 +441,13 @@ function openUser(id) {
   openPanel('Utilisateur', body, foot);
   $$('[data-u]', panel).forEach(b => b.addEventListener('click', () => {
     const a = b.dataset.u;
-    const done = (msg, log) => { logAction(log); save(); openUser(id); render(); toast(msg); };
-    if (a === 'verify') { u.id_status = 'verified'; done('Identité validée : badge « Profil vérifié » ajouté', `Identité validée : ${u.name}`); }
-    if (a === 'reject') { u.id_status = 'none'; done('Pièce refusée, l’utilisateur sera invité à la renvoyer', `Pièce refusée : ${u.name}`); }
-    if (a === 'unsuspend') { u.suspended = false; done('Compte réactivé', `Compte réactivé : ${u.name}`); }
+    const upd = (args, msg, log) => act('admin_update_account', { p_tel: u.tel, ...args }, msg, log).then(ok => ok && openUser(id));
+    if (a === 'verify') upd({ p_id_status: 'verified' }, 'Identité validée : badge « Profil vérifié » ajouté', `Identité validée : ${u.name}`);
+    if (a === 'reject') upd({ p_id_status: 'none' }, 'Pièce refusée, l’utilisateur sera invité à la renvoyer', `Pièce refusée : ${u.name}`);
+    if (a === 'unsuspend') upd({ p_suspended: false }, 'Compte réactivé', `Compte réactivé : ${u.name}`);
     if (a === 'suspend') confirmBox({ title: 'Suspendre le compte', danger: true, ok: 'Suspendre',
       body: `<p>${esc(u.name)} ne pourra plus publier ni débloquer de contact. Ses annonces seront masquées.</p>`,
-      onOk: () => { u.suspended = true; DB.listings.filter(l => l.owner === id && l.status === 'published').forEach(l => { l.status = 'hidden'; l.reason = 'Compte suspendu'; }); done('Compte suspendu', `Compte suspendu : ${u.name}`); } });
+      onOk: () => upd({ p_suspended: true }, 'Compte suspendu', `Compte suspendu : ${u.name}`) });
   }));
 }
 
@@ -491,7 +467,7 @@ VIEWS.paiements = () => {
     <table class="tbl tbl--rows"><thead><tr><th>Date</th><th>Référence Wave</th><th>Client</th><th>Service</th><th class="num">Montant (FCFA)</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
     ${rows.slice(0, 80).map(p => `<tr>
       <td>${dFr(p.at)}<small class="block muted">${hFr(p.at)}</small></td>
-      <td class="mono">${p.id}</td>
+      <td class="mono">${p.id}${p.demo ? '<small class="block muted">paiement simulé</small>' : ''}</td>
       <td>${esc(user(p.user).name)}<small class="block muted">${tel(user(p.user).tel)}</small></td>
       <td>${p.label}${p.listing ? `<small class="block muted">${esc(listing(p.listing)?.title || '')}</small>` : ''}</td>
       <td class="num">${fmt(p.amount)}</td>
@@ -510,7 +486,7 @@ function refund(pid, then) {
   confirmBox({
     title: 'Rembourser le paiement', ok: `Rembourser ${fmt(p.amount)} FCFA`, danger: true,
     body: `<p><strong>${fmt(p.amount)} FCFA</strong> seront renvoyés sur le compte Wave de ${esc(user(p.user).name)} (${tel(user(p.user).tel)}).</p><p class="muted">Référence ${p.id} · ${p.label} du ${dFr(p.at, { day: 'numeric', month: 'long' })}.</p>`,
-    onOk: () => { p.status = 'refunded'; logAction(`Remboursement ${fmt(p.amount)} FCFA : ${user(p.user).name} (${p.id})`); save(); render(); toast(`${fmt(p.amount)} FCFA remboursés`); then && then(); },
+    onOk: () => act('admin_refund', { p_payment: p.id }, `${fmt(p.amount)} FCFA marqués remboursés`, `Remboursement ${fmt(p.amount)} FCFA : ${user(p.user).name} (${p.id})`).then(ok => ok && then && then()),
   });
 }
 
@@ -545,7 +521,7 @@ VIEWS.signalements.after = () => {
   $$('[data-r]').forEach(b => b.addEventListener('click', () => {
     const r = DB.reports.find(x => x.id === b.dataset.id); const l = listing(r.listing);
     if (b.dataset.r === 'close') { r.status = 'closed'; logAction(`Signalement classé : ${l?.title}`); save(); render(); toast('Signalement classé'); }
-    if (b.dataset.r === 'hide') { l.status = 'hidden'; l.reason = r.reason; logAction(`Annonce masquée suite à signalement : ${l.title}`); save(); render(); toast('Annonce masquée'); }
+    if (b.dataset.r === 'hide') act('admin_set_listing', { p_id: l.id, p_status: 'hidden', p_reason: r.reason }, 'Annonce masquée', `Annonce masquée suite à signalement : ${l.title}`);
     if (b.dataset.r === 'refund') refund(b.dataset.pay);
     if (b.dataset.r === 'suspend') openUser(l.owner);
   }));
@@ -572,9 +548,9 @@ VIEWS.reglages = () => {
       </div>
     </section>
     <section class="card">
-      <header class="card__head"><h2>Démonstration</h2><p class="muted">Données fictives de ce navigateur</p></header>
-      <p class="muted">Remet les annonces, utilisateurs, paiements et signalements d’exemple à leur état de départ.</p>
-      <button class="btn btn--ghost btn--sm" type="button" id="resetDemo"><i data-lucide="rotate-ccw"></i> Réinitialiser la démo</button>
+      <header class="card__head"><h2>Base de données</h2><p class="muted">Supabase · projet cohabitt</p></header>
+      <p class="muted">Annonces, utilisateurs et paiements viennent de la base. Les paiements restent simulés tant que Wave n’est pas branché.</p>
+      <button class="btn btn--ghost btn--sm" type="button" id="resetDemo"><i data-lucide="rotate-ccw"></i> Recharger les données</button>
     </section>
     <div class="save-bar"><button class="btn btn--dark" type="submit"><i data-lucide="save"></i> Enregistrer les réglages</button></div>
   </form>`;
@@ -589,7 +565,7 @@ VIEWS.reglages.after = () => {
     DB.settings.email = f.email.value.trim(); DB.settings.hours = f.hours.value.trim();
     logAction('Réglages mis à jour'); save(); toast('Réglages enregistrés');
   });
-  $('#resetDemo').addEventListener('click', () => confirmBox({ title: 'Réinitialiser la démo', body: '<p>Toutes les actions faites dans le centre de contrôle seront effacées.</p>', ok: 'Réinitialiser', danger: true, onOk: () => { DB = seed(); save(); render(); toast('Démo réinitialisée'); } }));
+  $('#resetDemo').addEventListener('click', async () => { await load(); render(); toast('Données rechargées'); });
 };
 
 /* ---------- Router ---------- */
@@ -600,6 +576,7 @@ function render() {
   $('#title').textContent = TITLES[v];
   document.title = `${TITLES[v]} — Cohabitt`;
   counts();
+  if (!loaded) { $('#view').innerHTML = `<section class="card"><p class="empty-line">${loadError ? `<i data-lucide="circle-alert"></i> ${loadError}` : '<i data-lucide="refresh-cw"></i> Chargement des données…'}</p></section>`; icons(); return id; }
   $('#view').innerHTML = VIEWS[v]();
   VIEWS[v].after && VIEWS[v].after();
   icons();
@@ -631,6 +608,9 @@ setInterval(() => { if (!COLOC_AUTH.session()) location.replace('connexion-admin
 setInterval(() => { if (!panel.open && !cf.open) render(); }, 60000);
 addEventListener('storage', e => { if (e.key === 'mc_channel_queue' && !panel.open && !cf.open) render(); if (e.key === 'mc_status' && !panel.open && !cf.open) { render(); toast('Statut d’une annonce mis à jour depuis le site', 'refresh-cw'); } });
 
-save();
-const firstId = render();
-if (firstId) { const [view] = location.hash.slice(1).split('/'); view === 'annonces' ? openListing(firstId) : view === 'utilisateurs' && openUser(firstId); }
+render();
+load().then(() => {
+  const firstId = render();
+  if (firstId) { const [view] = location.hash.slice(1).split('/'); view === 'annonces' ? openListing(firstId) : view === 'utilisateurs' && openUser(firstId); }
+});
+setInterval(() => { if (!panel.open && !cf.open && !document.hidden) load().then(render); }, 120000);   // nouvelles annonces et paiements

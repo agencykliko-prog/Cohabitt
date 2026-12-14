@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><base href="http://localhost:5173/"><script>
+sessionStorage.setItem('coloc_admin_session', JSON.stringify({email:'admin@cohabitt.ci',name:'Kouadio D.',initials:'KD',role:'Administrateur',access_token:'x',refresh_token:'y',expires_at:Date.now()+36e5,remember:false,at:Date.now(),until:Date.now()+36e5}));
+window.__calls=[]; const _f=window.fetch; const DUMP={"accounts":[{"tel":"0700000041","role":"cherche","prenom":"Testqa","id_status":"none","suspended":false,"created_at":"2026-12-14T22:01:08Z"}],"listings":[{"id":"riviera-3p","data":{"loyer":300000,"chambres":3,"photos":[{"id":"1665249934445-1de680641f50","room":"Salon"}]},"demo":true,"kind":"coloc","role":null,"title":"Appartement 3 pièces lumineux","until":null,"ville":"Abidjan","reason":null,"status":"published","commune":"Cocody","unlocks":1,"quartier":"Riviera","owner_key":"demo:o-mariam","owner_tel":null,"paid_with":null,"created_at":"2026-12-14T19:59:00Z","credit_back":false},{"id":"riviera-studio","data":{"coloc":false,"loyer":120000,"chambres":1,"occupants":1,"photos":[{"id":"1600210491305-7396500b5b31","room":"Pièce"}]},"demo":true,"kind":"location","role":"proprietaire","title":"Studio meublé à Riviera 3","until":null,"ville":"Abidjan","reason":null,"status":"published","commune":"Cocody","unlocks":0,"quartier":"Riviera 3","owner_key":"demo:o-ines","owner_tel":null,"created_at":"2026-12-14T16:59:00Z","credit_back":false},{"id":"sk-aicha","data":{"loyer":210000,"besoin":2,"budget":70000,"photos":[],"chambres":3},"demo":true,"kind":"recherche","role":"locataire","title":"Étudiante cherche 2 colocataires à Cocody","until":null,"ville":"Abidjan","reason":null,"status":"published","commune":"Cocody","unlocks":0,"quartier":null,"owner_key":"demo:o-aicha","owner_tel":null,"created_at":"2026-12-14T15:59:00Z","credit_back":false},{"id":"u-test","data":{"loyer":95000,"chambres":1,"occupants":1,"coloc":false,"photos":[{"src":"https://nwavbauqfmgliknjowwa.supabase.co/storage/v1/object/public/listing-photos/u-1797285699712/t0.jpg"}]},"demo":false,"kind":"location","role":"proprietaire","title":"Studio test base de données","until":"2027-01-13T22:01:42Z","ville":"Abidjan","reason":"Test","status":"refused","commune":"Cocody","unlocks":0,"quartier":"Angré","owner_key":"tel:0700000041","owner_tel":"0700000041","paid_with":"Pack découverte · 3 annonces","created_at":"2026-12-14T22:01:42Z","credit_back":true}],"payments":[{"id":"WV410280010","tel":"0700000041","demo":true,"label":"Pack découverte · 3 annonces","amount":1000,"status":"paid","product":"own3","created_at":"2026-12-14T22:01:37Z","listing_id":null},{"id":"WV880198296","tel":"0700000041","demo":true,"label":"Pack découverte · 3 contacts","amount":1000,"status":"paid","product":"c3","created_at":"2026-12-14T22:01:11Z","listing_id":"riviera-3p"}]};
+window.fetch=(u,o={})=>{ u=String(u); if(!u.includes('supabase.co')) return _f(u,o); window.__calls.push(u.split('/').pop()+' '+(o.body||''));
+ const J=(b,s=200)=>Promise.resolve(new Response(JSON.stringify(b),{status:s,headers:{'Content-Type':'application/json'}}));
+ if(u.includes('grant_type=refresh_token')) return J({access_token:'x',refresh_token:'y',expires_in:3600});
+ if(u.includes('/rest/v1/admins')) return J([{email:'admin@cohabitt.ci',name:'Kouadio D.',initials:'KD',role:'Administrateur'}]);
+ if(u.includes('admin_dump')) return J(DUMP);
+ if(u.includes('/rpc/admin_')) return J({ok:true});
+ return J({}); };
+</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Centre de contrôle — Cohabitt</title>
+  <meta name="theme-color" content="#1D2E1B">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=62">
+  <link rel="stylesheet" href="admin.css?v=21">
+  <script src="admin-auth.js?v=30"></script>
+  <script>document.documentElement.classList.add('auth-check'); var COLOC_SESSION = COLOC_AUTH.guard(); if (COLOC_SESSION) document.documentElement.classList.remove('auth-check');</script>
+</head>
+<body class="admin">
+
+<a class="skip" href="#view">Aller au contenu</a>
+
+<div class="cc">
+  <!-- ============ BARRE LATÉRALE ============ -->
+  <aside class="cc-side" aria-label="Navigation du centre de contrôle">
+    <a href="index.html" class="cc-side__logo" title="Voir le site"><img src="assets/cohabitt-logo-light.png" alt="Cohabitt" width="149" height="27"></a>
+    <p class="cc-side__label">Centre de contrôle</p>
+    <nav class="cc-nav" id="nav">
+      <a href="#vue" data-view="vue"><i data-lucide="layout-dashboard"></i><span>Vue d’ensemble</span></a>
+      <a href="#annonces" data-view="annonces"><i data-lucide="home"></i><span>Annonces</span><em data-count="annonces"></em></a>
+      <a href="#utilisateurs" data-view="utilisateurs"><i data-lucide="users"></i><span>Utilisateurs</span><em data-count="utilisateurs"></em></a>
+      <a href="#paiements" data-view="paiements"><i data-lucide="wallet"></i><span>Paiements</span></a>
+      <a href="#signalements" data-view="signalements"><i data-lucide="flag"></i><span>Signalements</span><em data-count="signalements"></em></a>
+      <a href="#reglages" data-view="reglages"><i data-lucide="settings-2"></i><span>Réglages</span></a>
+    </nav>
+    <div class="cc-side__foot">
+      <span class="cc-me"><span class="cc-me__av" id="meAv">KD</span><span><strong id="meName">Kouadio D.</strong><small id="meRole">Administrateur</small></span></span>
+      <a href="index.html" class="cc-side__site"><i data-lucide="external-link"></i> Voir le site</a>
+      <button type="button" class="cc-side__out" data-logout><i data-lucide="log-out"></i> Se déconnecter</button>
+    </div>
+  </aside>
+
+  <!-- ============ CONTENU ============ -->
+  <div class="cc-main">
+    <header class="cc-top">
+      <div>
+        <p class="cc-top__crumb" id="crumb">Centre de contrôle</p>
+        <h1 class="cc-top__title" id="title">Vue d’ensemble</h1>
+      </div>
+      <div class="cc-top__right">
+        <span class="cc-demo" title="Les données affichées sont fictives et enregistrées dans ce navigateur."><i data-lucide="flask-conical"></i> Données de démonstration</span>
+        <button type="button" class="btn btn--ghost btn--sm cc-top__out" data-logout aria-label="Se déconnecter"><i data-lucide="log-out"></i><span>Déconnexion</span></button>
+      </div>
+    </header>
+    <main id="view" class="cc-view" tabindex="-1"></main>
+  </div>
+</div>
+
+<!-- Panneau de détail -->
+<dialog class="cc-panel" id="panel" aria-labelledby="panelTitle">
+  <div class="cc-panel__inner">
+    <header class="cc-panel__head">
+      <h2 id="panelTitle">Détail</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+    <div class="cc-panel__body" id="panelBody"></div>
+    <footer class="cc-panel__foot" id="panelFoot"></footer>
+  </div>
+</dialog>
+
+<!-- Confirmation -->
+<dialog class="modal modal--sm" id="confirm" aria-labelledby="cfTitle">
+  <form class="modal__inner" id="cfForm" method="dialog">
+    <header class="modal__head">
+      <div><h2 class="modal__title" id="cfTitle">Confirmer</h2></div>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+    <div class="modal__body" id="cfBody"></div>
+    <footer class="modal__foot">
+      <button class="btn btn--ghost" type="button" data-close>Annuler</button>
+      <button class="btn btn--dark" type="submit" id="cfOk">Confirmer</button>
+    </footer>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/icons.js?v=1"></script>
+<script src="admin.js?v=30"></script>
+</body>
+</html>

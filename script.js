@@ -14,7 +14,7 @@ const fmt = n => new Intl.NumberFormat('fr-FR').format(Math.round(n)).replace(/�
 const icons = () => window.lucide && lucide.createIcons();
 const wa = text => `https://wa.me/${COHABITT_WHATSAPP}?text=${encodeURIComponent(text)}`;
 const photo = (id, w = 900, h = 675) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&h=${h}&q=72`;
-const src = (p, w, h) => p.src || photo(p.id, w, h);
+const src = (p, w, h) => (w <= 400 && p.thumb) || p.src || photo(p.id, w, h);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ==========================================================
@@ -46,6 +46,34 @@ const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
+
+/* ---------- Base de données Supabase ----------
+   Les annonces, comptes, crédits, paiements et contacts débloqués sont enregistrés côté serveur.
+   Le site ne lit que les annonces en ligne ; toute écriture passe par des fonctions serveur
+   qui appliquent les règles (crédit disponible, un annonceur ne se paie qu'une fois…).
+   La clé ci-dessous est publique par conception. */
+const SB_URL = 'https://nwavbauqfmgliknjowwa.supabase.co';
+const SB_KEY = 'sb_publishable_1e2GYZmpcWHUfJ6iBwFpUg_jjosKYhF';
+const SB_ERR = {
+  no_credit: 'Plus de crédit disponible.', no_account: 'Compte introuvable : reconnectez-vous.', suspended: 'Ce compte est suspendu. Contactez le service client.',
+  not_owner: 'Cette annonce n’est pas rattachée à cet appareil.', not_found: 'Cette annonce n’est plus en ligne.', bad_tel: 'Numéro WhatsApp invalide.',
+  too_big: 'Annonce trop volumineuse : retirez des photos.', network: 'Connexion impossible. Vérifiez votre réseau et réessayez.',
+};
+const sbError = e => SB_ERR[e && e.code] || 'Une erreur est survenue. Réessayez dans un instant.';
+async function sbFetch(path, opt = {}) {
+  let r;
+  try { r = await fetch(SB_URL + path, { ...opt, headers: { apikey: SB_KEY, ...(opt.headers || {}) } }); }
+  catch { throw Object.assign(new Error('network'), { code: 'network' }); }
+  const data = await r.json().catch(() => null);
+  if (!r.ok) { const m = (data && (data.message || data.error)) || ''; throw Object.assign(new Error(m), { code: (m.match(/^[a-z_]+$/) || [m])[0] }); }
+  return data;
+}
+const rpc = (fn, args = {}) => sbFetch(`/rest/v1/rpc/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+function uploadPhoto(path, blob) {
+  return sbFetch(`/storage/v1/object/listing-photos/${path}`, { method: 'POST', headers: { 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'false' }, body: blob })
+    .then(() => `${SB_URL}/storage/v1/object/public/listing-photos/${path}`);
+}
+const newToken = () => (crypto.randomUUID ? crypto.randomUUID() + crypto.randomUUID() : String(Math.random()).slice(2) + Date.now() + String(Math.random()).slice(2)).replace(/-/g, '');
 
 /* ---------- Toast ---------- */
 const toastEl = $('#toast');
@@ -541,23 +569,35 @@ grid.addEventListener('click', e => { const b = e.target.closest('[data-open]');
 
 /* ---------- Portefeuille : crédits d'annonces et de contacts, par numéro ---------- */
 const EMPTY_WALLET = { own: 0, ownUntil: 0, sk: 0, contacts: 0, weekUntil: 0 };
-const wallet = (tel = (account() || {}).tel) => ({ ...EMPTY_WALLET, ...((store.get('mc_wallet', {}) || {})[tel] || {}) });
-function saveWallet(tel, w) { const all = store.get('mc_wallet', {}) || {}; all[tel] = w; store.set('mc_wallet', all); }
-function addOffer(tel, group, o) {
-  const w = wallet(tel);
-  const f = { own: ['own', 'ownUntil'], sk: ['sk', null], contact: ['contacts', 'weekUntil'] }[group];
-  if (o.days) w[f[1]] = Math.max(Date.now(), w[f[1]]) + o.days * 864e5;
-  else w[f[0]] += o.credits;
-  saveWallet(tel, w);
-}
+// Solde tenu par le serveur ; copie locale pour l'affichage, mise à jour à chaque réponse
+let WALLET = { tel: null, ...EMPTY_WALLET };
+const wallet = (tel = (account() || {}).tel) => (tel && WALLET.tel === tel ? { ...EMPTY_WALLET, ...WALLET } : { ...EMPTY_WALLET });
+function setWallet(tel, w) { if (w) WALLET = { tel, ...EMPTY_WALLET, ...w }; if (typeof accDlg !== 'undefined' && accDlg.open) renderAccount(); }
 const dateFr = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 const plural2 = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
 /* ---------- Contacts : un annonceur débloqué ne se paie jamais deux fois ---------- */
-const unlocked = new Set(store.get('mc_unlocked', []));
-const unlockedOwners = new Set(store.get('mc_unlocked_owners', []));
-const ownerKey = l => l.tel || l.owner || l.id;
-const isUnlocked = l => unlocked.has(l.id) || unlockedOwners.has(ownerKey(l)) || !!(l.tel && (account() || {}).tel === l.tel);
+const unlocked = new Set();
+const isUnlocked = l => unlocked.has(l.id);
+function applyUnlocks(list) {
+  (list || []).forEach(u => {
+    unlocked.add(u.id);
+    const l = LISTINGS.find(x => x.id === u.id);
+    if (l && u.tel) { l.tel = u.tel; if (u.contact) l.contact = u.contact; }
+  });
+}
+// Compte, crédits et contacts débloqués du numéro connecté
+async function syncAccount() {
+  const acc = account();
+  if (!acc) return;
+  try {
+    const [a, list] = await Promise.all([rpc('account_upsert', { p_tel: acc.tel }), rpc('my_unlocks', { p_tel: acc.tel })]);
+    if (!a) { store.set('mc_account', null); renderAccountBtn(); return; }
+    setWallet(acc.tel, a.wallet);
+    applyUnlocks(list);
+    if (sheet.open && cur) renderContact();
+  } catch {}
+}
 function contactState() {
   const w = wallet();
   if (w.weekUntil > Date.now()) return { week: w.weekUntil };
@@ -594,17 +634,26 @@ function renderContact() {
     : `Bonjour, je souhaite visiter « ${l.title} » (${lieuCourt(l)}, annonce Cohabitt). Quand est-ce possible ?`);
   $('#visitWa').innerHTML = isSeek(l) ? '<i data-lucide="coffee"></i> Proposer une rencontre' : '<i data-lucide="calendar-check"></i> Demander une visite';
 }
-function unlockContact(l) {
+async function unlockContact(l) {
   const tel = account().tel;
-  const w = wallet(tel);
-  const week = w.weekUntil > Date.now();
-  if (!week) { w.contacts -= 1; saveWallet(tel, w); }
-  unlocked.add(l.id); unlockedOwners.add(ownerKey(l));
-  store.set('mc_unlocked', [...unlocked]);
-  store.set('mc_unlocked_owners', [...unlockedOwners]);
+  const btn = $('#visitBtn');
+  btn.disabled = true;
+  let res;
+  try { res = await rpc('unlock_contact', { p_tel: tel, p_listing: l.id }); }
+  catch (e) {
+    btn.disabled = false;
+    if (e.code === 'no_credit') { setWallet(tel, { ...wallet(tel), contacts: 0, weekUntil: 0 }); return btn.click(); }
+    return toast(sbError(e), 'triangle-alert');
+  }
+  btn.disabled = false;
+  setWallet(tel, res.wallet);
+  if (res.tel) { l.tel = res.tel; if (res.contact) l.contact = res.contact; }
+  unlocked.add(l.id);
+  rpc('my_unlocks', { p_tel: tel }).then(applyUnlocks).catch(() => {});   // les autres annonces du même annonceur
   renderContact();
   icons();
-  toast(week ? 'Contact débloqué, inclus dans votre pass semaine.'
+  const w = res.wallet;
+  toast(!res.charged ? (w.weekUntil > Date.now() ? 'Contact débloqué, inclus dans votre pass semaine.' : 'Contact débloqué, sans frais : annonceur déjà débloqué.')
     : w.contacts ? `Contact débloqué. Il vous reste ${plural2(w.contacts, 'contact')}.` : 'Contact débloqué. C’était votre dernier contact.', 'key-round');
   $('#sContact').scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
 }
@@ -622,7 +671,8 @@ $('#visitBtn').addEventListener('click', () => {
     lead: `Pour « ${l.title} ». Vous ne paierez plus jamais pour cet annonceur.`,
     offers: OFFERS.contact,
     tel: account().tel,
-    onSuccess: o => { addOffer(account().tel, 'contact', o); unlockContact(l); },
+    listing: l.id,
+    onSuccess: () => unlockContact(l),
   });
 });
 
@@ -692,11 +742,15 @@ $('#payForm').addEventListener('submit', e => {
   $('#payWaitAmount').textContent = `${fmt(offer.amount)} F`;
   $('#payWaitTel').textContent = `+225 ${tel.value}`;
   payView('wait');
-  // TODO : remplacer par l'appel à votre serveur (API Wave Checkout) puis attendre la confirmation de Wave.
-  setTimeout(() => {
+  // Paiement simulé : le serveur enregistre le paiement et crédite le compte.
+  // Avec Wave : ouvrir Wave Checkout, et c'est le webhook de confirmation qui créditera le compte.
+  const ctx = payCtx;
+  const started = Date.now();
+  rpc('buy_offer', { p_tel: ctx.tel, p_offer: offer.key, p_listing: ctx.listing || null }).then(res => new Promise(ok => setTimeout(() => ok(res), Math.max(0, (PAYMENT_DEMO ? 1900 : 0) - (Date.now() - started))))).then(res => {
     if (!payCtx || !payDlg.open) return;
+    setWallet(ctx.tel, res.wallet);
     $('#payOkAmount').textContent = `${offer.label} · ${fmt(offer.amount)} F`;
-    $('#payOkRef').textContent = `Référence ${'WV' + Math.floor(1e8 + Math.random() * 9e8)}`;
+    $('#payOkRef').textContent = `Référence ${res.payment}`;
     payView('ok');
     payDlg.classList.add('is-done');
     confetti();
@@ -706,7 +760,11 @@ $('#payForm').addEventListener('submit', e => {
       payCtx = null;
       if (done) done(offer);
     }, reduceMotion ? 900 : 2100);
-  }, PAYMENT_DEMO ? 1900 : 0);
+  }).catch(e => {
+    if (!payDlg.open) return;
+    payView('form');
+    $('#payErr').textContent = `Paiement non enregistré. ${sbError(e)}`;
+  });
 });
 payDlg.addEventListener('close', () => { if (!payDlg.classList.contains('is-done')) payCtx = null; });
 payDlg.addEventListener('cancel', e => { if (!$('[data-pay="form"]', payDlg).hidden) return; e.preventDefault(); });
@@ -721,57 +779,31 @@ const formTel = () => (account() || {}).tel || digits(pubForm.tel.value);
 const isOwner = () => pubForm.role.value === 'proprietaire';
 const groupOf = role => role === 'proprietaire' ? 'own' : 'sk';
 const canPublish = (tel, group) => { const w = wallet(tel); return group === 'own' ? w.ownUntil > Date.now() || w.own > 0 : w.sk > 0; };
-function consumeCredit(tel, group) {
-  const w = wallet(tel);
-  if (group === 'own' && w.ownUntil > Date.now()) return;   // pack professionnel : illimité
-  w[group] = Math.max(0, w[group] - 1);
-  saveWallet(tel, w);
-}
 let pubPhotos = [];   // { blob, url } : photos réduites, prêtes à être publiées
 let pubBusy = 0;      // photos en cours de préparation
 let pubDirty = false;
 
-/* Photos des annonces : IndexedDB (le stockage local du navigateur est limité à ~5 Mo) */
-const photoDB = (() => {
-  let dbp = null;
-  const open = () => dbp || (dbp = new Promise((res, rej) => {
-    if (!('indexedDB' in window)) return rej(new Error('no idb'));
-    const r = indexedDB.open('coloc', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('photos');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  }));
-  const run = (mode, fn) => open().then(db => new Promise((res, rej) => {
-    const t = db.transaction('photos', mode);
-    const req = fn(t.objectStore('photos'));
-    t.oncomplete = () => res(req && req.result);
-    t.onerror = t.onabort = () => rej(t.error);
-  }));
-  return {
-    put: (k, v) => run('readwrite', st => st.put(v, k)),
-    get: k => run('readonly', st => st.get(k)),
-    del: k => run('readwrite', st => st.delete(k)),
-  };
-})();
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-
-/* Annonces publiées depuis ce navigateur : conservées après rechargement */
-const savedListings = () => store.get('mc_listings', []) || [];
-function saveListing(l) {
-  const lite = { ...l, photos: l.photos.map(p => (p.src && p.src.startsWith('data:') ? p : { room: p.room })) };
-  store.set('mc_listings', [lite, ...savedListings().filter(x => x.id !== l.id)].slice(0, 40));
+/* Annonces publiées par les utilisateurs : chargées depuis la base, photos sur Supabase Storage.
+   Les annonces d'exemple restent dans le code (affichage immédiat) ; la base décide si elles sont en ligne. */
+const fromRow = r => {
+  const at = Date.parse(r.created_at);
+  return { ...r.data, id: r.id, kind: r.kind, role: r.role || r.data.role, title: r.title, ville: r.ville, commune: r.commune || '', quartier: r.quartier || '',
+    user: !r.demo, at, until: r.until ? Date.parse(r.until) : 0, age: Math.max(0, Math.floor((Date.now() - at) / 36e5)), photos: r.data.photos || [], near: r.data.near || [], tags: r.data.tags || [] };
+};
+async function loadListings() {
+  let rows;
+  try { rows = await sbFetch('/rest/v1/listings?select=id,kind,role,title,ville,commune,quartier,data,demo,created_at,until&order=created_at.desc&limit=500'); }
+  catch { return; }                                           // hors ligne : on garde les annonces d'exemple
+  const live = new Set(rows.map(r => r.id));
+  for (let i = LISTINGS.length - 1; i >= 0; i--) if (!LISTINGS[i].user && !live.has(LISTINGS[i].id)) LISTINGS.splice(i, 1);   // masquées par la modération
+  rows.filter(r => !r.demo && !LISTINGS.some(l => l.id === r.id)).reverse().forEach(r => LISTINGS.unshift(fromRow(r)));
+  await syncAccount();
+  render();
+  $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
+  const h = location.hash.slice(1);
+  if (h && LISTINGS.some(l => l.id === h) && !sheet.open) openSheet(h);
 }
-savedListings().forEach(l => {
-  l.age = Math.max(0, Math.floor((Date.now() - l.at) / 36e5));
-  const needs = l.photos.some(p => !p.src);
-  if (needs) l.photos = l.photos.map(p => ({ room: p.room, src: p.src || BLANK }));
-  LISTINGS.unshift(l);
-  if (needs) photoDB.get(l.id).then(blobs => {
-    if (!blobs || !blobs.length) return;
-    l.photos = blobs.map((b, i) => ({ room: (l.photos[i] || {}).room || `Photo ${i + 1}`, src: URL.createObjectURL(b) }));
-    render();
-  }).catch(() => {});
-});
+loadListings();
 $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
 
 function creditNote() {
@@ -1012,7 +1044,7 @@ function validate() {
   return !what.length;
 }
 
-function publishNow() {
+async function publishNow(fresh = false) {
   const f = pubForm;
   const own = isOwner();
   const acc = account();
@@ -1024,7 +1056,7 @@ function publishNow() {
     ville: f.ville.value, commune: f.commune.value, quartier: f.quartier.value.trim(), age: 0,
     desc: f.desc.value.trim() || 'Pas encore de description.',
     near: [], tel, contact: `${prenom} · ${own ? 'propriétaire' : 'cherche des colocataires'}`,
-    photos: pubPhotos.map((p, i) => ({ room: `Photo ${i + 1}`, src: URL.createObjectURL(p.blob) })),
+    photos: [],
   };
   if (own) {
     const type = f.type.value;
@@ -1045,14 +1077,29 @@ function publishNow() {
       habits: $$('input[name=habits]:checked', f).map(c => c.value), genre: f.genre.value, tags: [],
     });
   }
-  const isNew = !acc;
-  if (isNew) setAccount({ prenom, tel, role: f.role.value, since: at });
+  const isNew = fresh;
   store.set('mc_tel', tel.replace(/(\d{2})(?=\d)/g, '$1 '));
-  consumeCredit(tel, groupOf(l.role));          // décompte uniquement à la publication
-  saveListing(l);
-  if (pubPhotos.length) photoDB.put(l.id, pubPhotos.map(p => p.blob)).catch(() => toast('Photos non enregistrées sur cet appareil : elles disparaîtront au rechargement.', 'triangle-alert'));
+  const submit = $('#pubForm [type=submit]');
+  submit.disabled = true; submit.classList.add('is-loading');
+  const token = newToken();
+  try {
+    // 1. photos vers le stockage (photo + miniature), 2. publication : le serveur vérifie et décompte le crédit
+    l.photos = await Promise.all(pubPhotos.map(async (p, i) => {
+      const [full, thumb] = await Promise.all([uploadPhoto(`${l.id}/${i}.jpg`, p.blob), uploadPhoto(`${l.id}/t${i}.jpg`, p.thumb || p.blob)]);
+      return { room: `Photo ${i + 1}`, src: full, thumb };
+    }));
+    const { tel: _t, contact: _c, user: _u, age: _a, at: _at, until: _un, ...payload } = l;
+    const res = await rpc('publish_listing', { p_tel: tel, p_listing: { ...payload, id: l.id, contact: l.contact }, p_token: token });
+    l.until = res.until;
+    setWallet(tel, res.wallet);
+  } catch (e) {
+    submit.disabled = false; submit.classList.remove('is-loading');
+    $('#pubErr').textContent = `Annonce non publiée. ${sbError(e)}`;
+    return;
+  }
+  submit.disabled = false; submit.classList.remove('is-loading');
   const mine = store.get('mc_my', []);
-  mine.unshift({ id: l.id, title: l.title, lieu: lieuCourt(l), kind: l.kind, role: l.role, at, until: l.until });
+  mine.unshift({ id: l.id, token, tel, title: l.title, lieu: lieuCourt(l), kind: l.kind, role: l.role, at, until: l.until });
   store.set('mc_my', mine.slice(0, 50));
   pubPhotos = [];
   pubDirty = false;
@@ -1075,14 +1122,19 @@ pubForm.addEventListener('submit', e => {
   if (!validate()) return;
   const tel = formTel();
   const group = groupOf(pubForm.role.value);
-  const go = () => {
-    if (canPublish(tel, group)) return publishNow();
+  const go = async () => {
+    const fresh = !account();
+    if (fresh) {                       // inscription gratuite au moment de la première publication
+      try { await signIn(tel, pubForm.prenom.value.trim(), pubForm.role.value); }
+      catch (e) { $('#pubErr').textContent = sbError(e); return; }
+    }
+    if (canPublish(tel, group)) return publishNow(fresh);
     pay({
       title: 'Choisissez votre pack',
       lead: 'En ligne dès le paiement. Les crédits restants sont gardés sur votre compte.',
       offers: OFFERS[group],
       tel,
-      onSuccess: o => { addOffer(tel, group, o); publishNow(); },
+      onSuccess: () => publishNow(fresh),
     });
   };
   return isVerified(tel) ? go() : verifyPhone(tel, go, () => { pubForm.tel.focus(); pubForm.tel.select(); });
@@ -1094,25 +1146,29 @@ function renewListing(id) {
   const m = store.get('mc_my', []).find(x => x.id === id);
   if (!m) return;
   const group = groupOf(m.role || (m.kind === 'recherche' ? 'locataire' : 'proprietaire'));
-  const apply = () => {
-    consumeCredit(tel, group);
-    const until = Date.now() + LISTING_DAYS * 864e5;
+  const apply = async () => {
+    let res;
+    try { res = await rpc('renew_listing', { p_id: id, p_token: m.token }); }
+    catch (e) { return toast(sbError(e), 'triangle-alert'); }
+    setWallet(tel, res.wallet);
+    const until = res.until;
     store.set('mc_my', store.get('mc_my', []).map(x => x.id === id ? { ...x, until } : x));
-    const saved = savedListings().find(x => x.id === id);
-    if (saved) saveListing({ ...saved, until });
     const live = LISTINGS.find(x => x.id === id);
-    if (live) live.until = until;
+    if (live) live.until = until; else loadListings();
     render();
     if (accDlg.open) renderAccount();
     toast(`Annonce renouvelée jusqu’au ${dateFr(until)}`, 'refresh-cw');
   };
   if (canPublish(tel, group)) return apply();
-  pay({ title: 'Renouveler l’annonce', lead: `« ${m.title} » repart pour 30 jours.`, offers: OFFERS[group], tel, onSuccess: o => { addOffer(tel, group, o); apply(); } });
+  pay({ title: 'Renouveler l’annonce', lead: `« ${m.title} » repart pour 30 jours.`, offers: OFFERS[group], tel, onSuccess: () => apply() });
 }
-function deleteListing(id) {
-  photoDB.del(id).catch(() => {});
+async function deleteListing(id) {
+  const m = store.get('mc_my', []).find(x => x.id === id);
+  if (m && m.token) {
+    try { await rpc('delete_listing', { p_id: id, p_token: m.token }); }
+    catch (e) { if (e.code !== 'not_owner') return toast(sbError(e), 'triangle-alert'); }
+  }
   store.set('mc_my', store.get('mc_my', []).filter(x => x.id !== id));
-  store.set('mc_listings', savedListings().filter(x => x.id !== id));
   const i = LISTINGS.findIndex(x => x.id === id);
   if (i > -1) LISTINGS.splice(i, 1);
   render();
@@ -1354,13 +1410,21 @@ helpDlg.addEventListener('click', e => { if (e.target === helpDlg) helpDlg.close
 /* ---------- Compte : inscription gratuite (prénom + WhatsApp + code à 6 chiffres) ---------- */
 const accDlg = $('#account');
 $('#tabHelp').appendChild(helpHTML());
-const users = () => store.get('mc_users', []);
 function setAccount(a) {
   const prev = account();
-  if (!prev || prev.tel !== a.tel) store.set('mc_my', []);
-  store.set('mc_account', a);
-  store.set('mc_users', [...users().filter(u => u.tel !== a.tel), a]);
+  if (!prev || prev.tel !== a.tel) { store.set('mc_my', (store.get('mc_my', []) || []).filter(m => m.tel === a.tel)); unlocked.clear(); }
+  const { wallet: w, ...acc } = a;
+  store.set('mc_account', acc);
+  if (w) setWallet(acc.tel, w);
   renderAccountBtn();
+}
+// Crée le compte (prénom fourni) ou retrouve celui du numéro ; renvoie null si aucun compte
+async function signIn(tel, prenom, role) {
+  const a = await rpc('account_upsert', { p_tel: tel, p_prenom: prenom || null, p_role: role || null });
+  if (!a) return null;
+  setAccount(a);
+  rpc('my_unlocks', { p_tel: tel }).then(applyUnlocks).catch(() => {});
+  return a;
 }
 function renderAccountBtn() {
   const acc = account();
@@ -1417,11 +1481,11 @@ suForm.addEventListener('submit', e => {
   $$('.is-invalid', suForm).forEach(x => x.classList.remove('is-invalid'));
   if (suMode === 'new' && prenom.length < 2) return err('Indiquez votre prénom.', suForm.suPrenom);
   if (tel.length !== 10) return err('Entrez votre numéro WhatsApp à 10 chiffres.', suForm.suTel);
-  const known = users().find(u => u.tel === tel);
-  if (suMode === 'login' && !known) { suSet('new'); $('#suErr').textContent = 'Aucun compte avec ce numéro. Créez-le, c’est gratuit.'; suForm.suPrenom.focus(); return; }
-  const finish = () => {
-    const acc = suMode === 'new' ? { prenom, tel, role: suForm.suRole.value, since: known ? known.since : Date.now() } : known;
-    setAccount(acc);
+  const finish = async () => {
+    let acc;
+    try { acc = await signIn(tel, suMode === 'new' ? prenom : null, suMode === 'new' ? suForm.suRole.value : null); }
+    catch (e) { $('#suErr').textContent = sbError(e); return; }
+    if (!acc) { suSet('new'); $('#suErr').textContent = 'Aucun compte avec ce numéro. Créez-le, c’est gratuit.'; suForm.suPrenom.focus(); return; }
     store.set('mc_tel', suForm.suTel.value);
     suDlg.close();
     toast(suMode === 'new' ? `Bienvenue ${acc.prenom} ! Votre compte gratuit est créé.` : `Bon retour ${acc.prenom} !`, 'user-round-check');
@@ -1496,7 +1560,8 @@ accDlg.addEventListener('click', e => {
 });
 $('#logout').addEventListener('click', () => {
   store.set('mc_account', null);
-  store.set('mc_my', []);
+  WALLET = { tel: null, ...EMPTY_WALLET };
+  unlocked.clear();
   accDlg.close();
   renderAccountBtn();
   toast('Vous êtes déconnecté.');
