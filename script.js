@@ -1793,6 +1793,48 @@ function renderAccount() {
     : `<div class="empty-state"><i data-lucide="key-round"></i><p>Les contacts que vous débloquez apparaissent ici. Un annonceur ne se paie qu’une fois.</p></div>`;
   $$('[data-publish]', accDlg).forEach(b => b.onclick = () => { accDlg.close(); openPublish(); });
   icons();
+  renderPendingReviews();
+}
+
+/* ---------- Avis : après une location conclue, le locataire note l'annonceur ---------- */
+const stars = (n, cls = 'stars') => `<span class="${cls}" aria-label="${n} sur 5">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= Math.round(n) ? 'is-on' : ''}" aria-hidden="true">★</i>`).join('')}</span>`;
+const noteFr = n => String(n).replace('.', ',');
+let pendingReviews = [];
+async function renderPendingReviews() {
+  if (!sid()) return;
+  try { pendingReviews = (await rpc('reviews_pending', { p_session: sid() })) || []; } catch { return; }
+  $('#tContacts').classList.toggle('has-dot', pendingReviews.length > 0);
+  const box = $('#tabContacts');
+  $('.rv-pending', box)?.remove();
+  if (!pendingReviews.length) return;
+  box.insertAdjacentHTML('afterbegin', `<section class="rv-pending">${pendingReviews.map(r => `
+    <form class="rv-form" data-resa="${r.resa}">
+      <p class="rv-form__h"><i data-lucide="star"></i> Votre avis sur ${esc(r.annonceur || 'l’annonceur')}</p>
+      <p class="rv-form__sub">${esc(r.title)} · ${esc(r.lieu || '')}</p>
+      <fieldset class="rv-stars"><legend class="sr-only">Votre note</legend>
+        ${[5, 4, 3, 2, 1].map(k => `<input type="radio" name="rating" id="rv-${r.resa}-${k}" value="${k}"><label for="rv-${r.resa}-${k}" title="${k} sur 5">★</label>`).join('')}
+      </fieldset>
+      <textarea name="text" maxlength="500" rows="3" placeholder="Accueil, état du logement, respect de l’accord… (facultatif)"></textarea>
+      <p class="form-msg is-error" data-err></p>
+      <button class="btn btn--dark btn--sm" type="submit">Publier mon avis</button>
+      <p class="rv-form__fine">Votre avis est public, signé de l’initiale de votre prénom. Il compte dans le score de confiance de l’annonceur.</p>
+    </form>`).join('')}</section>`);
+  $$('.rv-form', box).forEach(f => f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('[data-err]', f), btn = $('button[type=submit]', f), rating = +(f.rating.value || 0);
+    if (!rating) { err.textContent = 'Choisissez une note de 1 à 5 étoiles.'; return; }
+    btn.disabled = true; err.textContent = '';
+    try {
+      await rpc('review_submit', { p_session: sid(), p_resa: f.dataset.resa, p_rating: rating, p_text: f.text.value });
+      toast('Merci, votre avis est publié', 'star');
+      renderPendingReviews(); loadScores().then(render);
+    } catch (x) {
+      btn.disabled = false;
+      const code = String(x.message || '').split(':')[0];
+      err.textContent = { already_reviewed: 'Vous avez déjà donné votre avis sur cette location.', not_allowed: 'Seul le locataire d’une location conclue peut donner son avis.' }[code] || sbError(x);
+    }
+  }));
+  icons();
 }
 // Renouveler une annonce expirée ; supprimer demande une confirmation (pas de remboursement)
 accDlg.addEventListener('click', e => {
@@ -2076,6 +2118,17 @@ const MISSING = {
 const VERIF_FN = `${SB_URL}/functions/v1/verif-docs`;
 
 /* ---------- Fiche : niveau de confiance et règles de cohabitation ---------- */
+// Derniers avis publics de l'annonceur (chargés à l'ouverture de la fiche)
+async function loadReviews(l) {
+  const sc = SCORES[l.id] || {};
+  if (!sc.reviews) return;
+  let d; try { d = await rpc('reviews_for', { p_listing: l.id }); } catch { return; }
+  const box = $('#sReviews');
+  if (!box || cur !== l || !d || !(d.items || []).length) return;
+  box.innerHTML = `<h4 class="trust__sub">Avis des locataires ${stars(d.avg)} <small>${noteFr(d.avg)}/5 · ${d.count} avis</small></h4>
+    <ul>${d.items.map(r => `<li>${stars(r.rating, 'stars stars--sm')}<p>${r.text ? esc(r.text) : '<em>Sans commentaire</em>'}</p><small>${esc(r.author)} · ${new Date(r.at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</small></li>`).join('')}</ul>`;
+  box.hidden = false;
+}
 function renderTrust(l) {
   const box = $('#sTrust'), rb = $('#sRules');
   if (isSeek(l)) { box.hidden = rb.hidden = true; return; }
@@ -2101,10 +2154,14 @@ function renderTrust(l) {
         <div><dt>Annonces publiées</dt><dd>${sc.published || 0}</dd></div>
         <div><dt>Locations conclues</dt><dd>${sc.rented || 0}</dd></div>
         <div><dt>Taux d’annulation</dt><dd>${sc.cancel_rate == null ? '—' : `${sc.cancel_rate} %`}</dd></div>
-      </dl>` : ''}
+        <div><dt>Note des locataires</dt><dd>${sc.reviews ? `${noteFr(sc.rating)}/5 <small>· ${sc.reviews} avis</small>` : '<small>Pas encore d’avis</small>'}</dd></div>
+        <div><dt>Répond aux demandes</dt><dd>${sc.reply_hours == null ? '<small>Pas encore mesuré</small>' : sc.reply_hours < 1 ? 'en moins d’1 h' : sc.reply_hours < 48 ? `en ${Math.round(sc.reply_hours)} h` : `en ${Math.round(sc.reply_hours / 24)} j`}</dd></div>
+      </dl>
+      <div class="rv-list" id="sReviews" hidden></div>` : ''}
       <p class="trust__note">Aucune location ne peut être conclue sur Cohabitt avant ${l.kind === 'coloc' ? 'la vérification du droit d’occuper' : 'la vérification du titre ou du mandat et du logement'}. <a href="guide.html#score" target="_blank">Comment est calculé le score&nbsp;?</a></p>`;
   }
   box.hidden = false;
+  if (l.user) loadReviews(l);
   const r = l.rules;
   if (l.kind === 'coloc' && r) {
     rb.innerHTML = `<h3 class="info__h" id="rulesTitle">Règles de cohabitation</h3>

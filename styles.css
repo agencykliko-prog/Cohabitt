@@ -1821,3 +1821,34 @@ body { background: var(--paper); }
 #sTrust .trust__head { align-items: center; }
 #sTrust .trust__note { display: block; }
 #sTrust .trust__sub { text-align: left; }
+
+/* ---------- Avis des locataires ---------- */
+.stars { display: inline-flex; gap: 1px; color: rgba(29, 46, 27, .2); font-size: .95rem; line-height: 1; vertical-align: -1px; }
+.stars i { font-style: normal; }
+.stars i.is-on { color: #C98A06; }
+.stars--sm { font-size: .8125rem; }
+.rv-list { margin-top: .25rem; }
+.rv-list .trust__sub { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.rv-list .trust__sub small { font-weight: 600; color: var(--forest-70); }
+.rv-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.rv-list li { padding: .65rem .75rem; border-radius: 10px; background: rgba(29, 46, 27, .045); }
+.rv-list li p { margin: .3rem 0 .2rem; font-size: .9rem; line-height: 1.5; color: var(--forest); }
+.rv-list li small { font-size: .75rem; color: var(--forest-70); }
+.trust__stats dd small { font-size: .75rem; font-weight: 600; color: var(--forest-70); }
+.rv-pending { display: grid; gap: .75rem; margin-bottom: 1rem; }
+.rv-form { display: grid; gap: .5rem; padding: 1rem; border-radius: 14px; background: var(--tint, #EAF0D2); }
+.rv-form__h { display: flex; align-items: center; gap: .4rem; margin: 0; font-weight: 700; color: var(--forest); }
+.rv-form__h svg { width: 18px; height: 18px; color: #C98A06; }
+.rv-form__sub, .rv-form__fine { margin: 0; font-size: .8125rem; color: var(--forest-70); }
+.rv-form textarea { width: 100%; font: inherit; font-size: .9375rem; padding: .6rem .7rem; border-radius: 10px; border: 1.5px solid rgba(29, 46, 27, .18); background: var(--paper); resize: vertical; }
+.rv-form .form-msg:empty { display: none; }
+.rv-form .btn { justify-self: start; }
+.rv-stars { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; gap: .15rem; margin: 0; padding: 0; border: 0; }
+.rv-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rv-stars label { font-size: 2rem; line-height: 1; color: rgba(29, 46, 27, .22); cursor: pointer; padding: .1rem; transition: color .15s; }
+.rv-stars input:checked ~ label, .rv-stars label:hover, .rv-stars label:hover ~ label { color: #C98A06; }
+.rv-stars input:focus-visible + label { outline: 2px solid var(--forest); outline-offset: 2px; border-radius: 4px; }
+.tabs [role=tab].has-dot { position: relative; }
+.tabs [role=tab].has-dot::after { content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #C98A06; }
+#sTrust .rv-list li { display: block; }
+#sTrust .rv-list li > .stars { display: inline-flex; }

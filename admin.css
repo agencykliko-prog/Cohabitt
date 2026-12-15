@@ -367,3 +367,7 @@ body.auth { min-height: 100vh; }
 .report__prio { color: #B42318; font-weight: 700; }
 .report__rule { display: flex; gap: .5rem; margin: 0; padding: .6rem .75rem; border-radius: 10px; background: #FDF2F0; color: #7A1F14; font-size: .8125rem; line-height: 1.45; }
 .report__rule svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.av-rule { display: flex; gap: .5rem; align-items: flex-start; margin: 0 0 1rem; font-size: .8125rem; line-height: 1.5; }
+.av-rule svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.av-stars { font-size: 1rem; letter-spacing: 1px; color: #C98A06; }
+.av-stars--1, .av-stars--2 { color: #B42318; }

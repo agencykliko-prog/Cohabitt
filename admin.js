@@ -79,6 +79,7 @@ async function load() {
     DB.groups = d.groups || [];
     DB.unlocks = (d.unlocks || []).map(u => ({ at: ms(u.at), listing: u.listing }));
     DB.scores = await adminRpc('trust_scores').catch(() => ({})) || {};
+    DB.reviews = (await adminRpc('admin_reviews').catch(() => []) || []).map(r => ({ ...r, at: ms(r.at) }));
     DB.wallets = d.wallets || {};
     DB.admins = (d.admins || []).map(a => ({ email: a.email, name: a.name, role: a.role, since: ms(a.created_at) }));
     DB.me = d.me || '';
@@ -188,6 +189,7 @@ function counts() {
     utilisateurs: DB.users.filter(u => u.id_status === 'pending').length,
     signalements: DB.reports.filter(r => r.status === 'open').length,
     verifications: DB.verifs.filter(v => v.status === 'pending').length,
+    avis: (DB.reviews || []).filter(r => r.status === 'published' && r.rating <= 2 && Date.now() - r.at < 7 * 864e5).length,
   };
   $$('[data-count]').forEach(e => { const n = c[e.dataset.count]; e.textContent = n || ''; e.hidden = !n; });
   return c;
@@ -197,7 +199,7 @@ function counts() {
    VUES
    ========================================================== */
 const VIEWS = {};
-const TITLES = { verifications: 'Vérifications', vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', stats: 'Statistiques', reglages: 'Réglages' };
+const TITLES = { avis: 'Avis des locataires', verifications: 'Vérifications', vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', stats: 'Statistiques', reglages: 'Réglages' };
 
 /* ---- Vue d’ensemble ---- */
 VIEWS.vue = () => {
@@ -399,7 +401,7 @@ function openListing(id) {
       <dt>Publication</dt><dd>Automatique après paiement · ${esc(l.paidWith || 'Une annonce')}<small class="block muted">${dFr(l.created, { day: 'numeric', month: 'long' })} à ${hFr(l.created)}</small></dd>
       ${l.status === 'published' ? `<dt>Audience</dt><dd>${l.views} vues · ${l.unlocks} contacts débloqués</dd>` : ''}
       ${l.reason ? `<dt>Motif</dt><dd>${esc(l.reason)}</dd>` : ''}
-      ${!l.demo && (DB.scores || {})[l.id] ? (() => { const sc = DB.scores[l.id]; return `<dt>Score de confiance</dt><dd>${sc.score} / 100<small class="block muted">${sc.declared === 'mandataire' ? 'Agence / mandataire · ' : sc.declared === 'proprietaire' ? 'Propriétaire · ' : ''}${sc.published} annonce${sc.published > 1 ? 's' : ''} publiée${sc.published > 1 ? 's' : ''} · ${sc.rented} location${sc.rented > 1 ? 's' : ''} conclue${sc.rented > 1 ? 's' : ''}${sc.cancel_rate != null ? ` · ${sc.cancel_rate} % d’annulation` : ''}${sc.removed ? ` · ${sc.removed} annonce${sc.removed > 1 ? 's' : ''} retirée${sc.removed > 1 ? 's' : ''}` : ''}</small></dd>`; })() : ''}
+      ${!l.demo && (DB.scores || {})[l.id] ? (() => { const sc = DB.scores[l.id]; return `<dt>Score de confiance</dt><dd>${sc.score} / 100<small class="block muted">${sc.declared === 'mandataire' ? 'Agence / mandataire · ' : sc.declared === 'proprietaire' ? 'Propriétaire · ' : ''}${sc.published} annonce${sc.published > 1 ? 's' : ''} publiée${sc.published > 1 ? 's' : ''} · ${sc.rented} location${sc.rented > 1 ? 's' : ''} conclue${sc.rented > 1 ? 's' : ''}${sc.cancel_rate != null ? ` · ${sc.cancel_rate} % d’annulation` : ''}${sc.reviews ? ` · ${String(sc.rating).replace('.', ',')}/5 (${sc.reviews} avis)` : ''}${sc.reply_hours != null ? ` · répond en ${Math.round(sc.reply_hours)} h` : ''}${sc.removed ? ` · ${sc.removed} annonce${sc.removed > 1 ? 's' : ''} retirée${sc.removed > 1 ? 's' : ''}` : ''}</small></dd>`; })() : ''}
       ${!l.demo ? `<dt>Niveau de confiance</dt><dd>${l.trust.level || 0} / 3<small class="block muted">Identité ${l.trust.identity ? 'vérifiée' : 'non vérifiée'} · ${l.kind === 'coloc' ? 'droit d’accueillir' : 'titre ou mandat'} ${l.trust.right === 'verified' ? 'vérifié' : l.trust.right === 'pending' ? 'en cours' : 'non fourni'} · logement ${l.housing ? 'vérifié' : 'non vérifié'}</small></dd>` : ''}
       ${!l.demo && l.until ? `<dt>En ligne jusqu’au</dt><dd>${dFr(l.until, { day: 'numeric', month: 'long' })}${isExpired(l) ? ' · <strong>expirée</strong> (plus visible sur le site)' : ''}</dd>` : ''}
     </dl>
@@ -624,6 +626,41 @@ VIEWS.signalements.after = () => {
     if (b.dataset.r === 'hide') act('admin_set_listing', { p_id: l.id, p_status: 'hidden', p_reason: r.reason }, 'Annonce masquée', `Annonce masquée suite à signalement : ${l.title}`);
     if (b.dataset.r === 'refund') refund(b.dataset.pay);
     if (b.dataset.r === 'suspend') openUser(l.owner);
+  }));
+};
+
+/* ---- Avis des locataires : publiés automatiquement, l'équipe peut masquer un avis abusif ---- */
+let avFilter = 'published';
+const starTxt = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+VIEWS.avis = () => {
+  const all = DB.reviews || [];
+  const rows = all.filter(r => avFilter === 'low' ? r.status === 'published' && r.rating <= 2 : r.status === avFilter);
+  return `
+  <div class="toolbar">
+    <div class="seg-tabs" role="tablist" aria-label="Filtre">${[['published', 'Publiés'], ['low', 'Notes basses'], ['hidden', 'Masqués']].map(([k, t]) => `<button role="tab" type="button" data-af="${k}" aria-selected="${k === avFilter}">${t}<em>${k === 'low' ? all.filter(r => r.status === 'published' && r.rating <= 2).length : all.filter(r => r.status === k).length}</em></button>`).join('')}</div>
+  </div>
+  <p class="muted av-rule"><i data-lucide="info"></i> Seul le locataire d’une location conclue sur Cohabitt peut laisser un avis, une fois par location. Masquez un avis seulement s’il est injurieux, hors sujet ou s’il contient des données personnelles : une note basse mais argumentée doit rester visible.</p>
+  ${rows.length ? `<div class="reports">${rows.map(r => `
+    <article class="card report">
+      <header class="report__head"><span class="av-stars av-stars--${r.rating}" aria-label="${r.rating} sur 5">${starTxt(r.rating)}</span><span class="muted">${ago(r.at)}</span></header>
+      ${r.text ? `<blockquote>« ${esc(r.text)} »</blockquote>` : '<p class="muted">Sans commentaire.</p>'}
+      <dl class="pn-dl pn-dl--tight">
+        <dt>Annonceur</dt><dd>${esc(r.owner_name || 'Inconnu')} · ${tel(r.owner)}</dd>
+        <dt>Annonce</dt><dd>${esc(r.title || 'annonce supprimée')}</dd>
+        <dt>Auteur</dt><dd>${esc(r.author_name || 'Inconnu')} · ${tel(r.author)}</dd>
+        ${r.status === 'hidden' && r.hidden_by ? `<dt>Masqué par</dt><dd>${esc(r.hidden_by)}</dd>` : ''}
+      </dl>
+      <footer class="report__foot">
+        <a class="btn btn--ghost btn--xs" href="https://wa.me/225${r.author}" target="_blank" rel="noopener"><i data-lucide="message-circle"></i> Contacter l’auteur</a>
+        ${r.status === 'published' ? `<button class="btn btn--ghost btn--xs" type="button" data-av="hide" data-id="${r.id}"><i data-lucide="eye-off"></i> Masquer</button>` : `<button class="btn btn--ghost btn--xs" type="button" data-av="show" data-id="${r.id}"><i data-lucide="eye"></i> Republier</button>`}
+      </footer>
+    </article>`).join('')}</div>` : `<section class="card"><p class="empty-line"><i data-lucide="star"></i> Aucun avis ${avFilter === 'hidden' ? 'masqué' : avFilter === 'low' ? 'avec une note basse' : 'pour l’instant'}.</p></section>`}`;
+};
+VIEWS.avis.after = () => {
+  $$('[data-af]').forEach(b => b.addEventListener('click', () => { avFilter = b.dataset.af; render(); }));
+  $$('[data-av]').forEach(b => b.addEventListener('click', () => {
+    const r = DB.reviews.find(x => x.id === b.dataset.id); const hide = b.dataset.av === 'hide';
+    act('admin_set_review', { p_id: r.id, p_hidden: hide }, hide ? 'Avis masqué' : 'Avis republié', `Avis ${hide ? 'masqué' : 'republié'} (${r.rating}/5) sur ${r.owner_name || 'un annonceur'}`);
   }));
 };
 
