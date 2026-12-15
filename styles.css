@@ -1879,3 +1879,24 @@ body { background: var(--paper); }
 .hero__guide a:hover { color: var(--forest); text-decoration-color: currentColor; }
 .js .hero__guide { animation: rise .7s .3s var(--ease) both; }
 @media (prefers-reduced-motion: reduce) { .js .hero__guide { animation: none; } }
+
+/* ---------- Guide utilisateur, version courte ---------- */
+.gd { max-width: 640px; padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(3.5rem, 8vw, 5.5rem); }
+.gd__title { font-size: clamp(2rem, 1.4rem + 2.6vw, 3rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+.gd__lead { margin: 1rem 0 0; font-size: 1.125rem; line-height: 1.6; color: var(--forest-70); }
+.gd__sec { padding-top: 2.5rem; scroll-margin-top: 90px; }
+.gd__sec h2 { margin: 0 0 1rem; font-size: 1.1875rem; font-weight: 750; }
+.gd__sec p { margin: 0; line-height: 1.65; color: var(--forest-70); }
+.gd__steps { list-style: none; margin: 0; padding: 0; counter-reset: gd; border-top: 1px solid var(--line); }
+.gd__steps li { counter-increment: gd; display: grid; grid-template-columns: 2rem 7.5rem 1fr; gap: .25rem 1rem; align-items: baseline; padding: .85rem 0; border-bottom: 1px solid var(--line); }
+.gd__steps li::before { content: counter(gd); font-size: .8125rem; font-weight: 700; color: var(--lime-deep); font-variant-numeric: tabular-nums; }
+.gd__steps strong { font-weight: 700; color: var(--forest); }
+.gd__steps span { color: var(--forest-70); line-height: 1.55; }
+.gd__note { margin-top: 1rem !important; font-size: .9375rem; }
+.gd__list { margin: 0; padding: 0 0 0 1.1rem; display: grid; gap: .6rem; }
+.gd__list li { line-height: 1.6; color: var(--forest-70); }
+.gd__list li::marker { color: var(--lime-deep); }
+.gd__list strong { color: var(--forest); font-weight: 700; }
+.gd__foot { margin: 3rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: .875rem; color: var(--forest-70); }
+.gd a { color: var(--forest); text-underline-offset: 3px; }
+@media (max-width: 600px) { .gd__steps li { grid-template-columns: 1.6rem 1fr; } .gd__steps span { grid-column: 2; } }
