@@ -29,7 +29,7 @@
   --line: rgba(29, 46, 27, .12);
   --line-strong: rgba(29, 46, 27, .24);
 
-  --font: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r-sm: 12px;
   --r: 20px;
   --r-lg: 28px;
@@ -123,7 +123,7 @@ body.menu-open .menu { clip-path: circle(150% at var(--mx, calc(100% - 3rem)) va
 .menu__nav { display: flex; flex-direction: column; }
 .menu__nav a {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  font-size: clamp(2rem, 1rem + 4.5vw, 4.25rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.1;
+  font-size: clamp(2rem, 1rem + 4.5vw, 4.25rem); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1;
   text-decoration: none; padding: .9rem 0; border-bottom: 1px solid rgba(250, 249, 243,.14);
   opacity: 0; transform: translateY(24px);
   transition: opacity .5s var(--ease), transform .6s var(--ease), color .25s;
@@ -144,7 +144,7 @@ body.menu-open .menu__foot { opacity: 1; }
 /* ---------- Hero : the search IS the hero ---------- */
 .hero { padding: clamp(3.5rem, 9vw, 8rem) 0 clamp(3rem, 6vw, 5rem); }
 .phrase__text {
-  font-size: clamp(2.1rem, .9rem + 4.2vw, 4.6rem); font-weight: 700; letter-spacing: -0.04em; line-height: 1.14;
+  font-size: clamp(2.1rem, .9rem + 4.2vw, 4.6rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.14;
   max-width: 21ch; text-wrap: pretty;
 }
 .js .phrase__text { animation: rise 1s var(--ease) both; }
@@ -207,7 +207,7 @@ body.menu-open .menu__foot { opacity: 1; }
 /* ---------- Alerts ---------- */
 .alerts { background: var(--cream); padding: clamp(5rem, 10vw, 8rem) 0; overflow: hidden; }
 .alerts__grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: clamp(2.5rem, 7vw, 7rem); align-items: center; }
-.h2 { font-size: clamp(2rem, 1.2rem + 3vw, 3.5rem); font-weight: 750; letter-spacing: -0.035em; }
+.h2 { font-size: clamp(2rem, 1.2rem + 3vw, 3.5rem); font-weight: 750; letter-spacing: -0.025em; }
 .alerts__lead { margin-top: 1.25rem; font-size: 1.125rem; color: var(--roast-90); max-width: 44ch; }
 .alerts__form { display: flex; gap: .5rem; margin-top: 2rem; max-width: 520px; }
 .phone { flex: 1; display: flex; align-items: center; background: var(--white); border: 1.5px solid var(--line-strong); border-radius: var(--pill); padding-left: 1.15rem; transition: border-color .2s, box-shadow .2s; }
@@ -285,7 +285,7 @@ body.menu-open .menu__foot { opacity: 1; }
 .info__title { font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.4rem); font-weight: 750; margin-top: .35rem; padding-right: 2.5rem; }
 .info__verified { display: inline-flex; gap: .45rem; align-items: center; margin-top: .9rem; font-size: .875rem; font-weight: 600; background: var(--blue); padding: .45rem .8rem; border-radius: var(--pill); align-self: flex-start; }
 .price { margin-top: 1.75rem; padding: 1.25rem 0; border-top: 1.5px solid var(--roast); border-bottom: 1px solid var(--line); }
-.price__big { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; margin-right: .45rem; }
+.price__big { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; margin-right: .45rem; }
 .price__unit { color: var(--roast-70); font-weight: 500; font-size: .9375rem; }
 .price__rows { margin: 1rem 0 0; display: grid; grid-template-columns: 1fr auto; gap: .45rem 1rem; font-size: .9375rem; }
 .price__rows dt { color: var(--roast-70); }
@@ -582,7 +582,7 @@ body.menu-open .avatar-btn { visibility: hidden; }
 .legal__toc a:hover { text-decoration: underline; text-decoration-color: var(--orange); }
 .legal__doc { max-width: 72ch; }
 .legal__date { font-size: .875rem; font-weight: 600; color: var(--orange-deep); }
-.legal__doc h1 { font-size: clamp(2.2rem, 1.4rem + 3vw, 3.5rem); font-weight: 800; letter-spacing: -0.04em; margin-top: .5rem; }
+.legal__doc h1 { font-size: clamp(2.2rem, 1.4rem + 3vw, 3.5rem); font-weight: 800; letter-spacing: -0.03em; margin-top: .5rem; }
 .legal__lead { font-size: 1.1875rem; color: var(--roast-90); margin-top: 1.25rem; padding-bottom: 2rem; border-bottom: 1.5px solid var(--roast); }
 .legal__doc section { padding-top: 2.25rem; scroll-margin-top: 90px; }
 .legal__doc h2 { font-size: 1.375rem; font-weight: 750; margin-bottom: .85rem; }
@@ -685,7 +685,7 @@ mark.todo { background: var(--cream); color: var(--roast); padding: .1rem .35rem
 .pk-pill.is-on { background: var(--roast); color: var(--paper); border-color: var(--roast); }
 .pk-empty { padding: 1.5rem .5rem; text-align: center; color: var(--roast-70); }
 
-.pk-big { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.pk-big { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .pk-big small { font-size: .4em; font-weight: 600; letter-spacing: 0; color: var(--roast-70); }
 .pk-range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 1rem 0 .25rem; background: transparent; cursor: pointer; }
 .pk-range::-webkit-slider-runnable-track { height: 8px; border-radius: 99px; background: linear-gradient(to right, var(--orange) var(--p, 100%), var(--line) var(--p, 100%)); }
