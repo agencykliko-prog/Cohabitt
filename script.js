@@ -341,7 +341,7 @@ const card = (l, i) => `
       <span class="card__flag">${KIND_LABEL(l)}</span>
     </button>
     <div class="card__body">
-      <p class="card__place"><span>${isSeek(l) ? 'Recherche à ' : ''}${esc(lieuCourt(l))}${l.user && l.trust && l.trust.level ? `<b class="card__trust" title="Niveau de confiance ${l.trust.level} / 3"><i data-lucide="shield-check"></i>${l.trust.level}/3</b>` : ''}</span>${userPos && distTxt(l) ? `<span class="card__dist">${distTxt(l)}</span>` : `<span class="card__ago${l.age < 48 ? ' is-new' : ''}">`}${userPos && distTxt(l) ? '' : `${l.age < 48 ? 'Nouveau · ' : ''}${ago(l.age)}</span>`}</p>
+      <p class="card__place"><span>${isSeek(l) ? 'Recherche à ' : ''}${esc(lieuCourt(l))}${l.user && !isSeek(l) && scoreOf(l) != null ? `<b class="card__trust${vBadge(l) ? ' is-verified' : ''}" title="${vBadge(l) ? `${vBadge(l)} · ` : ''}score de confiance ${scoreOf(l)} / 100"><i data-lucide="${vBadge(l) ? 'badge-check' : 'shield-check'}"></i>${scoreOf(l)}</b>` : ''}</span>${userPos && distTxt(l) ? `<span class="card__dist">${distTxt(l)}</span>` : `<span class="card__ago${l.age < 48 ? ' is-new' : ''}">`}${userPos && distTxt(l) ? '' : `${l.age < 48 ? 'Nouveau · ' : ''}${ago(l.age)}</span>`}</p>
       <h3 class="card__title">${esc(l.title)}</h3>
       <p class="card__meta">${cardMeta(l).map(m => `<span>${esc(m)}</span>`).join('')}</p>
       <div class="card__foot">
@@ -478,7 +478,8 @@ function openSheet(id) {
   $('#sStatus').innerHTML = statusBadge(l);
   $('#sheetTitle').textContent = l.title;
   const who = seek ? 'Cherche des colocataires' : isRent(l) || l.role === 'proprietaire' ? 'Propriétaire' : 'Colocation';
-  $('#sVerified').textContent = seek ? `Publiée ${ago(l.age)}` : `${who} · publiée ${ago(l.age)}`;
+  const vb = !seek && vBadge(l);
+  $('#sVerified').innerHTML = seek ? `Publiée ${ago(l.age)}` : vb ? `<b class="vbadge"><i data-lucide="badge-check"></i>${vb}</b> · publiée ${ago(l.age)}` : `${who} · publiée ${ago(l.age)}`;
   $('#sPer').textContent = fmt(seek ? l.budget : isRent(l) ? l.loyer : per(l));
   $('#sUnit').textContent = seek ? 'FCFA / pers. / mois max' : isRent(l) ? 'FCFA / mois' : 'FCFA / pers. / mois';
   $('#sSplit').innerHTML = seek
@@ -889,6 +890,18 @@ const fromRow = r => {
   return { ...r.data, trust: r.trust || {}, id: r.id, kind: r.kind, role: r.role || r.data.role, title: r.title, ville: r.ville, commune: r.commune || '', quartier: r.quartier || '',
     user: !r.demo, at, until: r.until ? Date.parse(r.until) : 0, age: Math.max(0, Math.floor((Date.now() - at) / 36e5)), photos: r.data.photos || [], near: r.data.near || [], tags: r.data.tags || [] };
 };
+/* Score de confiance (0-100) et historique public de l'annonceur, calculés par le serveur */
+let SCORES = {};
+async function loadScores() { try { SCORES = (await rpc('trust_scores')) || {}; } catch { SCORES = {}; } }
+const scoreOf = l => (SCORES[l.id] || {}).score ?? null;
+// « Propriétaire vérifié » / « Agence vérifiée » / « Occupant vérifié » : identité + titre, mandat ou droit d'accueillir validés
+function vBadge(l) {
+  const t = l.trust || {};
+  if (!l.user || !t.identity || t.right !== 'verified') return '';
+  if (l.kind === 'coloc') return 'Occupant vérifié';
+  const d = (SCORES[l.id] || {}).declared || l.ownerStatus;
+  return d === 'mandataire' ? 'Agence vérifiée' : 'Propriétaire vérifié';
+}
 async function loadListings() {
   let rows;
   try { rows = await sbFetch('/rest/v1/listings?select=id,kind,role,title,ville,commune,quartier,data,demo,created_at,until,trust&order=created_at.desc&limit=500'); }
@@ -896,7 +909,7 @@ async function loadListings() {
   const live = new Set(rows.map(r => r.id));
   for (let i = LISTINGS.length - 1; i >= 0; i--) if (!LISTINGS[i].user && !live.has(LISTINGS[i].id)) LISTINGS.splice(i, 1);   // masquées par la modération
   rows.filter(r => !r.demo && !LISTINGS.some(l => l.id === r.id)).reverse().forEach(r => LISTINGS.unshift(fromRow(r)));
-  await Promise.all([syncAccount(), loadResa()]);
+  await Promise.all([syncAccount(), loadResa(), loadScores()]);
   render();
   $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
   const h = location.hash.slice(1);
@@ -1155,7 +1168,7 @@ async function publishNow(fresh = false) {
     id: `u-${at}`, user: true, role: f.role.value, at, until: at + LISTING_DAYS * 864e5,
     ville: f.ville.value, commune: f.commune.value, quartier: f.quartier.value.trim(), age: 0,
     desc: f.desc.value.trim() || 'Pas encore de description.',
-    near: [], tel, contact: `${prenom} · ${{ proprietaire: f.ownerStatus.value === 'mandataire' ? 'mandataire' : 'propriétaire', occupant: 'occupant du logement', locataire: 'cherche des colocataires' }[f.role.value]}`,
+    near: [], tel, contact: `${prenom} · ${{ proprietaire: f.ownerStatus.value === 'mandataire' ? 'agence / mandataire' : 'propriétaire', occupant: 'occupant du logement', locataire: 'cherche des colocataires' }[f.role.value]}`,
     photos: [],
   };
   if (f.role.value === 'occupant') {
@@ -1474,7 +1487,8 @@ function agreementHtml(a) {
     </dl>
     ${(r.rules || []).length ? `<ul class="rules__list">${r.rules.map(k => RULES[k] ? `<li><i data-lucide="check"></i>${RULES[k]}</li>` : '').join('')}</ul>` : ''}
     ${a.split ? `<table class="duo__split duo__split--ro"><thead><tr><th>Membre</th><th>Loyer</th><th>Charges</th><th>Caution</th><th>Responsabilité</th></tr></thead><tbody>${a.split.map(m => `<tr><td>${esc(m.prenom)}</td><td>${m.rent ?? '—'} %</td><td>${m.charges ?? '—'} %</td><td>${m.deposit ?? '—'} %</td><td>${esc(m.role || '')}</td></tr>`).join('')}</tbody></table>` : ''}
-    <p class="muted small">Le contrat de bail doit nommer chacun des occupants ci-dessus et préciser leurs obligations.</p></details>`;
+    <p class="muted small">Le contrat de bail doit nommer chacun des occupants ci-dessus et préciser leurs obligations.</p>
+    <button class="resa__link" type="button" data-print-agreement><i data-lucide="download"></i> Télécharger ma copie</button></details>`;
 }
 const acceptBox = () => '<label class="resa__accept"><input type="checkbox" data-accept> J’ai lu l’accord de colocation et je l’accepte</label>';
 function renderResa() {
@@ -1507,7 +1521,7 @@ function renderResa() {
         : `<p class="resa__text">Aucune demande de réservation pour l’instant. Les personnes qui ont débloqué votre contact peuvent confirmer ici leur intention de réserver après la visite.</p>`;
     }
   } else if (a && a.state === 'reserved' && !a.mine) {
-    html += `<p class="resa__text">Une autre personne a réservé ce logement jusqu’au <strong>${dateLong(a.until)}</strong>. Si la location n’est pas confirmée d’ici là, l’annonce redeviendra disponible.</p>`;
+    html += `<p class="resa__text"><strong>Ce logement est actuellement réservé</strong> jusqu’au <strong>${dateLong(a.until)}</strong>. Si la location n’est pas confirmée d’ici là, l’annonce redeviendra disponible.</p>`;
   } else {
     const m = v.mine;
     if (m && m.state === 'reserved') {
@@ -1532,7 +1546,22 @@ function renderResa() {
   box.hidden = false;
   icons();
 }
+// Copie de l'accord : page imprimable (enregistrer en PDF depuis le téléphone ou l'ordinateur)
+function printAgreement(det) {
+  const w = window.open('', '_blank');
+  if (!w) { toast('Autorisez l’ouverture de fenêtres pour télécharger l’accord.', 'triangle-alert'); return; }
+  const body = det.cloneNode(true);
+  body.querySelectorAll('button, svg').forEach(n => n.remove());
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Accord Cohabitt · ${esc(cur ? cur.title : '')}</title>
+    <style>body{font:15px/1.55 system-ui,sans-serif;color:#1c2a17;max-width:720px;margin:2rem auto;padding:0 1.25rem}h1{font-size:1.4rem;margin:0 0 .25rem}
+    summary{list-style:none;font-weight:700;font-size:1.1rem;margin:1.25rem 0 .5rem}dl{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem}dt{color:#55624f}dd{margin:0;font-weight:600}
+    table{border-collapse:collapse;width:100%;margin-top:1rem}th,td{border:1px solid #ccd3c0;padding:.35rem .5rem;text-align:left}ul{padding-left:1.1rem}.foot{margin-top:2rem;font-size:.8rem;color:#55624f}</style></head>
+    <body><h1>Accord de location · Cohabitt</h1><p>Édité le ${new Date().toLocaleString('fr-FR')} · annonce ${esc(cur ? cur.id : '')}</p>${body.innerHTML}
+    <p class="foot">Accord accepté en ligne par chaque partie sur Cohabitt et archivé dans leur compte. Il ne remplace pas le contrat de bail.</p></body></html>`);
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+}
 $('#sResa').addEventListener('click', async e => {
+  const pa = e.target.closest('[data-print-agreement]'); if (pa) return printAgreement(pa.closest('details'));
   if (e.target.closest('[data-goto-verif]')) { sheet.close(); return openAccountTab('tVerif'); }
   if (e.target.closest('[data-goto-group]')) { sheet.close(); return openAccountTab('tGroup'); }
   const b = e.target.closest('[data-resa]'); if (!b || b.disabled) return;
@@ -2055,13 +2084,25 @@ function renderTrust(l) {
   } else {
     const t = l.trust || {};
     const row = (ok, label, wait) => `<li class="${ok ? 'is-ok' : wait ? 'is-wait' : ''}"><i data-lucide="${ok ? 'circle-check' : wait ? 'clock-3' : 'circle-dashed'}"></i>${label}${wait && !ok ? ' <small>en cours</small>' : ''}</li>`;
-    box.innerHTML = `<div class="trust__head"><h3 class="info__h" id="trustTitle">Niveau de confiance</h3><span class="trust__level">Niveau ${t.level || 0} / 3</span></div>
+    const sc = SCORES[l.id] || {}, score = sc.score ?? null;
+    const tone = score == null ? '' : score >= 70 ? 'is-high' : score >= 40 ? 'is-mid' : 'is-low';
+    const since = sc.since ? new Date(sc.since).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : '';
+    box.innerHTML = `<div class="trust__head"><h3 class="info__h" id="trustTitle">Confiance</h3>${score != null ? `<span class="trust__score ${tone}">${score}<small>/100</small></span>` : ''}</div>
+      ${vBadge(l) ? `<p class="trust__badge"><i data-lucide="badge-check"></i>${vBadge(l)}</p>` : ''}
+      <p class="trust__lvl">Niveau de vérification ${t.level || 0} / 3</p>
       <ul class="trust__list">
         ${row(t.identity, 'Identité de l’annonceur vérifiée')}
         ${row(t.right === 'verified', l.kind === 'coloc' ? 'Droit d’accueillir un colocataire vérifié' : 'Titre de propriété ou mandat vérifié', t.right === 'pending')}
         ${row(t.housing, 'Logement vérifié par l’équipe Cohabitt')}
       </ul>
-      <p class="trust__note">Aucune location ne peut être conclue sur Cohabitt avant ${l.kind === 'coloc' ? 'la vérification du droit d’occuper' : 'la vérification du titre ou du mandat et du logement'}.</p>`;
+      ${since ? `<h4 class="trust__sub">Historique de l’annonceur</h4>
+      <dl class="trust__stats">
+        <div><dt>Membre depuis</dt><dd>${since}</dd></div>
+        <div><dt>Annonces publiées</dt><dd>${sc.published || 0}</dd></div>
+        <div><dt>Locations conclues</dt><dd>${sc.rented || 0}</dd></div>
+        <div><dt>Taux d’annulation</dt><dd>${sc.cancel_rate == null ? '—' : `${sc.cancel_rate} %`}</dd></div>
+      </dl>` : ''}
+      <p class="trust__note">Aucune location ne peut être conclue sur Cohabitt avant ${l.kind === 'coloc' ? 'la vérification du droit d’occuper' : 'la vérification du titre ou du mandat et du logement'}. <a href="guide.html#score" target="_blank">Comment est calculé le score&nbsp;?</a></p>`;
   }
   box.hidden = false;
   const r = l.rules;
@@ -2123,7 +2164,7 @@ async function renderVerif() {
       ${t.right === 'verified' || t.right === 'pending' ? '' : `<form class="verif__form verif__form--inline" data-verif="${coloc ? 'occupancy' : 'ownership'}" data-listing="${l.id}">
         <label class="field"><span>${coloc ? 'Votre situation' : 'Vous êtes'}</span><select name="declared">${coloc
           ? Object.entries(OCCUPATION).map(([k, t2]) => `<option value="${k}"${l.declared === k ? ' selected' : ''}>${t2}</option>`).join('')
-          : [['proprietaire', 'Propriétaire'], ['mandataire', 'Mandataire (agence, gérant)']].map(([k, t2]) => `<option value="${k}"${l.declared === k ? ' selected' : ''}>${t2}</option>`).join('')}</select></label>
+          : [['proprietaire', 'Propriétaire'], ['mandataire', 'Agence ou intermédiaire mandaté']].map(([k, t2]) => `<option value="${k}"${l.declared === k ? ' selected' : ''}>${t2}</option>`).join('')}</select></label>
         ${fileField('doc', coloc ? 'Justificatif' : 'Titre de propriété ou mandat', coloc ? 'Titre de propriété, ou bail + accord écrit du bailleur' : 'Attestation de propriété, ACD, ou mandat de gestion signé')}
         <p class="form-msg is-error" data-err></p>
         <button class="btn btn--ghost btn--sm" type="submit">Envoyer le justificatif</button></form>`}</li>`;

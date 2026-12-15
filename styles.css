@@ -1796,3 +1796,28 @@ body { background: var(--paper); }
   #account .tab-long { display: none; }
   #account .tab-short { display: inline; }
 }
+
+/* ---------- Confiance : score /100, badge vérifié, historique de l'annonceur ---------- */
+.trust__score { font-size: 1.5rem; font-weight: 800; line-height: 1; color: var(--forest); font-variant-numeric: tabular-nums; }
+.trust__score small { font-size: .8125rem; font-weight: 600; color: var(--forest-70); margin-left: 1px; }
+.trust__score.is-high { color: var(--lime-deep); }
+.trust__score.is-mid { color: #8a6116; }
+.trust__score.is-low { color: #B42318; }
+.trust__badge { display: inline-flex; align-items: center; gap: .35rem; margin: 0 0 .5rem; padding: .3rem .7rem; border-radius: 99px; background: var(--tint, #EAF0D2); color: var(--forest); font-size: .875rem; font-weight: 700; }
+.trust__badge svg { width: 16px; height: 16px; color: var(--lime-deep); }
+.trust__lvl { margin: 0 0 .5rem; font-size: .8125rem; font-weight: 600; color: var(--forest-70); }
+.trust__sub { margin: 1rem 0 .5rem; font-size: .875rem; font-weight: 700; color: var(--forest); }
+.trust__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: 0; }
+.trust__stats div { padding: .55rem .7rem; border-radius: 10px; background: rgba(29, 46, 27, .045); }
+.trust__stats dt { font-size: .75rem; color: var(--forest-70); }
+.trust__stats dd { margin: .1rem 0 0; font-size: .9375rem; font-weight: 700; color: var(--forest); font-variant-numeric: tabular-nums; }
+.trust__note a { color: var(--forest); font-weight: 600; }
+.vbadge { display: inline-flex; align-items: center; gap: .25rem; font-weight: 700; color: var(--lime-deep); }
+.vbadge svg { width: 15px; height: 15px; }
+.card__trust.is-verified { color: var(--lime-deep); }
+.help__guide { margin: .75rem 0 0; }
+.faq-mini a { color: var(--forest); font-weight: 600; }
+#sTrust { display: block; text-align: left; font-size: inherit; font-weight: inherit; color: inherit; animation: none; }
+#sTrust .trust__head { align-items: center; }
+#sTrust .trust__note { display: block; }
+#sTrust .trust__sub { text-align: left; }

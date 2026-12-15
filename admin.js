@@ -78,6 +78,7 @@ async function load() {
       declared: v.declared || {}, docs: v.docs || [], purgedAt: ms(v.purged_at), note: v.note, at: ms(v.created_at), reviewedAt: ms(v.reviewed_at), reviewedBy: v.reviewed_by }));
     DB.groups = d.groups || [];
     DB.unlocks = (d.unlocks || []).map(u => ({ at: ms(u.at), listing: u.listing }));
+    DB.scores = await adminRpc('trust_scores').catch(() => ({})) || {};
     DB.wallets = d.wallets || {};
     DB.admins = (d.admins || []).map(a => ({ email: a.email, name: a.name, role: a.role, since: ms(a.created_at) }));
     DB.me = d.me || '';
@@ -398,6 +399,7 @@ function openListing(id) {
       <dt>Publication</dt><dd>Automatique après paiement · ${esc(l.paidWith || 'Une annonce')}<small class="block muted">${dFr(l.created, { day: 'numeric', month: 'long' })} à ${hFr(l.created)}</small></dd>
       ${l.status === 'published' ? `<dt>Audience</dt><dd>${l.views} vues · ${l.unlocks} contacts débloqués</dd>` : ''}
       ${l.reason ? `<dt>Motif</dt><dd>${esc(l.reason)}</dd>` : ''}
+      ${!l.demo && (DB.scores || {})[l.id] ? (() => { const sc = DB.scores[l.id]; return `<dt>Score de confiance</dt><dd>${sc.score} / 100<small class="block muted">${sc.declared === 'mandataire' ? 'Agence / mandataire · ' : sc.declared === 'proprietaire' ? 'Propriétaire · ' : ''}${sc.published} annonce${sc.published > 1 ? 's' : ''} publiée${sc.published > 1 ? 's' : ''} · ${sc.rented} location${sc.rented > 1 ? 's' : ''} conclue${sc.rented > 1 ? 's' : ''}${sc.cancel_rate != null ? ` · ${sc.cancel_rate} % d’annulation` : ''}${sc.removed ? ` · ${sc.removed} annonce${sc.removed > 1 ? 's' : ''} retirée${sc.removed > 1 ? 's' : ''}` : ''}</small></dd>`; })() : ''}
       ${!l.demo ? `<dt>Niveau de confiance</dt><dd>${l.trust.level || 0} / 3<small class="block muted">Identité ${l.trust.identity ? 'vérifiée' : 'non vérifiée'} · ${l.kind === 'coloc' ? 'droit d’accueillir' : 'titre ou mandat'} ${l.trust.right === 'verified' ? 'vérifié' : l.trust.right === 'pending' ? 'en cours' : 'non fourni'} · logement ${l.housing ? 'vérifié' : 'non vérifié'}</small></dd>` : ''}
       ${!l.demo && l.until ? `<dt>En ligne jusqu’au</dt><dd>${dFr(l.until, { day: 'numeric', month: 'long' })}${isExpired(l) ? ' · <strong>expirée</strong> (plus visible sur le site)' : ''}</dd>` : ''}
     </dl>
@@ -585,15 +587,19 @@ function refund(pid, then) {
 
 /* ---- Signalements ---- */
 let repFilter = 'open';
+// Frais de visite / argent demandé avant la visite : traité en priorité, sanction = retrait + suspension
+const FEE_REASON = 'Demande d’argent avant la visite';
+const isFee = r => r.reason === FEE_REASON;
 VIEWS.signalements = () => {
-  const rows = DB.reports.filter(r => r.status === repFilter).sort((a, b) => b.at - a.at);
+  const rows = DB.reports.filter(r => r.status === repFilter).sort((a, b) => (isFee(b) - isFee(a)) || b.at - a.at);
   return `
   <div class="toolbar">
     <div class="seg-tabs" role="tablist" aria-label="Statut">${[['open', 'À traiter'], ['closed', 'Classés']].map(([k, t]) => `<button role="tab" type="button" data-rf="${k}" aria-selected="${k === repFilter}">${t}<em>${DB.reports.filter(r => r.status === k).length}</em></button>`).join('')}</div>
   </div>
   ${rows.length ? `<div class="reports">${rows.map(r => { const l = listing(r.listing); const by = user(r.by); const pay = DB.payments.find(p => p.user === r.by && p.listing === r.listing && p.status === 'paid') || DB.payments.find(p => p.listing === r.listing && p.status === 'paid'); return `
     <article class="card report">
-      <header class="report__head">${badge(r.status, r.reason)}<span class="muted">${ago(r.at)}</span></header>
+      <header class="report__head">${badge(r.status, isFee(r) ? 'Frais de visite demandés' : r.reason)}<span class="muted">${isFee(r) && r.status === 'open' ? '<strong class="report__prio">Prioritaire</strong> · ' : ''}${ago(r.at)}</span></header>
+      ${isFee(r) && r.status === 'open' ? '<p class="report__rule"><i data-lucide="gavel"></i> Règle : si les frais de visite sont confirmés (message, capture, témoignage), masquez l’annonce, remboursez le contact et suspendez l’annonceur. Un intermédiaire sans mandat écrit est suspendu dans tous les cas.</p>' : ''}
       ${r.text ? `<blockquote>« ${esc(r.text)} »</blockquote>` : '<p class="muted">Aucune précision donnée.</p>'}
       <dl class="pn-dl pn-dl--tight">
         <dt>Annonce</dt><dd>${esc(l?.title)} ${l ? badge(l.status) : ''}</dd>

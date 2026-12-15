@@ -364,3 +364,6 @@ body.auth { min-height: 100vh; }
 .auth__lead:empty { display: none; }
 .auth__lead { margin: 0; }
 .auth__back { margin-top: .5rem; font-size: .875rem; }
+.report__prio { color: #B42318; font-weight: 700; }
+.report__rule { display: flex; gap: .5rem; margin: 0; padding: .6rem .75rem; border-radius: 10px; background: #FDF2F0; color: #7A1F14; font-size: .8125rem; line-height: 1.45; }
+.report__rule svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
