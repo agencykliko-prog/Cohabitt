@@ -472,13 +472,13 @@ function openSheet(id) {
       .map(([ic, t]) => `<li><i data-lucide="${ic}"></i>${esc(t)}</li>`).join('');
   } else {
     track.innerHTML = l.photos.map((p, k) => `<img src="${src(p, 1400, 1050)}" alt="${p.room}, ${esc(l.title)}, ${esc(lieuCourt(l))}" ${k ? 'loading="lazy"' : ''} draggable="false">`).join('');
-    thumbs.innerHTML = l.photos.map((p, k) => `<button class="thumb" role="tab" type="button" data-i="${k}"><img src="${src(p, 200, 134)}" alt="">${p.room}</button>`).join('');
+    thumbs.innerHTML = l.photos.map((p, k) => `<button class="thumb" role="tab" type="button" data-i="${k}" title="${esc(p.room)}"><img src="${src(p, 200, 134)}" alt=""><span class="sr-only">${p.room}</span></button>`).join('');
   }
   $('#sPlace').textContent = seek ? `Recherche à ${lieu(l)} · ${WHEN[l.dispo]}` : `${lieu(l)} · ${DISPO[l.dispo]}`;
   $('#sStatus').innerHTML = statusBadge(l);
   $('#sheetTitle').textContent = l.title;
   const who = seek ? 'Cherche des colocataires' : isRent(l) || l.role === 'proprietaire' ? 'Propriétaire' : 'Colocation';
-  $('#sVerified').innerHTML = `<i data-lucide="${seek ? 'users' : 'key-round'}"></i> ${who} · publiée ${ago(l.age)}`;
+  $('#sVerified').textContent = seek ? `Publiée ${ago(l.age)}` : `${who} · publiée ${ago(l.age)}`;
   $('#sPer').textContent = fmt(seek ? l.budget : isRent(l) ? l.loyer : per(l));
   $('#sUnit').textContent = seek ? 'FCFA / pers. / mois max' : isRent(l) ? 'FCFA / mois' : 'FCFA / pers. / mois';
   $('#sSplit').innerHTML = seek
@@ -514,10 +514,11 @@ function openSheet(id) {
   $('#sAmenH').textContent = seek ? 'Ses habitudes' : 'Dans le logement';
   $('#sAmen').innerHTML = seek
     ? (l.habits || []).map(k => `<li><i data-lucide="${HABITS[k][1]}"></i>${HABITS[k][0]}</li>`).join('') || '<li class="is-off">Non précisées</li>'
-    : AMEN.map(([k, label, ic]) => {
-    const on = l.tags.includes(k);
-    return `<li class="${on ? '' : 'is-off'}"><i data-lucide="${ic}"></i>${label}<span class="sr-only">${on ? ' : oui' : ' : non'}</span></li>`;
-  }).join('');
+    : (() => {
+      const on = AMEN.filter(([k]) => l.tags.includes(k)), off = AMEN.filter(([k]) => !l.tags.includes(k));
+      return on.map(([, label, ic]) => `<li><i data-lucide="${ic}"></i>${label}</li>`).join('')
+        + (off.length ? `<li class="amen__off">Non inclus : ${off.map(([, label]) => label.toLowerCase()).join(', ')}</li>` : '');
+    })();
   $('#sNear').innerHTML = l.near.map(([ic, t]) => `<li><i data-lucide="${ic}"></i>${t}</li>`).join('');
   $('#sNear').previousElementSibling.hidden = $('#sNear').hidden = !l.near.length;
   renderTrust(l);
@@ -629,7 +630,7 @@ function renderContact() {
   const l = cur;
   const open = isUnlocked(l);
   const st = account() ? contactState() : { left: 0 };
-  const verb = isSeek(l) ? 'Contacter' : 'Visiter ou contacter';
+  const verb = 'Contacter';
   $('#sContact').hidden = !open;
   $('#visitBtn').hidden = open;
   $('#passNote').hidden = open;
@@ -1667,10 +1668,11 @@ const suForm = $('#suForm');
 let suMode = 'new', suThen = null;
 function suSet(mode) {
   suMode = mode;
-  $$('[data-su]', suDlg).forEach(b => b.setAttribute('aria-selected', String(b.dataset.su === mode)));
   $$('.su-new', suDlg).forEach(x => x.hidden = mode !== 'new');
   $('#suTitle').textContent = mode === 'new' ? 'Créer mon compte' : 'Me connecter';
-  $('#suStep').textContent = mode === 'new' ? 'Inscription 100 % gratuite' : 'Bon retour sur Cohabitt';
+  $('#suLead').textContent = mode === 'new' ? 'Gratuit et sans mot de passe : vous recevez un code sur WhatsApp.' : 'Entrez votre numéro : nous vous envoyons un code sur WhatsApp.';
+  $('#suSwitchText').textContent = mode === 'new' ? 'Déjà un compte ?' : 'Pas encore de compte ?';
+  $('#suSwitch').textContent = mode === 'new' ? 'Se connecter' : 'Créer un compte';
   $('#suErr').textContent = '';
   $$('.is-invalid', suForm).forEach(x => x.classList.remove('is-invalid'));
 }
@@ -1693,7 +1695,7 @@ document.addEventListener('click', e => {
   e.preventDefault();
   if (account()) openAccount(); else openSignup();
 });
-$$('[data-su]', suDlg).forEach(b => b.addEventListener('click', () => suSet(b.dataset.su)));
+$('#suSwitch').addEventListener('click', () => { suSet(suMode === 'new' ? 'login' : 'new'); (suMode === 'new' ? suForm.suPrenom : suForm.suTel).focus(); });
 suDlg.addEventListener('click', e => { if (e.target === suDlg) suDlg.close(); });
 suForm.suTel.addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 10); e.target.value = d.replace(/(\d{2})(?=\d)/g, '$1 '); });
 suForm.addEventListener('submit', e => {
@@ -2049,7 +2051,7 @@ function renderTrust(l) {
   const box = $('#sTrust'), rb = $('#sRules');
   if (isSeek(l)) { box.hidden = rb.hidden = true; return; }
   if (!l.user) {
-    box.innerHTML = `<h3 class="info__h" id="trustTitle">Niveau de confiance</h3><p class="trust__demo"><i data-lucide="sparkles"></i> Annonce d’exemple : les vérifications s’appliquent aux annonces publiées par les utilisateurs.</p>`;
+    box.innerHTML = `<p class="trust__demo" id="trustTitle"><i data-lucide="shield-check"></i> Annonce d’exemple : les vérifications d’identité et de logement s’appliquent aux annonces des utilisateurs.</p>`;
   } else {
     const t = l.trust || {};
     const row = (ok, label, wait) => `<li class="${ok ? 'is-ok' : wait ? 'is-wait' : ''}"><i data-lucide="${ok ? 'circle-check' : wait ? 'clock-3' : 'circle-dashed'}"></i>${label}${wait && !ok ? ' <small>en cours</small>' : ''}</li>`;

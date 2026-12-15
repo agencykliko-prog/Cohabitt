@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=1" as="script">
-  <link rel="preload" href="script.js?v=61" as="script">
+  <link rel="preload" href="script.js?v=64" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=87">
+  <link rel="stylesheet" href="styles.css?v=91">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -247,7 +247,7 @@
       <button class="sheet__close" id="close" type="button" aria-label="Fermer"><i data-lucide="x"></i></button>
       <p class="info__place"><i data-lucide="map-pin"></i><span id="sPlace"></span></p>
       <h2 class="info__title" id="sheetTitle"></h2>
-      <div class="info__badges"><span id="sStatus"></span><span class="info__verified" id="sVerified"></span></div>
+      <p class="info__meta"><span id="sStatus"></span><span class="info__verified" id="sVerified"></span></p>
 
       <div class="price">
         <div class="price__head">
@@ -279,13 +279,11 @@
 
       <section class="resa" id="sResa" hidden aria-labelledby="resaTitle"></section>
 
-      <p class="role-note">Cohabitt met en relation propriétaires, colocataires et personnes qui cherchent un logement. La plateforme n’intervient ni dans les paiements entre utilisateurs ni dans les contrats de location, et ne peut être tenue responsable des accords conclus entre eux.</p>
-
-      <button class="report-link" id="reportBtn" type="button"><i data-lucide="flag"></i> Signaler cette annonce</button>
+      <p class="info__fine">Cohabitt met les utilisateurs en relation et n’intervient ni dans les paiements ni dans les contrats entre eux. <button class="report-link" id="reportBtn" type="button">Signaler l’annonce</button></p>
 
       <p class="pass-note" id="passNote"></p>
       <div class="info__cta">
-        <button class="btn btn--dark btn--lg" id="visitBtn" type="button"><i data-lucide="lock-keyhole-open"></i> <span id="visitLabel">Visiter ou contacter · 1&nbsp;000&nbsp;F</span></button>
+        <button class="btn btn--dark btn--lg" id="visitBtn" type="button"><i data-lucide="lock-keyhole-open"></i> <span id="visitLabel">Contacter · 1&nbsp;000&nbsp;F</span></button>
         <button class="btn btn--ghost btn--lg" id="shareBtn" type="button" aria-label="Partager l’annonce"><i data-lucide="share-2"></i></button>
       </div>
     </div>
@@ -670,49 +668,37 @@
 </dialog>
 
 <!-- ============ INSCRIPTION GRATUITE / CONNEXION ============ -->
-<dialog class="modal modal--sm signup" id="signup" aria-labelledby="suTitle">
+<dialog class="modal modal--sm signup" id="signup" aria-labelledby="suTitle" aria-describedby="suLead">
   <form class="modal__inner" id="suForm" novalidate>
     <header class="modal__head">
-      <div>
-        <p class="modal__step" id="suStep">100 % gratuit</p>
-        <h2 class="modal__title" id="suTitle">Créer mon compte</h2>
-      </div>
+      <h2 class="modal__title" id="suTitle">Créer mon compte</h2>
       <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
     </header>
-    <div class="modal__body">
-      <div class="seg-switch" role="tablist" aria-label="Inscription ou connexion">
-        <button type="button" role="tab" aria-selected="true" data-su="new">Inscription</button>
-        <button type="button" role="tab" aria-selected="false" data-su="login">J’ai déjà un compte</button>
-      </div>
+    <div class="modal__body su-body">
       <p class="su-reason" id="suReason" hidden></p>
-      <div class="su-new">
-        <fieldset class="field">
-          <legend>Vous êtes</legend>
-          <div class="checks checks--radio su-roles">
-            <label><input type="radio" name="suRole" value="cherche" checked><span><i data-lucide="search"></i>Je cherche un logement</span></label>
-            <label><input type="radio" name="suRole" value="locataire"><span><i data-lucide="users"></i>Je cherche des colocataires</span></label>
-            <label><input type="radio" name="suRole" value="proprietaire"><span><i data-lucide="key-round"></i>Propriétaire</span></label>
-          </div>
-        </fieldset>
-        <label class="field">
-          <span>Votre prénom</span>
-          <input name="suPrenom" maxlength="30" autocomplete="given-name" placeholder="Ex. Aïcha">
-        </label>
-      </div>
+      <p class="su-lead" id="suLead">Gratuit et sans mot de passe : vous recevez un code sur WhatsApp.</p>
+      <label class="field su-new">
+        <span>Prénom</span>
+        <input name="suPrenom" maxlength="30" autocomplete="given-name" placeholder="Aïcha">
+      </label>
       <label class="field">
-        <span>Votre numéro WhatsApp</span>
+        <span>Numéro WhatsApp</span>
         <div class="phone"><span class="phone__prefix">+225</span><input name="suTel" type="tel" inputmode="numeric" placeholder="07 00 00 00 00" autocomplete="tel-national"></div>
       </label>
-      <ul class="su-perks">
-        <li><i data-lucide="check"></i> Inscription gratuite, sans mot de passe</li>
-        <li><i data-lucide="check"></i> Un code à 6 chiffres sur WhatsApp pour confirmer</li>
-        <li><i data-lucide="check"></i> Vous payez seulement pour publier ou contacter</li>
-      </ul>
-      <p class="consent su-new">En créant un compte, vous acceptez les <a href="conditions.html" target="_blank">conditions d’utilisation</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
+      <fieldset class="field su-new">
+        <legend>Vous êtes</legend>
+        <div class="su-roles">
+          <label><input type="radio" name="suRole" value="cherche" checked><span>Je cherche un logement</span></label>
+          <label><input type="radio" name="suRole" value="locataire"><span>Je cherche des colocataires</span></label>
+          <label><input type="radio" name="suRole" value="proprietaire"><span>Je suis propriétaire</span></label>
+        </div>
+      </fieldset>
       <p class="form-msg is-error" id="suErr" role="alert"></p>
     </div>
-    <footer class="modal__foot">
+    <footer class="modal__foot su-foot">
       <button class="btn btn--dark btn--block" type="submit" id="suOk">Recevoir mon code <i data-lucide="arrow-right"></i></button>
+      <p class="su-switch"><span id="suSwitchText">Déjà un compte ?</span> <button type="button" class="su-switch__btn" id="suSwitch">Se connecter</button></p>
+      <p class="consent su-new">En continuant, vous acceptez les <a href="conditions.html" target="_blank">conditions</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
     </footer>
   </form>
 </dialog>
@@ -765,10 +751,7 @@
 <dialog class="modal modal--sm" id="otp" aria-labelledby="otpTitle">
   <form class="modal__inner" id="otpForm" novalidate>
     <header class="modal__head">
-      <div>
-        <p class="modal__step">Vérification du numéro</p>
-        <h2 class="modal__title" id="otpTitle">Entrez le code reçu</h2>
-      </div>
+      <h2 class="modal__title" id="otpTitle">Entrez le code reçu</h2>
       <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
     </header>
     <div class="modal__body">
@@ -846,6 +829,6 @@
 </svg>
 
 <script src="assets/icons.js?v=1" defer></script>
-<script src="script.js?v=61" defer></script>
+<script src="script.js?v=64" defer></script>
 </body>
 </html>

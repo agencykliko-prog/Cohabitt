@@ -10,8 +10,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="preconnect" href="https://api.fontshare.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=62">
-  <link rel="stylesheet" href="admin.css?v=20">
+  <link rel="stylesheet" href="styles.css?v=89">
+  <link rel="stylesheet" href="admin.css?v=25">
   <script src="admin-auth.js?v=30"></script>
   <script>
     // Déjà connecté : direction le centre de contrôle
@@ -21,20 +21,12 @@
 <body class="admin auth">
 
 <main class="auth__wrap">
-  <section class="auth__brand" aria-hidden="true">
-    <img src="assets/cohabitt-logo-light.png" alt="" width="188" height="34" class="auth__logo">
-    <div class="auth__brand-mid">
-      <img src="assets/cohabitt-mark.png" alt="" width="120" height="120" class="auth__mark">
-      <p class="auth__quote">Chaque annonce en ligne,<br>chaque colocataire rassuré.</p>
-    </div>
-    <p class="auth__small">Centre de contrôle · accès réservé à l’équipe Cohabitt</p>
-  </section>
 
   <section class="auth__panel">
     <form class="auth__form" id="loginForm" novalidate>
       <img src="assets/cohabitt-logo.png" alt="Cohabitt" width="166" height="30" class="auth__logo-sm">
-      <h1 class="auth__title">Connexion</h1>
-      <p class="auth__lead">Accédez au centre de contrôle avec votre compte administrateur.</p>
+      <h1 class="auth__title">Centre de contrôle</h1>
+      <p class="auth__lead"></p>
 
       <p class="auth__notice" id="notice" role="status" hidden></p>
 
@@ -63,7 +55,6 @@
         <span id="submitLabel">Se connecter</span><i data-lucide="arrow-right"></i>
       </button>
 
-      <p class="auth__foot"><i data-lucide="shield-check"></i> Pour votre sécurité, la session se ferme après 8 h.</p>
       <a href="index.html" class="auth__back">← Retour au site</a>
     </form>
   </section>
