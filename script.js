@@ -1736,26 +1736,32 @@ function renderAccount() {
   $('#accAvatar').textContent = acc.prenom.charAt(0).toUpperCase();
   $('#accTitle').textContent = acc.prenom;
   $('#accTel').textContent = `+225 ${acc.tel.replace(/(\d{2})(?=\d)/g, '$1 ')}`;
-  // Crédits : une phrase, seulement ce qui est disponible
-  const credits = [
-    w.ownUntil > now ? `annonces propriétaire illimitées jusqu’au ${dateFr(w.ownUntil)}` : w.own ? plural2(w.own, 'annonce') + ' propriétaire' : '',
-    w.sk ? plural2(w.sk, 'annonce') + ' colocation' : '',
-    w.weekUntil > now ? `contacts illimités jusqu’au ${dateFr(w.weekUntil)}` : w.contacts ? plural2(w.contacts, 'contact') : '',
-  ].filter(Boolean);
-  $('#accPlan').innerHTML = credits.length
-    ? `<span>Vos crédits</span> <strong>${credits.join(' · ')}</strong>`
-    : `<span>Aucun crédit pour l’instant.</span> Ils s’achètent à la publication ou au premier contact, dès ${fmt(minPrice())} F.`;
+  $('#accSince').textContent = `Membre gratuit depuis le ${dateFr(acc.since)}`;
+  const row = (ic, label, val) => `<li><i data-lucide="${ic}"></i><span>${label}</span><strong>${val}</strong></li>`;
+  const active = w.own || w.ownUntil > now || w.sk || w.contacts || w.weekUntil > now;
+  $('#accPlan').className = `plan-card${active ? ' is-active' : ''}`;
+  $('#accPlan').innerHTML = `
+    <div class="plan-card__top"><span class="plan-card__badge"><i data-lucide="wallet"></i> Mes crédits</span><span>Compte gratuit</span></div>
+    <ul class="credits">
+      ${row('key-round', 'Annonces propriétaire', w.ownUntil > now ? `illimitées jusqu’au ${dateFr(w.ownUntil)}` : w.own)}
+      ${row('users', 'Annonces colocation', w.sk)}
+      ${row('ticket', 'Contacts', w.weekUntil > now ? `illimités jusqu’au ${dateFr(w.weekUntil)}` : w.contacts)}
+    </ul>
+    ${active ? '' : `<p class="plan-card__text">Les crédits s’achètent à la publication ou au premier contact, dès ${fmt(minPrice())} F.</p>`}`;
+  $('#accCountMine').textContent = mine.length;
+  $('#accCountContacts').textContent = w.weekUntil > now ? '∞' : w.contacts;
   $('#tabMine').innerHTML = mine.length
     ? `<ul class="rows">${mine.map(m => {
         const exp = m.until && m.until < now;
-        return `<li class="row acc-row${exp ? ' is-expired' : ''}">
-          <span class="row__main"><strong>${esc(m.title)}</strong><small><span class="acc-state${exp ? ' is-off' : ''}">${exp ? `Expirée le ${dateFr(m.until)}` : m.until ? `En ligne jusqu’au ${dateFr(m.until)}` : `Publiée le ${dateFr(m.at)}`}</span> · ${esc(m.lieu)}</small>
-            <span class="row__acts">${exp ? `<button type="button" class="row__btn row__btn--main" data-renew="${m.id}">Renouveler</button>` : ''}<button type="button" class="row__btn" data-del="${m.id}">Supprimer</button></span></span></li>`;
+        return `<li class="row${exp ? ' is-expired' : ''}"><span class="row__ico"><i data-lucide="${m.kind === 'recherche' ? 'users' : 'home'}"></i></span>
+          <span class="row__main"><strong>${esc(m.title)}</strong><small>${esc(m.lieu)} · ${exp ? `expirée le ${dateFr(m.until)}` : m.until ? `en ligne jusqu’au ${dateFr(m.until)}` : `publiée le ${dateFr(m.at)}`}</small>
+            <span class="row__acts">${exp ? `<button type="button" class="row__btn row__btn--main" data-renew="${m.id}"><i data-lucide="refresh-cw"></i> Renouveler</button>` : ''}<button type="button" class="row__btn" data-del="${m.id}">Supprimer</button></span></span>
+          <span class="pill ${exp ? 'pill--pending' : 'pill--live'}">${exp ? 'Expirée' : 'En ligne'}</span></li>`;
       }).join('')}</ul>`
-    : `<div class="empty-state"><p>Aucune annonce pour l’instant.</p></div>`;
+    : `<div class="empty-state"><i data-lucide="home"></i><p>Aucune annonce pour l’instant.</p><button class="btn btn--dark btn--sm" type="button" data-publish>Publier une annonce</button></div>`;
   $('#tabContacts').innerHTML = contacts.length
     ? `<ul class="rows">${contacts.map(l => `<li class="row">${l.photos.length ? `<img class="row__img" src="${src(l.photos[0], 120, 90)}" alt="">` : `<span class="row__ico"><i data-lucide="users"></i></span>`}<span class="row__main"><strong>${esc(l.title)}</strong><small>${esc(lieuCourt(l))} · ${fmt(per(l))} FCFA / mois</small></span><button class="row__go" type="button" data-goto="${l.id}" aria-label="Ouvrir ${esc(l.title)}"><i data-lucide="arrow-right"></i></button></li>`).join('')}</ul>`
-    : `<div class="empty-state"><p>Les contacts que vous obtenez apparaissent ici. Un annonceur ne se paie qu’une fois.</p></div>`;
+    : `<div class="empty-state"><i data-lucide="key-round"></i><p>Les contacts que vous débloquez apparaissent ici. Un annonceur ne se paie qu’une fois.</p></div>`;
   $$('[data-publish]', accDlg).forEach(b => b.onclick = () => { accDlg.close(); openPublish(); });
   icons();
 }

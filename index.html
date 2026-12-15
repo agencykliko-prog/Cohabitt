@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=1" as="script">
-  <link rel="preload" href="script.js?v=66" as="script">
+  <link rel="preload" href="script.js?v=67" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=96">
+  <link rel="stylesheet" href="styles.css?v=97">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -703,18 +703,29 @@
 <!-- ============ MON COMPTE ============ -->
 <dialog class="drawer" id="account" aria-labelledby="accTitle">
   <div class="drawer__inner">
-    <header class="drawer__head acc-head">
-      <div class="acc-id">
-        <span class="acc-id__avatar" id="accAvatar" aria-hidden="true">A</span>
-        <div><h2 class="acc-id__name" id="accTitle">Bonjour</h2><p class="acc-id__tel" id="accTel"></p></div>
-      </div>
+    <header class="drawer__head">
+      <img src="assets/cohabitt-logo.webp" alt="Cohabitt" class="drawer__logo" width="138" height="25" loading="lazy" decoding="async">
       <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
     </header>
-    <div class="drawer__body acc-body">
-      <p class="acc-credits" id="accPlan"></p>
+    <div class="drawer__body">
+      <section class="profile">
+        <span class="profile__avatar" id="accAvatar" aria-hidden="true">A</span>
+        <div class="profile__id">
+          <h2 class="profile__name" id="accTitle">Bonjour</h2>
+          <p class="profile__tel" id="accTel"></p>
+          <p class="profile__since" id="accSince"></p>
+        </div>
+      </section>
 
-      <div class="tabs acc-tabs" role="tablist" aria-label="Mon espace">
-        <button role="tab" aria-selected="true" aria-controls="tabMine" id="tMine" type="button">Annonces</button>
+      <section class="plan-card" id="accPlan"></section>
+
+      <dl class="stats">
+        <div><dt>Annonces publiées</dt><dd id="accCountMine">0</dd></div>
+        <div><dt>Contacts disponibles</dt><dd id="accCountContacts">0</dd></div>
+      </dl>
+
+      <div class="tabs" role="tablist" aria-label="Mon espace">
+        <button role="tab" aria-selected="true" aria-controls="tabMine" id="tMine" type="button">Mes annonces</button>
         <button role="tab" aria-selected="false" aria-controls="tabContacts" id="tContacts" type="button">Contacts</button>
         <button role="tab" aria-selected="false" aria-controls="tabVerif" id="tVerif" type="button">Vérifications</button>
         <button role="tab" aria-selected="false" aria-controls="tabGroup" id="tGroup" type="button">Groupe</button>
@@ -726,9 +737,9 @@
       <div class="tabpanel" role="tabpanel" id="tabGroup" aria-labelledby="tGroup" hidden></div>
       <div class="tabpanel" role="tabpanel" id="tabHelp" aria-labelledby="tHelp" hidden></div>
     </div>
-    <footer class="drawer__foot acc-foot">
-      <button class="btn btn--dark btn--block" type="button" data-publish><i data-lucide="plus"></i> Nouvelle annonce</button>
-      <button class="acc-foot__out" type="button" id="logout">Se déconnecter</button>
+    <footer class="drawer__foot">
+      <button class="btn btn--ghost" type="button" id="logout"><i data-lucide="log-out"></i> Se déconnecter</button>
+      <button class="btn btn--dark" type="button" data-publish><i data-lucide="plus"></i> Nouvelle annonce</button>
     </footer>
   </div>
 </dialog>
@@ -815,6 +826,6 @@
 </svg>
 
 <script src="assets/icons.js?v=1" defer></script>
-<script src="script.js?v=66" defer></script>
+<script src="script.js?v=67" defer></script>
 </body>
 </html>
