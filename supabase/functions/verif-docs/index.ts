@@ -5,6 +5,11 @@
 //          kind : identity (pièce + selfie) | occupancy (bail, accord du bailleur…) | ownership (titre, mandat)
 //   POST { action: 'view', id }  + en-tête Authorization: Bearer <jeton admin>
 //        → { docs: [{ path, url }] } : liens de lecture valables 10 minutes (administrateurs uniquement)
+//   POST { action: 'purge' }
+//        → { purged }  : efface les fichiers des vérifications décidées depuis plus de 30 jours.
+//          Appelée chaque nuit par la base (pg_cron). Sans paramètre et sans effet sur ce qui n'est
+//          pas encore échu : un appel de plus ne fait qu'avancer le ménage déjà prévu.
+//          Supprime aussi les fichiers dont la vérification n'existe plus (compte supprimé).
 //
 // Les justificatifs sont dans le stockage privé « verif-docs » : jamais publics.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -57,6 +62,32 @@ Deno.serve(async (req) => {
       docs.push({ path, url: s ? s.signedUrl : null });
     }
     return json({ docs });
+  }
+
+  if (b.action === 'purge') {
+    const limit = new Date(Date.now() - 30 * 864e5).toISOString();
+    const { data: rows, error } = await db.from('verifications').select('id, docs')
+      .in('status', ['approved', 'rejected']).lt('reviewed_at', limit).is('purged_at', null).limit(200);
+    if (error) return json({ error: 'server' }, 500);
+    let purged = 0;
+    for (const v of rows || []) {
+      const paths = ((v.docs || []) as string[]).filter(Boolean);
+      if (paths.length) {
+        const { error: e2 } = await db.storage.from('verif-docs').remove(paths);
+        if (e2) continue;   // nouvel essai la nuit suivante
+      }
+      const { error: e3 } = await db.from('verifications').update({ docs: [], purged_at: new Date().toISOString() }).eq('id', v.id);
+      if (!e3) purged++;
+    }
+    // Fichiers sans vérification (compte supprimé, ligne effacée) : supprimés aussi
+    const { data: orphans } = await db.rpc('verif_orphans');
+    const names = ((orphans || []) as string[]).filter(Boolean);
+    let orphansRemoved = 0;
+    if (names.length) {
+      const { error: e4 } = await db.storage.from('verif-docs').remove(names);
+      if (!e4) orphansRemoved = names.length;
+    }
+    return json({ purged, orphans: orphansRemoved });
   }
 
   return json({ error: 'action' }, 400);

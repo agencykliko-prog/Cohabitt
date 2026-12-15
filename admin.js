@@ -75,7 +75,7 @@ async function load() {
     DB.resa = (d.reservations || []).map(r => ({ id: r.id, listing: r.listing_id, state: r.state, prenom: r.prenom || (r.demo ? 'Exemple' : ''), demo: r.demo,
       until: ms(r.until), closedAt: ms(r.closed_at), intentTenant: r.intent_tenant, intentOwner: r.intent_owner, finalTenant: r.final_tenant, finalOwner: r.final_owner }));
     DB.verifs = (d.verifications || []).map(v => ({ id: v.id, tel: v.tel, prenom: v.prenom, kind: v.kind, listing: v.listing_id, listingTitle: v.listing_title, status: v.status,
-      declared: v.declared || {}, docs: v.docs || [], note: v.note, at: ms(v.created_at), reviewedAt: ms(v.reviewed_at), reviewedBy: v.reviewed_by }));
+      declared: v.declared || {}, docs: v.docs || [], purgedAt: ms(v.purged_at), note: v.note, at: ms(v.created_at), reviewedAt: ms(v.reviewed_at), reviewedBy: v.reviewed_by }));
     DB.groups = d.groups || [];
     DB.unlocks = (d.unlocks || []).map(u => ({ at: ms(u.at), listing: u.listing }));
     DB.wallets = d.wallets || {};
@@ -651,8 +651,8 @@ async function showDocs(id) {
   try { const r = await fetch(`${SB_URL}/functions/v1/verif-docs`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'view', id }) }); d = await r.json(); } catch {}
   const docs = d.docs || [];
   openPanel(`${VKIND[v.kind]} · ${v.prenom}`, `
-    <p class="muted">Liens privés valables 10 minutes. Ne téléchargez pas ces documents sur un appareil partagé.</p>
-    ${docs.length ? `<div class="vdocs">${docs.map((x, i) => x.url ? (/\.pdf$/.test(x.path) ? `<a class="btn btn--ghost btn--sm" href="${x.url}" target="_blank" rel="noopener">Ouvrir le document ${i + 1} (PDF)</a>` : `<a href="${x.url}" target="_blank" rel="noopener"><img src="${x.url}" alt="Document ${i + 1}" loading="lazy"></a>`) : `<p class="muted">Document ${i + 1} non reçu (envoi interrompu).</p>`).join('')}</div>` : '<p class="muted">Aucun document reçu : demandez un nouvel envoi.</p>'}`,
+    <p class="muted">Liens privés valables 10 minutes. Ne téléchargez pas ces documents sur un appareil partagé. Ils sont supprimés automatiquement 30 jours après votre décision.</p>
+    ${docs.length ? `<div class="vdocs">${docs.map((x, i) => x.url ? (/\.pdf$/.test(x.path) ? `<a class="btn btn--ghost btn--sm" href="${x.url}" target="_blank" rel="noopener">Ouvrir le document ${i + 1} (PDF)</a>` : `<a href="${x.url}" target="_blank" rel="noopener"><img src="${x.url}" alt="Document ${i + 1}" loading="lazy"></a>`) : `<p class="muted">Document ${i + 1} non reçu (envoi interrompu).</p>`).join('')}</div>` : `<p class="muted">${v.purgedAt ? `Documents supprimés le ${dFr(v.purgedAt)}, 30 jours après la décision.` : 'Aucun document reçu : demandez un nouvel envoi.'}</p>`}`,
     v.status === 'pending' ? `<button class="btn btn--ghost" type="button" data-vko="${v.id}">Refuser</button><button class="btn btn--dark" type="button" data-vok="${v.id}"><i data-lucide="badge-check"></i> Valider</button>` : '');
   $$('[data-vok]', panel).forEach(b => b.addEventListener('click', () => reviewVerif(b.dataset.vok, true)));
   $$('[data-vko]', panel).forEach(b => b.addEventListener('click', () => reviewVerif(b.dataset.vko, false)));
