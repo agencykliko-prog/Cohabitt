@@ -1787,3 +1787,12 @@ body { background: var(--paper); }
 #publish .modal__foot { flex-wrap: wrap; }
 #publish .pub__err { flex: 1 0 100%; margin: 0; min-height: 0; font-size: .875rem; }
 #publish .pub__err:empty { display: none; }
+
+/* Mon compte sur mobile : les cinq onglets tiennent sur l'écran, Aide comprise */
+.tab-short { display: none; }
+@media (max-width: 480px) {
+  #account .tabs { gap: 2px; padding: 3px; }
+  #account .tabs button { font-size: .8125rem; padding-inline: .3rem; }
+  #account .tab-long { display: none; }
+  #account .tab-short { display: inline; }
+}
