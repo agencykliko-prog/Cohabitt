@@ -421,6 +421,21 @@ function openListing(id) {
   }[l.status];
   openPanel('Annonce', body, foot);
   $$('[data-act]', panel).forEach(b => b.addEventListener('click', () => listingAction(l, b.dataset.act)));
+  if (!l.demo) loadPhotoProofs(l);
+}
+// Preuves des photos : date, source, position GPS exacte (visible ici seulement), doublons
+async function loadPhotoProofs(l) {
+  let pr; try { pr = await adminRpc('admin_photo_proofs', { p_listing: l.id }); } catch { return; }
+  const dl = $('#panelBody .pn-dl'); if (!dl || !panel.open) return;
+  const SRC = { camera: 'appareil photo Cohabitt', exif: 'données d’origine (EXIF)' };
+  const html = !pr || !pr.length
+    ? '<p class="muted">Aucune preuve envoyée (annonce publiée avant les photos vérifiées, ou photos sans empreinte).</p>'
+    : `<ul class="mini proofs">${pr.map(x => `<li><span><strong>Photo ${x.idx + 1}</strong> ${x.ok ? badge('paid', 'Vérifiée') : x.dup_of ? badge('failed', 'Doublon') : badge('pending', 'Non vérifiée')}
+        <small class="block muted">${x.source ? SRC[x.source] : 'aucune date'}${x.taken_at ? ` · prise le ${dFr(ms(x.taken_at), { day: 'numeric', month: 'long', year: 'numeric' })} à ${hFr(ms(x.taken_at))}` : ''}${x.km != null ? ` · à ${String(x.km).replace('.', ',')} km du quartier` : ''}${x.accuracy ? ` · précision ${Math.round(x.accuracy)} m` : ''}</small>
+        ${x.dup_of ? `<small class="block is-error">Même photo que l’annonce ${esc(listing(x.dup_of)?.title || x.dup_of)}</small>` : ''}</span>
+        ${x.lat != null ? `<a class="btn btn--ghost btn--xs" href="https://www.google.com/maps?q=${x.lat},${x.lng}" target="_blank" rel="noopener"><i data-lucide="map-pin"></i> Carte</a>` : ''}</li>`).join('')}</ul>`;
+  dl.insertAdjacentHTML('afterend', `<section class="pn-proofs"><h4 class="pn-sub">Photos vérifiées</h4>${html}</section>`);
+  icons();
 }
 window.act = act;
 function listingAction(l, act) {

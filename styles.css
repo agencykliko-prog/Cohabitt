@@ -1852,3 +1852,15 @@ body { background: var(--paper); }
 .tabs [role=tab].has-dot::after { content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #C98A06; }
 #sTrust .rv-list li { display: block; }
 #sTrust .rv-list li > .stars { display: inline-flex; }
+
+/* ---------- Photos vérifiées (date + GPS) ---------- */
+.upload--cam { border-style: solid; border-color: var(--forest); background: var(--tint, #EAF0D2); color: var(--forest); }
+.upload--cam svg { color: var(--forest); }
+.uploads figure .up-proof { position: absolute; left: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border-radius: 99px; background: rgba(29, 46, 27, .82); color: #fff; font-size: .6875rem; font-weight: 700; line-height: 1.3; }
+.uploads figure .up-proof svg { width: 11px; height: 11px; }
+.uploads figure .up-proof--no { background: rgba(122, 31, 20, .78); font-weight: 600; }
+.up-hint { display: block; margin-top: .5rem; font-size: .8125rem; line-height: 1.45; color: var(--forest-70); }
+.up-note { display: flex; gap: .4rem; align-items: flex-start; margin: .4rem 0 0; font-size: .8125rem; line-height: 1.45; color: var(--forest); }
+.up-note:empty { display: none; }
+.up-note svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--lime-deep); }
+.tour__room svg { width: 12px; height: 12px; vertical-align: -1px; }

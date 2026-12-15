@@ -371,3 +371,6 @@ body.auth { min-height: 100vh; }
 .av-rule svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
 .av-stars { font-size: 1rem; letter-spacing: 1px; color: #C98A06; }
 .av-stars--1, .av-stars--2 { color: #B42318; }
+.pn-proofs { margin-top: 1.25rem; }
+.pn-sub { margin: 0 0 .5rem; font-size: .9375rem; font-weight: 700; }
+.proofs .is-error { color: #B42318; }

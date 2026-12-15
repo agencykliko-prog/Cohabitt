@@ -446,7 +446,7 @@ function go(i) {
   if (!cur || !cur.photos.length) return;
   idx = Math.max(0, Math.min(cur.photos.length - 1, i));
   track.style.transform = `translateX(${-idx * 100}%)`;
-  $('#room').textContent = cur.photos[idx].room;
+  $('#room').innerHTML = esc(cur.photos[idx].room) + photoMeta(cur, idx); icons();
   $('#index').textContent = `${idx + 1} / ${cur.photos.length}`;
   $('#prev').disabled = idx === 0;
   $('#next').disabled = idx === cur.photos.length - 1;
@@ -887,7 +887,7 @@ let pubDirty = false;
    Les annonces d'exemple restent dans le code (affichage immédiat) ; la base décide si elles sont en ligne. */
 const fromRow = r => {
   const at = Date.parse(r.created_at);
-  return { ...r.data, trust: r.trust || {}, id: r.id, kind: r.kind, role: r.role || r.data.role, title: r.title, ville: r.ville, commune: r.commune || '', quartier: r.quartier || '',
+  return { ...r.data, trust: r.trust || {}, photo_check: r.photo_check || null, id: r.id, kind: r.kind, role: r.role || r.data.role, title: r.title, ville: r.ville, commune: r.commune || '', quartier: r.quartier || '',
     user: !r.demo, at, until: r.until ? Date.parse(r.until) : 0, age: Math.max(0, Math.floor((Date.now() - at) / 36e5)), photos: r.data.photos || [], near: r.data.near || [], tags: r.data.tags || [] };
 };
 /* Score de confiance (0-100) et historique public de l'annonceur, calculés par le serveur */
@@ -904,7 +904,7 @@ function vBadge(l) {
 }
 async function loadListings() {
   let rows;
-  try { rows = await sbFetch('/rest/v1/listings?select=id,kind,role,title,ville,commune,quartier,data,demo,created_at,until,trust&order=created_at.desc&limit=500'); }
+  try { rows = await sbFetch('/rest/v1/listings?select=id,kind,role,title,ville,commune,quartier,data,demo,created_at,until,trust,photo_check&order=created_at.desc&limit=500'); }
   catch { return; }                                           // hors ligne : on garde les annonces d'exemple
   const live = new Set(rows.map(r => r.id));
   for (let i = LISTINGS.length - 1; i >= 0; i--) if (!LISTINGS[i].user && !live.has(LISTINGS[i].id)) LISTINGS.splice(i, 1);   // masquées par la modération
@@ -1007,14 +1007,18 @@ const MAX_MB = 10;                      // taille maximale d'une photo importée
 function renderUploads() {
   $$('#uploads figure').forEach(f => f.remove());
   const add = $('#uploads .upload');
-  add.hidden = pubPhotos.length + pubBusy >= MAX_PHOTOS;
+  $$('#uploads .upload').forEach(u => { u.hidden = pubPhotos.length + pubBusy >= MAX_PHOTOS; });
   $('#photoCount').textContent = pubBusy ? `(préparation de ${plural2(pubBusy, 'photo')}…)`
     : pubPhotos.length ? `(${pubPhotos.length} / ${MAX_PHOTOS})`
     : hasHome() ? `(une par pièce, ${MAX_PHOTOS} max.)` : '';
   pubPhotos.forEach((p, i) => add.insertAdjacentHTML('beforebegin',
-    `<figure><img src="${p.url}" alt="Photo ${i + 1}" decoding="async"><button type="button" data-rm="${i}" aria-label="Retirer la photo ${i + 1}"><i data-lucide="x"></i></button></figure>`));
+    `<figure><img src="${p.url}" alt="Photo ${i + 1}" decoding="async"><button type="button" data-rm="${i}" aria-label="Retirer la photo ${i + 1}"><i data-lucide="x"></i></button>${proofOk(p.proof) ? `<span class="up-proof" title="Date et position enregistrées"><i data-lucide="map-pin"></i>${new Date(p.proof.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span>` : '<span class="up-proof up-proof--no" title="Sans date ni position : la photo ne sera pas vérifiée">Non vérifiée</span>'}</figure>`));
+  const nv = pubPhotos.filter(x => proofOk(x.proof)).length;
+  $('#photoProofNote').innerHTML = !pubPhotos.length ? '' : nv === pubPhotos.length
+    ? '<i data-lucide="badge-check"></i> Toutes vos photos sont datées et localisées : l’annonce affichera « Photos vérifiées ».'
+    : `<i data-lucide="info"></i> ${nv} photo${nv > 1 ? 's' : ''} sur ${pubPhotos.length} datée${nv > 1 ? 's' : ''} et localisée${nv > 1 ? 's' : ''}. Prenez les autres avec « Prendre », sur place, pour obtenir « Photos vérifiées ».`;
   for (let k = 0; k < pubBusy; k++) add.insertAdjacentHTML('beforebegin', '<figure class="is-loading" aria-hidden="true"><span class="spin"></span></figure>');
-  if (pubPhotos.length) add.classList.remove('is-invalid');
+  if (pubPhotos.length) $$('#uploads .upload').forEach(u => u.classList.remove('is-invalid'));
   icons();
 }
 // Réduit une photo à 1 280 px (JPEG) + une vignette 240 px pour l'aperçu.
@@ -1031,11 +1035,98 @@ const canvasBlob = (src, w, h, side, q) => new Promise(resolve => {
   ctx.drawImage(src, 0, 0, c.width, c.height);
   c.toBlob(b => { c.width = c.height = 0; resolve(b); }, 'image/jpeg', q);
 });
+// Empreinte visuelle (dHash 64 bits) : deux photos de la même pièce donnent des empreintes très proches,
+// même recadrées légèrement ou recompressées. Sert à repérer les photos reprises d'une autre annonce.
+const dHash = src => {
+  try {
+    const c = document.createElement('canvas'); c.width = 9; c.height = 8;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(src, 0, 0, 9, 8);
+    const d = ctx.getImageData(0, 0, 9, 8).data;
+    const g = i => d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114;
+    let hex = '';
+    for (let y = 0; y < 8; y++) {
+      let byte = 0;
+      for (let x = 0; x < 8; x++) byte = (byte << 1) | (g(y * 9 + x) > g(y * 9 + x + 1) ? 1 : 0);
+      hex += byte.toString(16).padStart(2, '0');
+    }
+    return hex;
+  } catch { return null; }
+};
 const encode = async (src, w, h) => {
   const blob = await canvasBlob(src, w, h, MAX_SIDE, .8);
   const thumb = blob ? await canvasBlob(src, w, h, THUMB_SIDE, .7) : null;
-  return blob ? { blob, thumb: thumb || blob } : null;
+  return blob ? { blob, thumb: thumb || blob, hash: dHash(src) } : null;
 };
+
+/* ---------- Photos vérifiées : date de prise de vue et position GPS ---------- */
+// Lecture des données d'origine (EXIF) d'une photo JPEG avant sa réduction, qui les efface.
+async function readExif(file) {
+  try {
+    const buf = await file.slice(0, 256 * 1024).arrayBuffer();
+    const v = new DataView(buf);
+    if (v.getUint16(0) !== 0xFFD8) return null;
+    let o = 2;
+    while (o + 4 < v.byteLength) {
+      const marker = v.getUint16(o), size = v.getUint16(o + 2);
+      if (marker === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) return parseTiff(v, o + 10);
+      if ((marker & 0xFF00) !== 0xFF00) break;
+      o += 2 + size;
+    }
+  } catch {}
+  return null;
+}
+function parseTiff(v, t) {
+  const le = v.getUint16(t) === 0x4949;
+  const u16 = o => v.getUint16(t + o, le), u32 = o => v.getUint32(t + o, le);
+  const ifd = off => { const n = u16(off), tags = {}; for (let k = 0; k < n; k++) { const e = off + 2 + k * 12; tags[u16(e)] = e; } return tags; };
+  const str = e => { const n = u32(e + 4), at = n > 4 ? u32(e + 8) : e + 8; let r = ''; for (let k = 0; k < n - 1; k++) r += String.fromCharCode(v.getUint8(t + at + k)); return r; };
+  const rat3 = e => { const at = u32(e + 8); return [0, 1, 2].map(k => u32(at + k * 8) / (u32(at + k * 8 + 4) || 1)); };
+  const out = {};
+  const ifd0 = ifd(u32(4));
+  if (ifd0[0x8769]) { const ex = ifd(u32(ifd0[0x8769] + 8)); const e = ex[0x9003] || ex[0x9004]; if (e) out.date = str(e); }
+  if (!out.date && ifd0[0x0132]) out.date = str(ifd0[0x0132]);
+  if (ifd0[0x8825]) {
+    const g = ifd(u32(ifd0[0x8825] + 8));
+    if (g[2] && g[4]) {
+      const dms = a => a[0] + a[1] / 60 + a[2] / 3600;
+      let lat = dms(rat3(g[2])), lng = dms(rat3(g[4]));
+      if (g[1] && String.fromCharCode(v.getUint8(t + g[1] + 8)) === 'S') lat = -lat;
+      if (g[3] && String.fromCharCode(v.getUint8(t + g[3] + 8)) === 'W') lng = -lng;
+      if (isFinite(lat) && isFinite(lng) && (lat || lng)) Object.assign(out, { lat, lng });
+    }
+  }
+  // « 2026:12:15 14:03:22 » (heure locale de l'appareil ; Abidjan = UTC)
+  const m = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(out.date || '');
+  out.at = m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
+  return out;
+}
+// Position du téléphone au moment de la prise de vue (photos prises depuis Cohabitt)
+let lastPos = null;
+const getPos = () => new Promise(resolve => {
+  if (lastPos && Date.now() - lastPos.t < 120000) return resolve(lastPos);
+  if (!navigator.geolocation) return resolve(null);
+  navigator.geolocation.getCurrentPosition(
+    p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, t: Date.now() }; resolve(lastPos); },
+    () => resolve(null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+});
+const kmBetween = (a, b) => {
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const h = Math.sin(rad(b[0] - a[0]) / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(rad(b[1] - a[1]) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+// Preuve d'une photo : appareil photo (date + GPS du téléphone) ou EXIF d'origine
+async function photoProof(file, fromCamera) {
+  const ex = await readExif(file);
+  const fresh = Date.now() - (file.lastModified || 0) < 10 * 60000;
+  if (fromCamera && fresh) {
+    const pos = (ex && ex.lat != null) ? { lat: ex.lat, lng: ex.lng, accuracy: null } : await getPos();
+    return { source: 'camera', at: (ex && ex.at) || file.lastModified || Date.now(), ...(pos ? { lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy } : {}) };
+  }
+  if (ex && ex.at) return { source: 'exif', at: ex.at, ...(ex.lat != null ? { lat: ex.lat, lng: ex.lng } : {}) };
+  return null;
+}
+const proofOk = pr => !!(pr && pr.at && pr.lat != null && Date.now() - pr.at < 60 * 864e5);
 const shrinkBitmap = async file => {
   if (!('createImageBitmap' in window)) return null;
   let bmp = null;
@@ -1062,7 +1153,7 @@ const shrinkImg = file => new Promise(resolve => {
 const shrink = async file => (await shrinkBitmap(file)) || shrinkImg(file);
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const isImage = f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name || '');
-$('#pubPhotos').addEventListener('change', async e => {
+const onPhotos = fromCamera => async e => {
   const all = [...e.target.files];
   e.target.value = '';
   const errors = [];
@@ -1080,16 +1171,22 @@ $('#pubPhotos').addEventListener('change', async e => {
   const bad = [];
   // Une photo à la fois, avec une courte pause pour laisser le navigateur libérer la mémoire.
   for (const f of files) {
-    let r = null;
+    let r = null, proof = null;
+    try { proof = await photoProof(f, fromCamera); } catch { proof = null; }
     try { r = await shrink(f); } catch { r = null; }
     pubBusy -= 1;
-    if (r) pubPhotos.push({ blob: r.blob, url: URL.createObjectURL(r.thumb), thumb: r.thumb });
+    if (r) pubPhotos.push({ blob: r.blob, url: URL.createObjectURL(r.thumb), thumb: r.thumb, hash: r.hash, proof });
     else bad.push(`${f.name} : format non reconnu ou photo trop lourde pour ce téléphone, essayez une capture JPG`);
     renderUploads();
     await pause(40);
   }
   if (bad.length) toast(bad.join(' · '), 'image-off');
-});
+  if (fromCamera && pubPhotos.length && !pubPhotos[pubPhotos.length - 1].proof?.lat) toast('Position non disponible : autorisez la localisation pour que la photo soit vérifiée.', 'map-pin');
+};
+$('#pubPhotos').addEventListener('change', onPhotos(false));
+$('#pubCamera').addEventListener('change', onPhotos(true));
+// Demande la localisation dès le clic sur « Prendre », pour qu'elle soit prête à la prise de vue
+$('#pubCamera').addEventListener('click', () => { getPos(); });
 $('#uploads').addEventListener('click', e => {
   const b = e.target.closest('[data-rm]');
   if (!b) return;
@@ -1148,7 +1245,7 @@ function validate() {
     mark(f.tel, f.tel.value.replace(/\D/g, '').length !== 10, 'votre numéro WhatsApp (10 chiffres)');
   }
   const noPhoto = own && pubPhotos.length === 0;
-  $('#uploads .upload').classList.toggle('is-invalid', noPhoto);
+  $$('#uploads .upload').forEach(u => u.classList.toggle('is-invalid', noPhoto));
   const what = errs.map(e => e[1]);
   if (noPhoto) what.push('au moins une photo du logement');
   $('#pubErr').textContent = what.length ? `À compléter : ${what.join(', ')}.` : '';
@@ -1205,6 +1302,18 @@ async function publishNow(fresh = false) {
   const submit = $('#pubForm [type=submit]');
   submit.disabled = true; submit.classList.add('is-loading');
   const token = newToken();
+  // Photos déjà publiées par un autre annonceur : refus avant tout paiement ou décompte de crédit
+  const hashes = pubPhotos.map(x => x.hash || '');
+  if (hashes.some(Boolean) && sid()) {
+    let dup = [];
+    try { dup = (await rpc('photo_dupes', { p_session: sid(), p_hashes: hashes })) || []; } catch { dup = []; }
+    if (dup.length) {
+      submit.disabled = false; submit.classList.remove('is-loading');
+      $('#pubErr').textContent = `${dup.length > 1 ? `Les photos ${dup.map(i => i + 1).join(', ')} sont déjà utilisées` : `La photo ${dup[0] + 1} est déjà utilisée`} dans l’annonce d’un autre annonceur. Retirez-${dup.length > 1 ? 'les' : 'la'} et prenez vos propres photos du logement.`;
+      $('#uploads').scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+      return;
+    }
+  }
   try {
     // 1. photos vers le stockage (photo + miniature), 2. publication : le serveur vérifie et décompte le crédit
     l.photos = await Promise.all(pubPhotos.map(async (p, i) => {
@@ -1215,6 +1324,18 @@ async function publishNow(fresh = false) {
     const res = await rpc('publish_listing', { p_session: sid(), p_listing: { ...payload, id: l.id, contact: l.contact }, p_token: token });
     l.until = res.until;
     setWallet(tel, res.wallet);
+    // 3. preuves des photos (date, GPS, empreinte) : enregistrées à part, GPS exact jamais public
+    if (pubPhotos.length && sid()) {
+      const g = geoOf(l);
+      const proofs = pubPhotos.map((x, i) => ({ idx: i, hash: x.hash, source: x.proof?.source || null,
+        taken_at: x.proof?.at ? new Date(x.proof.at).toISOString() : null, lat: x.proof?.lat ?? null, lng: x.proof?.lng ?? null,
+        accuracy: x.proof?.accuracy ?? null, km: g && x.proof?.lat != null ? Math.round(kmBetween(g, [x.proof.lat, x.proof.lng]) * 10) / 10 : null })).filter(x => x.hash);
+      try {
+        const pc = await rpc('photo_proofs_submit', { p_session: sid(), p_listing: l.id, p_proofs: proofs });
+        l.photo_check = pc.check;
+        if (pc.hidden) toast('Certaines photos figurent déjà dans une autre annonce : votre annonce est en attente de contrôle.', 'triangle-alert');
+      } catch {}
+    }
   } catch (e) {
     submit.disabled = false; submit.classList.remove('is-loading');
     $('#pubErr').textContent = `Annonce non publiée. ${sbError(e)}`;
@@ -2118,6 +2239,9 @@ const MISSING = {
 const VERIF_FN = `${SB_URL}/functions/v1/verif-docs`;
 
 /* ---------- Fiche : niveau de confiance et règles de cohabitation ---------- */
+// Date de prise de vue la plus récente des photos vérifiées
+const pcDate = pc => { const t = (pc.items || []).filter(x => x.ok && x.at).map(x => Date.parse(x.at)).sort((a, b) => b - a)[0]; return t ? new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; };
+const photoMeta = (l, k) => { const it = ((l.photo_check || {}).items || []).find(x => x.i === k && x.ok); return it ? ` · <i data-lucide="map-pin"></i> ${new Date(it.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''; };
 // Derniers avis publics de l'annonceur (chargés à l'ouverture de la fiche)
 async function loadReviews(l) {
   const sc = SCORES[l.id] || {};
@@ -2147,6 +2271,8 @@ function renderTrust(l) {
         ${row(t.identity, 'Identité de l’annonceur vérifiée')}
         ${row(t.right === 'verified', l.kind === 'coloc' ? 'Droit d’accueillir un colocataire vérifié' : 'Titre de propriété ou mandat vérifié', t.right === 'pending')}
         ${row(t.housing, 'Logement vérifié par l’équipe Cohabitt')}
+        ${(() => { const pc = l.photo_check; if (!pc || !pc.total) return row(false, 'Photos datées et localisées sur place'); const all = pc.verified >= pc.total;
+          return row(all, all ? `Photos vérifiées : prises sur place${pcDate(pc) ? `, le ${pcDate(pc)}` : ''}` : `Photos vérifiées : ${pc.verified} sur ${pc.total}`); })()}
       </ul>
       ${since ? `<h4 class="trust__sub">Historique de l’annonceur</h4>
       <dl class="trust__stats">
