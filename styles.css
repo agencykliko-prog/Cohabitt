@@ -1869,3 +1869,13 @@ body { background: var(--paper); }
 .trust__more a { display: inline-flex; align-items: center; gap: inherit; color: var(--forest); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
 .trust__more a:hover { color: var(--lime-deep); }
 @media (max-width: 1360px) { .nav__link--guide { display: none; } }
+
+/* Logo de l’en-tête un peu plus petit */
+.nav__logo img { height: 28px; }
+@media (max-width: 600px) { .nav__logo img { height: 24px; } }
+/* Lien discret vers le guide, sous la recherche */
+.hero__guide { margin: .9rem 0 0; text-align: center; font-size: .8125rem; }
+.hero__guide a { color: var(--forest-70); text-decoration: underline; text-decoration-color: rgba(29, 46, 27, .25); text-underline-offset: 3px; transition: color .2s, text-decoration-color .2s; }
+.hero__guide a:hover { color: var(--forest); text-decoration-color: currentColor; }
+.js .hero__guide { animation: rise .7s .3s var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .js .hero__guide { animation: none; } }
