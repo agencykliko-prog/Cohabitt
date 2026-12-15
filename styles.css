@@ -1864,3 +1864,8 @@ body { background: var(--paper); }
 .up-note:empty { display: none; }
 .up-note svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--lime-deep); }
 .tour__room svg { width: 12px; height: 12px; vertical-align: -1px; }
+
+/* Lien vers le guide dans le bloc des garanties */
+.trust__more a { display: inline-flex; align-items: center; gap: inherit; color: var(--forest); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.trust__more a:hover { color: var(--lime-deep); }
+@media (max-width: 1360px) { .nav__link--guide { display: none; } }
