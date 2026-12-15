@@ -255,64 +255,88 @@ VIEWS.vue = () => {
     ...resas.filter(l => avail(l).until - NOW < 12 * 36e5).map(l => ({ at: NOW, ico: 'hourglass', tone: 'wait', text: `Réservation qui expire dans ${leftTxt(avail(l).until)}`, sub: l.title, go: `#annonces/${l.id}` })),
     ...DB.reports.filter(r => r.status === 'open').map(r => ({ at: r.at, ico: 'flag', tone: 'bad', text: `Signalement « ${r.reason} »`, sub: listing(r.listing)?.title, go: `#signalements` })),
     ...DB.users.filter(u => u.id_status === 'pending').map(u => ({ at: u.since, ico: 'id-card', tone: 'wait', text: 'Pièce d’identité à valider', sub: u.name, go: `#utilisateurs/${u.id}` })),
-  ].sort((a, b) => b.at - a.at);
+    ...DB.payments.filter(p => p.status === 'pending').map(p => ({ at: p.at, ico: 'wallet', tone: 'wait', text: 'Paiement en attente de Wave', sub: `${fmt(p.amount)} FCFA · ${p.label || ''}`, go: '#paiements' })),
+  ].sort((a, b) => (b.tone === 'bad') - (a.tone === 'bad') || b.at - a.at);
 
+  // Priorité du jour : la carte mise en avant en haut de page
+  const feeOpen = DB.reports.filter(r => r.status === 'open' && r.reason === 'Demande d’argent avant la visite');
+  const verifPending = DB.verifs.filter(v => v.status === 'pending');
+  const repOpen = DB.reports.filter(r => r.status === 'open');
+  const oldest = list => list.length ? Math.min(...list.map(x => x.at)) : 0;
+  const nbw = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+  const focus = feeOpen.length ? { kicker: 'Priorité absolue', title: `${nbw(feeOpen.length, 'signalement', 'signalements')} de frais de visite`, meta: `Le plus ancien date de ${ago(oldest(feeOpen)).replace('il y a ', '')} · règle : masquer, rembourser, suspendre`, go: '#signalements', cta: 'Traiter les signalements', icon: 'flag' }
+    : verifPending.length ? { kicker: 'À traiter aujourd’hui', title: `${nbw(verifPending.length, 'vérification attend', 'vérifications attendent')} votre décision`, meta: `La plus ancienne date de ${ago(oldest(verifPending)).replace('il y a ', '')} · objectif : sous 24 h`, go: '#verifications', cta: 'Ouvrir les vérifications', icon: 'shield-check' }
+    : repOpen.length ? { kicker: 'À traiter aujourd’hui', title: `${nbw(repOpen.length, 'signalement ouvert', 'signalements ouverts')}`, meta: `Le plus ancien date de ${ago(oldest(repOpen)).replace('il y a ', '')}`, go: '#signalements', cta: 'Voir les signalements', icon: 'flag' }
+    : { kicker: 'Tout est à jour', title: 'Rien ne vous attend', meta: `${nbw(active, 'annonce en ligne', 'annonces en ligne')} · ${nbw(resas.length, 'réservation en cours', 'réservations en cours')}`, go: '#annonces', cta: 'Voir les annonces', icon: 'circle-check' };
+  const secondary = [verifPending.length && focus.go !== '#verifications' ? ['#verifications', `Vérifications · ${verifPending.length}`] : null,
+    repOpen.length && focus.go !== '#signalements' ? ['#signalements', `Signalements · ${repOpen.length}`] : null].filter(Boolean);
+
+  const kpi = (icon, value, unit, label, chip, tone = '') => `<article class="kpi2"><header><span class="kpi2__ico"><i data-lucide="${icon}"></i></span>${chip ? `<span class="chip2${tone ? ` chip2--${tone}` : ''}">${chip}</span>` : ''}</header><p class="kpi2__value">${value}${unit ? ` <small>${unit}</small>` : ''}</p><p class="kpi2__label">${label}</p></article>`;
+  const q = channelQueue(), qTodo = q.filter(p => p.status !== 'sent');
   return `
-  <section class="kpis" aria-label="Indicateurs clés">
-    <article class="kpi"><p class="kpi__label">Revenus, 30 derniers jours</p><p class="kpi__value">${fmt(rev30)} <small>FCFA</small></p><p class="kpi__delta ${delta >= 0 ? 'up' : 'down'}"><i data-lucide="${delta >= 0 ? 'trending-up' : 'trending-down'}"></i>${delta >= 0 ? '+' : ''}${delta} % sur 7 jours</p></article>
-    <article class="kpi"><p class="kpi__label">Annonces en ligne</p><p class="kpi__value">${active}</p><p class="kpi__delta">${resas.length} en réservation · ${rented} louée${rented > 1 ? 's' : ''}</p></article>
-    <article class="kpi"><p class="kpi__label">Accès aux contacts vendus, 30 j</p><p class="kpi__value">${unlocks}</p><p class="kpi__delta">${cPays.filter(p => p.product === 'week').length} pass semaine · ${fmt(cPays.reduce((a, p) => a + p.amount, 0))} FCFA</p></article>
-    <article class="kpi kpi--alert"><p class="kpi__label">Signalements ouverts</p><p class="kpi__value">${c.signalements}</p><p class="kpi__delta"><a href="#signalements">Traiter maintenant →</a></p></article>
-    <article class="kpi"><p class="kpi__label">Inscriptions, 30 jours</p><p class="kpi__value">${signups30}</p><p class="kpi__delta">${signups7} sur 7 jours · ${DB.users.length} comptes au total</p></article>
-    <article class="kpi"><p class="kpi__label">Contacts débloqués, 30 j</p><p class="kpi__value">${unlocks30}</p><p class="kpi__delta">${rentedMonth} location${rentedMonth > 1 ? 's' : ''} conclue${rentedMonth > 1 ? 's' : ''} sur la période</p></article>
-    <article class="kpi"><p class="kpi__label">Annonces à échéance, 7 j</p><p class="kpi__value">${expiring.length}</p><p class="kpi__delta"><a href="#annonces" data-goto-tab="expire">Voir et prolonger →</a></p></article>
-    <article class="kpi"><p class="kpi__label">Paiements en attente</p><p class="kpi__value">${pendingPays}</p><p class="kpi__delta">${pendingPays ? '<a href="#paiements">Confirmation Wave attendue →</a>' : 'Aucun paiement bloqué'}</p></article>
-  </section>
+  <div class="ov">
+    <div class="ov__main">
+      <section class="ov-hero" aria-labelledby="heroTitle">
+        <span class="chip2 chip2--white"><i data-lucide="${focus.icon}"></i>${focus.kicker}</span>
+        <h2 class="ov-hero__title" id="heroTitle">${focus.title}</h2>
+        <p class="ov-hero__meta">${esc(focus.meta)}</p>
+        <div class="ov-hero__acts">
+          <a class="btn btn--lime btn--sm" href="${focus.go}">${focus.cta} <i data-lucide="arrow-right"></i></a>
+          ${secondary.map(([h, t]) => `<a class="btn btn--glass btn--sm" href="${h}">${t}</a>`).join('')}
+        </div>
+      </section>
 
-  ${(() => { const q = channelQueue(), todo = q.filter(p => p.status !== 'sent'); return `
-  <section class="card channel" aria-labelledby="chTitle">
-    <header class="card__head"><h2 id="chTitle">Chaîne WhatsApp</h2><p class="muted">${todo.length ? `${todo.length} annonce${todo.length > 1 ? 's' : ''} à diffuser` : 'Tout est diffusé'}</p>
-      <a class="btn btn--ghost btn--sm" href="${CHANNEL_URL}" target="_blank" rel="noopener"><i data-lucide="arrow-up-right"></i> Ouvrir la chaîne</a></header>
-    ${q.length ? `<ul class="channel__list">${q.slice(0, 8).map(p => `<li class="${p.status === 'sent' ? 'is-sent' : ''}">
-      <pre class="channel__text">${esc(p.text)}</pre>
-      <span class="channel__meta">${p.status === 'sent' ? 'Diffusée' : p.status === 'sending' ? 'Envoi en cours…' : 'À diffuser'} · ${ago(p.at)}</span>
-      <span class="channel__acts">${p.status !== 'sent' ? `<button class="btn btn--ghost btn--xs" type="button" data-ch-copy="${p.id}"><i data-lucide="file"></i> Copier</button><button class="btn btn--dark btn--xs" type="button" data-ch-done="${p.id}"><i data-lucide="check"></i> Marquer diffusée</button>` : ''}</span>
-    </li>`).join('')}</ul>` : '<p class="empty-line muted">Les nouvelles annonces publiées sur le site apparaîtront ici, avec leur message prêt à copier dans la chaîne.</p>'}
-  </section>`; })()}
-  <div class="cc-grid">
-    <section class="card card--chart">
-      <header class="card__head"><h2>Revenus par jour</h2><p class="muted">30 derniers jours · FCFA · total ${fmt(rev30)}</p></header>
-      <div class="chart" id="chart">
-        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenus quotidiens des 30 derniers jours, maximum ${fmt(max)} FCFA">${grid}${bars}${xt}</svg>
-        <div class="ch-tip" id="tip" hidden></div>
-      </div>
-      <details class="card__table"><summary>Voir les données</summary>
-        <table class="tbl tbl--compact"><thead><tr><th>Jour</th><th class="num">Paiements</th><th class="num">Revenus (FCFA)</th></tr></thead>
-        <tbody>${days.slice().reverse().map(d => `<tr><td>${dFr(d.date, { weekday: 'short', day: 'numeric', month: 'short' })}</td><td class="num">${d.n}</td><td class="num">${fmt(d.total)}</td></tr>`).join('')}</tbody></table>
-      </details>
-    </section>
+      <section class="kpis2" aria-label="Indicateurs clés">
+        ${kpi('wallet', fmt(rev30), 'FCFA', 'Revenus, 30 derniers jours', `${delta >= 0 ? '+' : ''}${delta} % / 7 j`, delta >= 0 ? '' : 'down')}
+        ${kpi('home', active, '', 'Annonces en ligne', resas.length ? `${resas.length} réservée${resas.length > 1 ? 's' : ''}` : '', 'mute')}
+        ${kpi('user-round-check', signups30, '', 'Inscriptions, 30 jours', signups7 ? `+${signups7} / 7 j` : '')}
+        ${kpi('key-round', unlocks30, '', 'Contacts débloqués, 30 jours', rentedMonth ? `${rentedMonth} loué${rentedMonth > 1 ? 's' : ''}` : '', 'mute')}
+      </section>
 
-    <section class="card">
-      <header class="card__head"><h2>À traiter</h2><p class="muted">${todo.length} élément${todo.length > 1 ? 's' : ''}</p></header>
-      ${todo.length ? `<ul class="todo">${todo.slice(0, 7).map(t => `<li><a href="${t.go}"><span class="todo__ico todo__ico--${t.tone}"><i data-lucide="${t.ico}"></i></span><span class="todo__main"><strong>${esc(t.text)}</strong><small>${esc(t.sub || '')}</small></span><span class="todo__at">${ago(t.at)}</span></a></li>`).join('')}</ul>` : `<p class="empty-line"><i data-lucide="party-popper"></i> Tout est à jour.</p>`}
-    </section>
+      <section class="card card--chart">
+        <header class="card__head"><h2>Revenus par jour</h2><p class="muted">30 derniers jours · ${fmt(rev30)} FCFA</p></header>
+        <div class="chart" id="chart">
+          <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenus quotidiens des 30 derniers jours, maximum ${fmt(max)} FCFA">${grid}${bars}${xt}</svg>
+          <div class="ch-tip" id="tip" hidden></div>
+        </div>
+        <details class="card__table"><summary>Voir les données</summary>
+          <table class="tbl tbl--compact"><thead><tr><th>Jour</th><th class="num">Paiements</th><th class="num">Revenus (FCFA)</th></tr></thead>
+          <tbody>${days.slice().reverse().map(d => `<tr><td>${dFr(d.date, { weekday: 'short', day: 'numeric', month: 'short' })}</td><td class="num">${d.n}</td><td class="num">${fmt(d.total)}</td></tr>`).join('')}</tbody></table>
+        </details>
+      </section>
 
-    <section class="card">
-      <header class="card__head"><h2>Réservations en cours</h2><p class="muted">Expirent après ${RESA_H} h sans confirmation</p></header>
-      ${resas.length ? `<ul class="resas">${resas.map(l => { const a = avail(l); return `<li><a href="#annonces/${l.id}"><span class="resas__main"><strong>${esc(l.title)}</strong><small>${esc(l.lieu)} · ${(a.final && (a.final.tenant ? 1 : 0) + (a.final.owner ? 1 : 0)) || 0}/2 confirmations de location</small>${resaMeter(a)}</span><span class="resas__left">${leftTxt(a.until)}</span></a></li>`; }).join('')}</ul>` : '<p class="empty-line muted">Aucune réservation en cours.</p>'}
-    </section>
+      <section class="card channel" aria-labelledby="chTitle">
+        <header class="card__head"><h2 id="chTitle">Chaîne WhatsApp</h2><span class="chip2${qTodo.length ? '' : ' chip2--mute'}">${qTodo.length ? `${qTodo.length} à diffuser` : 'Tout est diffusé'}</span>
+          <a class="card__link" href="${CHANNEL_URL}" target="_blank" rel="noopener">Ouvrir la chaîne <i data-lucide="arrow-up-right"></i></a></header>
+        ${q.length ? `<ul class="channel__list">${q.slice(0, 6).map(p => `<li class="${p.status === 'sent' ? 'is-sent' : ''}">
+          <pre class="channel__text">${esc(p.text)}</pre>
+          <span class="channel__meta">${p.status === 'sent' ? 'Diffusée' : p.status === 'sending' ? 'Envoi en cours…' : 'À diffuser'} · ${ago(p.at)}</span>
+          <span class="channel__acts">${p.status !== 'sent' ? `<button class="btn btn--ghost btn--xs" type="button" data-ch-copy="${p.id}"><i data-lucide="file"></i> Copier</button><button class="btn btn--dark btn--xs" type="button" data-ch-done="${p.id}"><i data-lucide="check"></i> Diffusée</button>` : ''}</span>
+        </li>`).join('')}</ul>` : '<p class="empty-line muted">Les nouvelles annonces apparaîtront ici, avec leur message prêt à copier.</p>'}
+      </section>
+    </div>
 
-    <section class="card">
-      <header class="card__head"><h2>Revenus par service</h2><p class="muted">30 derniers jours</p></header>
-      <table class="tbl tbl--compact"><thead><tr><th>Service</th><th class="num">Ventes</th><th class="num">FCFA</th><th class="num">Part</th></tr></thead>
-      <tbody>${byProd.map(p => `<tr><td>${p.label}</td><td class="num">${p.n}</td><td class="num">${fmt(p.total)}</td><td class="num">${rev30 ? Math.round(p.total / rev30 * 100) : 0} %</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Total</td><td class="num">${byProd.reduce((a, p) => a + p.n, 0)}</td><td class="num">${fmt(rev30)}</td><td class="num">100 %</td></tr></tfoot></table>
-    </section>
+    <aside class="ov__side">
+      <section class="card">
+        <header class="card__head"><h2>À traiter</h2>${todo.length ? `<span class="chip2 chip2--warn">${todo.length}</span>` : ''}</header>
+        ${todo.length ? `<ul class="todo2">${todo.slice(0, 7).map(t => `<li><a href="${t.go}"><span class="todo2__ico todo2__ico--${t.tone}"><i data-lucide="${t.ico}"></i></span><span class="todo2__main"><strong>${esc(t.text)}</strong><small>${esc(t.sub || '')}</small></span><span class="todo2__at">${t.at > NOW + 36e5 ? `dans ${leftTxt(t.at)}` : ago(t.at).replace('il y a ', '')}</span></a></li>`).join('')}</ul>${todo.length > 7 ? `<p class="card__more muted">+ ${todo.length - 7} autre${todo.length - 7 > 1 ? 's' : ''}</p>` : ''}` : '<p class="empty-line muted"><i data-lucide="circle-check"></i> Tout est à jour.</p>'}
+      </section>
 
-    <section class="card">
-      <header class="card__head"><h2>Activité récente</h2><p class="muted">Vos dernières actions</p></header>
-      ${DB.log.length ? `<ul class="log">${DB.log.slice(0, 8).map(l => `<li><span>${esc(l.text)}${l.email ? `<small class="block muted">${esc(l.email)}</small>` : ''}</span><time>${ago(l.at)}</time></li>`).join('')}</ul>` : '<p class="empty-line muted">Les actions faites ici (masquages, remboursements…) s’afficheront dans cette liste.</p>'}
-    </section>
+      <section class="card">
+        <header class="card__head"><h2>Réservations en cours</h2>${resas.length ? `<span class="chip2 chip2--mute">${resas.length}</span>` : ''}</header>
+        ${resas.length ? `<ul class="resas">${resas.map(l => { const a = avail(l); return `<li><a href="#annonces/${l.id}"><span class="resas__main"><strong>${esc(l.title)}</strong><small>${esc(l.lieu)} · ${(a.final && (a.final.tenant ? 1 : 0) + (a.final.owner ? 1 : 0)) || 0}/2 confirmations</small>${resaMeter(a)}</span><span class="resas__left">${leftTxt(a.until)}</span></a></li>`; }).join('')}</ul>` : `<p class="empty-line muted">Aucune réservation en cours. Elles expirent après ${RESA_H} h sans confirmation.</p>`}
+      </section>
+
+      <section class="card">
+        <header class="card__head"><h2>Revenus par service</h2><p class="muted">30 jours</p></header>
+        <ul class="svc">${byProd.filter(p => p.n).sort((a, b) => b.total - a.total).map(p => `<li><span><strong>${esc(p.label)}</strong><small>${p.n} vente${p.n > 1 ? 's' : ''}</small></span><span class="svc__val">${fmt(p.total)} F<span class="svc__bar"><i style="width:${rev30 ? Math.max(4, Math.round(p.total / rev30 * 100)) : 0}%"></i></span></span></li>`).join('') || '<li class="muted">Aucune vente sur la période.</li>'}</ul>
+      </section>
+
+      <section class="card">
+        <header class="card__head"><h2>Activité récente</h2></header>
+        ${DB.log.length ? `<ul class="log">${DB.log.slice(0, 6).map(l => `<li><span>${esc(l.text)}${l.email ? `<small class="block muted">${esc(l.email)}</small>` : ''}</span><time>${ago(l.at).replace('il y a ', '')}</time></li>`).join('')}</ul>` : '<p class="empty-line muted">Vos actions (masquages, remboursements…) s’afficheront ici.</p>'}
+      </section>
+    </aside>
   </div>`;
 };
 VIEWS.vue.after = () => {
@@ -854,9 +878,21 @@ function render() {
   const [view, id] = (location.hash.slice(1) || 'vue').split('/');
   const v = VIEWS[view] ? view : 'vue';
   $$('#nav a').forEach(a => a.setAttribute('aria-current', a.dataset.view === v ? 'page' : 'false'));
-  $('#title').textContent = TITLES[v];
+  const c0 = counts();
+  const first = ((window.COLOC_SESSION && COLOC_SESSION.name) || '').split(' ')[0];
+  if (v === 'vue') {
+    const h = new Date().getHours();
+    $('#crumb').textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#title').textContent = `${h < 18 ? 'Bonjour' : 'Bonsoir'}${first ? `, ${first}` : ''}`;
+    const parts = [c0.verifications && `${c0.verifications} vérification${c0.verifications > 1 ? 's' : ''}`, c0.signalements && `${c0.signalements} signalement${c0.signalements > 1 ? 's' : ''}`].filter(Boolean);
+    $('#sub').textContent = !loaded ? 'Chargement des données…' : parts.length ? `${parts.join(' et ')} à traiter aujourd’hui.` : 'Tout est à jour aujourd’hui.';
+    $('#sub').hidden = false;
+  } else {
+    $('#crumb').textContent = 'Centre de contrôle';
+    $('#title').textContent = TITLES[v];
+    $('#sub').hidden = true;
+  }
   document.title = `${TITLES[v]} — Cohabitt`;
-  counts();
   if (!loaded) { $('#view').innerHTML = `<section class="card"><p class="empty-line">${loadError ? `<i data-lucide="circle-alert"></i> ${loadError}` : '<i data-lucide="refresh-cw"></i> Chargement des données…'}</p></section>`; icons(); return id; }
   $('#view').innerHTML = VIEWS[v]();
   VIEWS[v].after && VIEWS[v].after();

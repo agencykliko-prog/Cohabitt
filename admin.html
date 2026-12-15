@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://api.fontshare.com">
   <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=117">
-  <link rel="stylesheet" href="admin.css?v=28">
+  <link rel="stylesheet" href="admin.css?v=30">
   <script src="admin-auth.js?v=30"></script>
   <script>document.documentElement.classList.add('auth-check'); var COLOC_SESSION = COLOC_AUTH.guard(); if (COLOC_SESSION) document.documentElement.classList.remove('auth-check');</script>
 </head>
@@ -22,7 +22,7 @@
 <div class="cc">
   <!-- ============ BARRE LATÉRALE ============ -->
   <aside class="cc-side" aria-label="Navigation du centre de contrôle">
-    <a href="index.html" class="cc-side__logo" title="Voir le site"><img src="assets/cohabitt-logo-light.png" alt="Cohabitt" width="149" height="27"></a>
+    <a href="index.html" class="cc-side__logo" title="Voir le site"><img src="assets/cohabitt-logo.png" alt="Cohabitt" width="149" height="27"></a>
     <p class="cc-side__label">Centre de contrôle</p>
     <nav class="cc-nav" id="nav">
       <a href="#vue" data-view="vue"><i data-lucide="layout-dashboard"></i><span>Vue d’ensemble</span></a>
@@ -45,12 +45,14 @@
   <!-- ============ CONTENU ============ -->
   <div class="cc-main">
     <header class="cc-top">
-      <div>
+      <div class="cc-top__text">
         <p class="cc-top__crumb" id="crumb">Centre de contrôle</p>
         <h1 class="cc-top__title" id="title">Vue d’ensemble</h1>
+        <p class="cc-top__sub" id="sub" hidden></p>
       </div>
       <div class="cc-top__right">
         <span class="cc-demo" title="Annonces, utilisateurs et paiements viennent de la base Supabase. Les paiements Wave sont encore simulés."><i data-lucide="flask-conical"></i> Paiements simulés</span>
+        <a href="index.html" class="btn btn--ghost btn--sm cc-top__site" target="_blank" rel="noopener"><i data-lucide="external-link"></i><span>Voir le site</span></a>
         <button type="button" class="btn btn--ghost btn--sm cc-top__out" data-logout aria-label="Se déconnecter"><i data-lucide="log-out"></i><span>Déconnexion</span></button>
       </div>
     </header>
@@ -88,6 +90,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="assets/icons.js?v=4"></script>
-<script src="admin.js?v=45"></script>
+<script src="admin.js?v=46"></script>
 </body>
 </html>
