@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=1" as="script">
-  <link rel="preload" href="script.js?v=64" as="script">
+  <link rel="preload" href="script.js?v=65" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=91">
+  <link rel="stylesheet" href="styles.css?v=93">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -294,37 +294,34 @@
 <dialog class="modal" id="publish" aria-labelledby="pubTitle">
   <form class="modal__inner" id="pubForm" novalidate>
     <header class="modal__head">
-      <div>
-        <p class="modal__step" id="pubStep">Nouvelle annonce</p>
-        <h2 class="modal__title" id="pubTitle">Publier une annonce</h2>
-      </div>
+      <h2 class="modal__title" id="pubTitle">Publier une annonce</h2>
       <button class="icon-btn" type="button" id="pubClose" aria-label="Fermer"><i data-lucide="x"></i></button>
     </header>
 
     <div class="modal__body pub" data-step="1">
       <fieldset class="pub__sec">
-        <legend class="pub__h"><span>1</span>Vous êtes</legend>
+        <legend class="pub__h">Vous êtes</legend>
         <div class="who">
-          <label class="who__opt"><input type="radio" name="role" value="proprietaire" checked><span><i data-lucide="key-round"></i><strong>Propriétaire</strong><small>Je mets un logement en location</small></span></label>
-          <label class="who__opt"><input type="radio" name="role" value="occupant"><span><i data-lucide="house"></i><strong>J’ai une chambre libre chez moi</strong><small>J’habite le logement et j’accueille un colocataire</small></span></label>
-          <label class="who__opt"><input type="radio" name="role" value="locataire"><span><i data-lucide="users"></i><strong>Je cherche des colocataires</strong><small>Pour louer un logement ensemble</small></span></label>
+          <label class="who__opt"><input type="radio" name="role" value="proprietaire" checked><span><strong>Propriétaire</strong><small>Je mets un logement en location</small></span></label>
+          <label class="who__opt"><input type="radio" name="role" value="occupant"><span><strong>J’ai une chambre libre chez moi</strong><small>J’habite le logement et j’accueille un colocataire</small></span></label>
+          <label class="who__opt"><input type="radio" name="role" value="locataire"><span><strong>Je cherche des colocataires</strong><small>Pour louer un logement ensemble</small></span></label>
         </div>
       </fieldset>
 
       <section class="pub__sec" data-for="proprietaire occupant" aria-labelledby="pubOwn1">
-        <h3 class="pub__h" id="pubOwn1"><span>2</span>Le logement</h3>
+        <h3 class="pub__h" id="pubOwn1">Le logement</h3>
         <label class="field">
-          <span>Titre de l’annonce</span>
+          <span>Titre</span>
           <input name="title" maxlength="60" placeholder="Ex. Studio meublé à Riviera 3" required>
         </label>
         <fieldset class="field">
-          <legend>Type de logement</legend>
+          <legend>Type</legend>
           <div class="checks checks--radio">
-            <label><input type="radio" name="type" value="Studio"><span><i data-lucide="square"></i>Studio</span></label>
-            <label><input type="radio" name="type" value="Chambre"><span><i data-lucide="bed-double"></i>Chambre</span></label>
-            <label><input type="radio" name="type" value="Appartement" checked><span><i data-lucide="building"></i>Appartement</span></label>
-            <label><input type="radio" name="type" value="Villa"><span><i data-lucide="house"></i>Villa</span></label>
-            <label><input type="radio" name="type" value="Duplex"><span><i data-lucide="layers"></i>Duplex</span></label>
+            <label><input type="radio" name="type" value="Studio"><span>Studio</span></label>
+            <label><input type="radio" name="type" value="Chambre"><span>Chambre</span></label>
+            <label><input type="radio" name="type" value="Appartement" checked><span>Appartement</span></label>
+            <label><input type="radio" name="type" value="Villa"><span>Villa</span></label>
+            <label><input type="radio" name="type" value="Duplex"><span>Duplex</span></label>
           </div>
         </fieldset>
         <label class="field" id="piecesField">
@@ -334,19 +331,19 @@
         <fieldset class="field">
           <legend>Équipements</legend>
           <div class="checks">
-            <label><input type="checkbox" name="tags" value="meuble"><span><i data-lucide="sofa"></i>Meublé</span></label>
-            <label><input type="checkbox" name="tags" value="clim"><span><i data-lucide="snowflake"></i>Climatisation</span></label>
-            <label><input type="checkbox" name="tags" value="internet"><span><i data-lucide="wifi"></i>Internet</span></label>
-            <label><input type="checkbox" name="tags" value="parking"><span><i data-lucide="car"></i>Parking</span></label>
-            <label><input type="checkbox" name="tags" value="cuisine"><span><i data-lucide="cooking-pot"></i>Cuisine équipée</span></label>
+            <label><input type="checkbox" name="tags" value="meuble"><span>Meublé</span></label>
+            <label><input type="checkbox" name="tags" value="clim"><span>Climatisation</span></label>
+            <label><input type="checkbox" name="tags" value="internet"><span>Internet</span></label>
+            <label><input type="checkbox" name="tags" value="parking"><span>Parking</span></label>
+            <label><input type="checkbox" name="tags" value="cuisine"><span>Cuisine équipée</span></label>
           </div>
         </fieldset>
       </section>
 
       <section class="pub__sec" data-for="locataire" aria-labelledby="pubSk1" hidden>
-        <h3 class="pub__h" id="pubSk1"><span>2</span>Votre recherche</h3>
+        <h3 class="pub__h" id="pubSk1">Votre recherche</h3>
         <label class="field">
-          <span>Titre de l’annonce</span>
+          <span>Titre</span>
           <input name="titleSk" maxlength="60" placeholder="Ex. Étudiante cherche 2 colocataires à Cocody">
         </label>
         <div class="field-row">
@@ -362,7 +359,7 @@
       </section>
 
       <section class="pub__sec" aria-labelledby="pubWhere">
-        <h3 class="pub__h" id="pubWhere"><span>3</span><b data-own>Adresse du logement</b><b data-sk hidden>Où voulez-vous habiter&nbsp;?</b></h3>
+        <h3 class="pub__h" id="pubWhere"><b data-own>Adresse du logement</b><b data-sk hidden>Où voulez-vous habiter&nbsp;?</b></h3>
         <div class="field-row">
           <label class="field">
             <span>Ville</span>
@@ -380,7 +377,7 @@
       </section>
 
       <section class="pub__sec" data-for="proprietaire" aria-labelledby="pubOwn2">
-        <h3 class="pub__h" id="pubOwn2"><span>4</span>Loyer et conditions</h3>
+        <h3 class="pub__h" id="pubOwn2">Loyer et conditions</h3>
         <label class="field">
           <span>Loyer mensuel</span>
           <div class="suffix"><input name="loyer" type="text" inputmode="numeric" placeholder="150 000"><em>FCFA / mois</em></div>
@@ -410,13 +407,13 @@
         <label class="field">
           <span>Vous publiez en tant que</span>
           <select name="ownerStatus"><option value="proprietaire">Propriétaire du logement</option><option value="mandataire">Mandataire (agence, gérant, famille mandatée)</option></select>
-          <small>Avant toute location conclue, Cohabitt vérifie votre identité, votre titre ou mandat, puis le logement.</small>
+          <small>Votre identité, votre titre ou mandat et le logement sont vérifiés avant toute location.</small>
         </label>
       </section>
 
       <!-- Parcours A : rejoindre un logement déjà occupé -->
       <section class="pub__sec" data-for="occupant" aria-labelledby="pubOcc1" hidden>
-        <h3 class="pub__h" id="pubOcc1"><span>4</span>Votre droit d’accueillir</h3>
+        <h3 class="pub__h" id="pubOcc1">Votre droit d’accueillir</h3>
         <label class="field">
           <span>Votre situation dans le logement</span>
           <select name="occupation">
@@ -424,7 +421,7 @@
             <option value="locataire_accord">Je suis locataire, avec l’accord écrit du bailleur</option>
             <option value="sous_location">Je suis locataire, le bail autorise la sous-location</option>
           </select>
-          <small>Après publication, ajoutez votre justificatif (titre, bail ou accord du bailleur) dans « Mon compte → Vérifications ». Il reste privé.</small>
+          <small>Vous ajouterez ensuite votre justificatif dans « Mon compte → Vérifications ». Il reste privé.</small>
         </label>
         <div class="field-row">
           <label class="field">
@@ -439,14 +436,14 @@
       </section>
 
       <section class="pub__sec" data-for="occupant" aria-labelledby="pubOcc2" hidden>
-        <h3 class="pub__h" id="pubOcc2"><span>5</span>Contribution et règles de cohabitation</h3>
+        <h3 class="pub__h" id="pubOcc2">Contribution et règles</h3>
         <div class="field-row">
           <label class="field">
             <span>Part de loyer demandée</span>
             <div class="suffix"><input name="part" type="text" inputmode="numeric" placeholder="75 000"><em>FCFA / mois</em></div>
           </label>
           <label class="field">
-            <span>Charges <small>(eau, électricité, internet)</small></span>
+            <span>Charges</span>
             <div class="suffix"><input name="occCharges" type="text" inputmode="numeric" placeholder="10 000"><em>FCFA / mois</em></div>
           </label>
         </div>
@@ -463,22 +460,22 @@
         <fieldset class="field">
           <legend>Espaces partagés</legend>
           <div class="checks">
-            <label><input type="checkbox" name="shared" value="salon" checked><span><i data-lucide="sofa"></i>Salon</span></label>
-            <label><input type="checkbox" name="shared" value="cuisine" checked><span><i data-lucide="cooking-pot"></i>Cuisine</span></label>
-            <label><input type="checkbox" name="shared" value="sdb"><span><i data-lucide="home"></i>Salle de bain</span></label>
-            <label><input type="checkbox" name="shared" value="cour"><span><i data-lucide="home"></i>Cour ou terrasse</span></label>
-            <label><input type="checkbox" name="shared" value="buanderie"><span><i data-lucide="home"></i>Buanderie</span></label>
+            <label><input type="checkbox" name="shared" value="salon" checked><span>Salon</span></label>
+            <label><input type="checkbox" name="shared" value="cuisine" checked><span>Cuisine</span></label>
+            <label><input type="checkbox" name="shared" value="sdb"><span>Salle de bain</span></label>
+            <label><input type="checkbox" name="shared" value="cour"><span>Cour ou terrasse</span></label>
+            <label><input type="checkbox" name="shared" value="buanderie"><span>Buanderie</span></label>
           </div>
         </fieldset>
         <fieldset class="field">
           <legend>Règles de la maison</legend>
           <div class="checks">
-            <label><input type="checkbox" name="rules" value="calme22"><span><i data-lucide="moon"></i>Calme après 22 h</span></label>
-            <label><input type="checkbox" name="rules" value="visiteurs"><span><i data-lucide="users"></i>Visiteurs prévenus</span></label>
-            <label><input type="checkbox" name="rules" value="nuit"><span><i data-lucide="bed-double"></i>Pas d’invité la nuit</span></label>
-            <label><input type="checkbox" name="rules" value="nonfumeur"><span><i data-lucide="cigarette-off"></i>Non-fumeur</span></label>
-            <label><input type="checkbox" name="rules" value="animaux"><span><i data-lucide="sparkles"></i>Animaux acceptés</span></label>
-            <label><input type="checkbox" name="rules" value="menage"><span><i data-lucide="sparkles"></i>Ménage à tour de rôle</span></label>
+            <label><input type="checkbox" name="rules" value="calme22"><span>Calme après 22 h</span></label>
+            <label><input type="checkbox" name="rules" value="visiteurs"><span>Visiteurs prévenus</span></label>
+            <label><input type="checkbox" name="rules" value="nuit"><span>Pas d’invité la nuit</span></label>
+            <label><input type="checkbox" name="rules" value="nonfumeur"><span>Non-fumeur</span></label>
+            <label><input type="checkbox" name="rules" value="animaux"><span>Animaux acceptés</span></label>
+            <label><input type="checkbox" name="rules" value="menage"><span>Ménage à tour de rôle</span></label>
           </div>
         </fieldset>
         <label class="field">
@@ -488,7 +485,7 @@
       </section>
 
       <section class="pub__sec" data-for="locataire" aria-labelledby="pubSk2" hidden>
-        <h3 class="pub__h" id="pubSk2"><span>4</span>Budget et colocataires</h3>
+        <h3 class="pub__h" id="pubSk2">Budget et colocataires</h3>
         <div class="field-row">
           <label class="field">
             <span>Budget max par personne</span>
@@ -507,7 +504,7 @@
       </section>
 
       <section class="pub__sec" data-for="locataire" aria-labelledby="pubSk3" hidden>
-        <h3 class="pub__h" id="pubSk3"><span>5</span>Votre profil</h3>
+        <h3 class="pub__h" id="pubSk3">Votre profil</h3>
         <div class="field-row">
           <label class="field">
             <span>Votre âge</span>
@@ -521,11 +518,11 @@
         <fieldset class="field">
           <legend>Vos habitudes</legend>
           <div class="checks">
-            <label><input type="checkbox" name="habits" value="nonfumeur"><span><i data-lucide="cigarette-off"></i>Non-fumeur</span></label>
-            <label><input type="checkbox" name="habits" value="calme"><span><i data-lucide="moon"></i>Calme</span></label>
-            <label><input type="checkbox" name="habits" value="ordonne"><span><i data-lucide="sparkles"></i>Ordonné(e)</span></label>
-            <label><input type="checkbox" name="habits" value="cuisine"><span><i data-lucide="chef-hat"></i>Aime cuisiner</span></label>
-            <label><input type="checkbox" name="habits" value="sport"><span><i data-lucide="dumbbell"></i>Sportif(ve)</span></label>
+            <label><input type="checkbox" name="habits" value="nonfumeur"><span>Non-fumeur</span></label>
+            <label><input type="checkbox" name="habits" value="calme"><span>Calme</span></label>
+            <label><input type="checkbox" name="habits" value="ordonne"><span>Ordonné(e)</span></label>
+            <label><input type="checkbox" name="habits" value="cuisine"><span>Aime cuisiner</span></label>
+            <label><input type="checkbox" name="habits" value="sport"><span>Sportif(ve)</span></label>
           </div>
         </fieldset>
         <label class="field">
@@ -535,9 +532,9 @@
       </section>
 
       <section class="pub__sec" aria-labelledby="pubMedia">
-        <h3 class="pub__h" id="pubMedia"><span>5</span><b data-own>Photos et description</b><b data-sk hidden>Photo et présentation</b></h3>
+        <h3 class="pub__h" id="pubMedia"><b data-own>Photos et description</b><b data-sk hidden>Photo et présentation</b></h3>
         <div class="field">
-          <span class="field__label"><b data-own>Photos du logement</b><b data-sk hidden>Photo <small>(facultatif)</small></b> <small id="photoCount">(1 à 10 photos, idéalement une par pièce)</small></span>
+          <span class="field__label"><b data-own>Photos</b><b data-sk hidden>Photo <small>(facultatif)</small></b> <small id="photoCount"></small></span>
           <div class="uploads" id="uploads">
             <label class="upload">
               <input type="file" id="pubPhotos" accept="image/*" multiple>
@@ -552,7 +549,7 @@
       </section>
 
       <section class="pub__sec" aria-labelledby="pubMe" id="pubMeSec">
-        <h3 class="pub__h" id="pubMe"><span>6</span>Vos coordonnées</h3>
+        <h3 class="pub__h" id="pubMe">Vos coordonnées</h3>
         <div class="account-box" id="accountBox"></div>
         <div class="field-row" id="meFields">
           <label class="field">
@@ -566,13 +563,13 @@
         </div>
       </section>
 
-      <p class="consent">Annonce en ligne dès le paiement, pour 30 jours renouvelables. En publiant, vous acceptez les <a href="conditions.html" target="_blank">conditions d’utilisation</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
-      <p class="form-msg is-error" id="pubErr" role="alert"></p>
+      <p class="consent">En ligne dès le paiement, pour 30 jours. En publiant, vous acceptez les <a href="conditions.html" target="_blank">conditions</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
     </div>
 
     <p class="modal__sub" id="subNote" hidden></p>
 
     <footer class="modal__foot">
+      <p class="form-msg is-error pub__err" id="pubErr" role="alert"></p>
       <div class="pub__leave" id="pubLeave" hidden>
         <p><strong>Quitter sans publier&nbsp;?</strong> Les informations saisies seront perdues.</p>
         <button class="btn btn--ghost btn--sm" type="button" id="pubStay">Continuer</button>
@@ -829,6 +826,6 @@
 </svg>
 
 <script src="assets/icons.js?v=1" defer></script>
-<script src="script.js?v=64" defer></script>
+<script src="script.js?v=65" defer></script>
 </body>
 </html>

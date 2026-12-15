@@ -951,8 +951,8 @@ function openPublish() {
   if (acc && acc.role === 'locataire') pubForm.role.value = 'locataire';
   $('#meFields').hidden = !!acc;
   $('#accountBox').innerHTML = acc
-    ? `<p class="account-box__title"><i data-lucide="user-round-check"></i> Connecté en tant que ${esc(acc.prenom)}</p><p class="account-box__text">+225 ${acc.tel.replace(/(\d{2})(?=\d)/g, '$1 ')} · l’annonce sera ajoutée à votre compte.</p>`
-    : `<p class="account-box__title"><i data-lucide="user-round-plus"></i> Pas encore de compte&nbsp;? Il est créé gratuitement</p><p class="account-box__text">Avec votre prénom et votre numéro WhatsApp, vous retrouvez vos annonces et vos packs. Pas de mot de passe.</p>`;
+    ? `<p class="account-box__text">Publiée avec le compte de <strong>${esc(acc.prenom)}</strong> · +225 ${acc.tel.replace(/(\d{2})(?=\d)/g, '$1 ')}</p>`
+    : `<p class="account-box__text">Pas de compte ? Il est créé gratuitement avec ces deux informations.</p>`;
   $('#occField').hidden = true;
   $('#descCount').textContent = '0 / 400';
   setRole(); togglePieces(); toggleWantPieces(); toggleCommune(); updateCalc(); updateCalcSk();
@@ -997,7 +997,7 @@ function renderUploads() {
   add.hidden = pubPhotos.length + pubBusy >= MAX_PHOTOS;
   $('#photoCount').textContent = pubBusy ? `(préparation de ${plural2(pubBusy, 'photo')}…)`
     : pubPhotos.length ? `(${pubPhotos.length} / ${MAX_PHOTOS})`
-    : hasHome() ? `(1 à ${MAX_PHOTOS} photos de ${MAX_MB} Mo max., idéalement une par pièce)` : `(une photo de vous, ${MAX_MB} Mo max.)`;
+    : hasHome() ? `(une par pièce, ${MAX_PHOTOS} max.)` : '';
   pubPhotos.forEach((p, i) => add.insertAdjacentHTML('beforebegin',
     `<figure><img src="${p.url}" alt="Photo ${i + 1}" decoding="async"><button type="button" data-rm="${i}" aria-label="Retirer la photo ${i + 1}"><i data-lucide="x"></i></button></figure>`));
   for (let k = 0; k < pubBusy; k++) add.insertAdjacentHTML('beforebegin', '<figure class="is-loading" aria-hidden="true"><span class="spin"></span></figure>');

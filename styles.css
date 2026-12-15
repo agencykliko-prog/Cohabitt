@@ -1736,3 +1736,54 @@ body { background: var(--paper); }
 .thumb { width: 64px; }
 .thumb img { width: 64px; height: 44px; margin: 0; border-radius: 8px; }
 .tour__thumbs { gap: .4rem; padding: .6rem .75rem; }
+
+/* ===== Formulaire de publication : version épurée ===== */
+#publish .modal__head { border-bottom: 0; padding-bottom: .25rem; align-items: center; }
+#publish .modal__title { margin: 0; }
+#publish .pub { gap: 0; background: var(--paper); padding-top: .5rem; }
+/* Sections : plus de cartes ni de numéros, une ligne fine entre elles */
+#publish .pub__sec { padding: 1.5rem 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; gap: 1rem; }
+#publish .pub__sec:first-child { border-top: 0; padding-top: .5rem; }
+#publish .pub__sec[hidden] { display: none; }
+#publish .pub__h { font-size: 1rem; font-weight: 700; gap: 0; }
+#publish .pub .field input:not([type=radio]):not([type=checkbox]):not([type=file]), #publish .pub .field select, #publish .pub .field textarea, #publish .pub .field .phone { background-color: var(--white); }
+/* « Vous êtes » : liste à choix unique */
+#publish .who { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1.5px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; background: var(--white); }
+#publish .who__opt + .who__opt { border-top: 1px solid var(--line); }
+#publish .who__opt > span { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: .8rem; row-gap: .1rem; padding: .85rem 1rem; border: 0; border-radius: 0; background: none; box-shadow: none; }
+#publish .who__opt > span::before { content: ""; grid-row: span 2; align-self: center; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--white); transition: border-color .15s, box-shadow .15s; }
+#publish .who__opt input:checked + span::before { border-color: var(--roast); box-shadow: inset 0 0 0 4px var(--white), inset 0 0 0 10px var(--roast); }
+#publish .who__opt input:checked + span { background: var(--tint, #EAF0D2); box-shadow: none; }
+#publish .who__opt:hover > span { background: var(--paper); }
+#publish .who__opt input:checked:hover + span { background: var(--tint, #EAF0D2); }
+#publish .who__opt input:focus-visible + span { outline: 2px solid var(--roast); outline-offset: -2px; }
+#publish .who__opt strong { font-size: .9375rem; font-weight: 600; }
+#publish .who__opt small { font-size: .8125rem; }
+/* Choix multiples : pastilles de texte, sans icône */
+#publish .checks { gap: .4rem; }
+#publish .checks span { padding: .5rem .85rem; font-size: .875rem; background: var(--white); border-width: 1px; }
+#publish .checks input:checked + span { background: var(--roast); border-color: var(--roast); color: var(--paper); }
+#publish .checks input:focus-visible + span { outline: 2px solid var(--roast); outline-offset: 2px; }
+/* Aides et calculs : simple texte */
+#publish .calc { margin: 0; padding: 0; background: none; font-size: .875rem; color: var(--roast-70); }
+#publish .field small { color: var(--roast-70); }
+#publish .account-box { padding: 0; background: none; border-radius: 0; }
+#publish .account-box__text { margin: 0; font-size: .875rem; color: var(--roast-70); }
+#publish .upload, #publish .uploads figure { width: 80px; height: 80px; }
+#publish .upload { background: var(--white); }
+#publish .consent { margin: .5rem 0 0; padding: 1.25rem 0 0; border-top: 1px solid var(--line); font-size: .75rem; }
+#publish .form-msg:empty { display: none; }
+#publish .modal__sub { background: none; padding: 0; margin: 0 1.75rem .25rem; font-size: .8125rem; color: var(--roast-70); }
+#publish .modal__foot { border-top: 1px solid var(--line); }
+@media (max-width: 600px) { #publish #pubNext { flex: 1; justify-content: center; } #publish .modal__sub { margin-inline: 1.25rem; } }
+
+/* Erreurs : en rouge, distinctes de la couleur de la marque */
+:root { --danger: #B42318; }
+.form-msg.is-error { color: var(--danger); }
+.field .is-invalid, .field.is-invalid input, .field.is-invalid select, .suffix.is-invalid input, .otp__boxes input.is-invalid { border-color: var(--danger) !important; }
+.phone.is-invalid, .phone.is-error { border-color: var(--danger); }
+.upload.is-invalid { border-color: var(--danger); background: #FEF3F2; }
+/* Publication : le message d'erreur reste visible, au-dessus du bouton */
+#publish .modal__foot { flex-wrap: wrap; }
+#publish .pub__err { flex: 1 0 100%; margin: 0; min-height: 0; font-size: .875rem; }
+#publish .pub__err:empty { display: none; }
