@@ -341,3 +341,7 @@ body.auth { min-height: 100vh; }
 .team-add { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .services li { align-items: center; }
 .toolbar .btn { flex: none; }
+
+/* Vérifications : documents */
+.vdocs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .6rem; margin-top: .75rem; }
+.vdocs img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }

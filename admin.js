@@ -54,12 +54,12 @@ function mapListing(r) {
     total, colocs, per: kind === 'recherche' ? d.budget || 0 : total / colocs, status: r.status, kind, demo: r.demo,
     owner: r.owner_tel || r.owner_key, created: ms(r.created_at), until: ms(r.until),
     photo: ph ? ph.thumb || ph.src || ph.id : null, photos: (d.photos || []).length, paidWith: r.paid_with,
-    reason: r.reason, creditBack: r.credit_back, views: 0, unlocks: r.unlocks || 0, siteId: r.id, avail: { s: 'dispo' },
+    reason: r.reason, creditBack: r.credit_back, trust: r.trust || {}, housing: r.housing_verified, role: r.role, views: 0, unlocks: r.unlocks || 0, siteId: r.id, avail: { s: 'dispo' },
   };
 }
 try { localStorage.removeItem(KEY); } catch {}   // ancien stockage local (réglages, journal)
 let DB = {
-  users: [], listings: [], payments: [], reports: [], resa: [], unlocks: [], wallets: {}, admins: [], me: '',
+  users: [], listings: [], payments: [], reports: [], resa: [], unlocks: [], wallets: {}, admins: [], me: '', verifs: [], groups: [],
   settings: { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
   log: [],
 };
@@ -74,6 +74,9 @@ async function load() {
     if (d.settings) DB.settings = { ...d.settings.prices, whatsapp: d.settings.whatsapp, email: d.settings.email, hours: d.settings.hours, updatedAt: ms(d.settings.updated_at), updatedBy: d.settings.updated_by };
     DB.resa = (d.reservations || []).map(r => ({ id: r.id, listing: r.listing_id, state: r.state, prenom: r.prenom || (r.demo ? 'Exemple' : ''), demo: r.demo,
       until: ms(r.until), closedAt: ms(r.closed_at), intentTenant: r.intent_tenant, intentOwner: r.intent_owner, finalTenant: r.final_tenant, finalOwner: r.final_owner }));
+    DB.verifs = (d.verifications || []).map(v => ({ id: v.id, tel: v.tel, prenom: v.prenom, kind: v.kind, listing: v.listing_id, listingTitle: v.listing_title, status: v.status,
+      declared: v.declared || {}, docs: v.docs || [], note: v.note, at: ms(v.created_at), reviewedAt: ms(v.reviewed_at), reviewedBy: v.reviewed_by }));
+    DB.groups = d.groups || [];
     DB.unlocks = (d.unlocks || []).map(u => ({ at: ms(u.at), listing: u.listing }));
     DB.wallets = d.wallets || {};
     DB.admins = (d.admins || []).map(a => ({ email: a.email, name: a.name, role: a.role, since: ms(a.created_at) }));
@@ -160,7 +163,7 @@ const STATUS = {
   paid: ['Payé', 'ok'], refunded: ['Remboursé', 'mute'], failed: ['Échoué', 'bad'], expired: ['Expiré', 'mute'],
   open: ['À traiter', 'bad'], closed: ['Classé', 'mute'],
 };
-const KIND = { coloc: 'Place en colocation', location: 'Logement à louer', recherche: 'Cherche colocataires' };
+const KIND = { coloc: 'Chambre dans un logement occupé', location: 'Logement à louer', recherche: 'Cherche colocataires' };
 const STATUS_ICON = { ok: 'circle-check', wait: 'clock-3', bad: 'circle-alert', mute: 'circle-minus' };
 const badge = (k, override) => { const [t, c] = STATUS[k] || [k, 'mute']; return `<span class="st st--${c}"><i data-lucide="${STATUS_ICON[c]}"></i>${override || t}</span>`; };
 
@@ -183,6 +186,7 @@ function counts() {
     annonces: 0,
     utilisateurs: DB.users.filter(u => u.id_status === 'pending').length,
     signalements: DB.reports.filter(r => r.status === 'open').length,
+    verifications: DB.verifs.filter(v => v.status === 'pending').length,
   };
   $$('[data-count]').forEach(e => { const n = c[e.dataset.count]; e.textContent = n || ''; e.hidden = !n; });
   return c;
@@ -192,7 +196,7 @@ function counts() {
    VUES
    ========================================================== */
 const VIEWS = {};
-const TITLES = { vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', stats: 'Statistiques', reglages: 'Réglages' };
+const TITLES = { verifications: 'Vérifications', vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', stats: 'Statistiques', reglages: 'Réglages' };
 
 /* ---- Vue d’ensemble ---- */
 VIEWS.vue = () => {
@@ -243,6 +247,7 @@ VIEWS.vue = () => {
 
   // to-do queue
   const todo = [
+    ...DB.verifs.filter(v => v.status === 'pending').map(v => ({ at: v.at, ico: 'id-card', tone: 'wait', text: `${VKIND[v.kind]} à vérifier`, sub: `${v.prenom}${v.listingTitle ? ` · ${v.listingTitle}` : ''}`, go: '#verifications' })),
     ...expiring.filter(l => l.until - NOW < 3 * DAY).map(l => ({ at: l.until, ico: 'clock-3', tone: 'wait', text: `Annonce qui expire dans ${leftTxt(l.until)}`, sub: l.title, go: `#annonces/${l.id}` })),
     ...resas.filter(l => avail(l).until - NOW < 12 * 36e5).map(l => ({ at: NOW, ico: 'hourglass', tone: 'wait', text: `Réservation qui expire dans ${leftTxt(avail(l).until)}`, sub: l.title, go: `#annonces/${l.id}` })),
     ...DB.reports.filter(r => r.status === 'open').map(r => ({ at: r.at, ico: 'flag', tone: 'bad', text: `Signalement « ${r.reason} »`, sub: listing(r.listing)?.title, go: `#signalements` })),
@@ -393,6 +398,7 @@ function openListing(id) {
       <dt>Publication</dt><dd>Automatique après paiement · ${esc(l.paidWith || 'Une annonce')}<small class="block muted">${dFr(l.created, { day: 'numeric', month: 'long' })} à ${hFr(l.created)}</small></dd>
       ${l.status === 'published' ? `<dt>Audience</dt><dd>${l.views} vues · ${l.unlocks} contacts débloqués</dd>` : ''}
       ${l.reason ? `<dt>Motif</dt><dd>${esc(l.reason)}</dd>` : ''}
+      ${!l.demo ? `<dt>Niveau de confiance</dt><dd>${l.trust.level || 0} / 3<small class="block muted">Identité ${l.trust.identity ? 'vérifiée' : 'non vérifiée'} · ${l.kind === 'coloc' ? 'droit d’accueillir' : 'titre ou mandat'} ${l.trust.right === 'verified' ? 'vérifié' : l.trust.right === 'pending' ? 'en cours' : 'non fourni'} · logement ${l.housing ? 'vérifié' : 'non vérifié'}</small></dd>` : ''}
       ${!l.demo && l.until ? `<dt>En ligne jusqu’au</dt><dd>${dFr(l.until, { day: 'numeric', month: 'long' })}${isExpired(l) ? ' · <strong>expirée</strong> (plus visible sur le site)' : ''}</dd>` : ''}
     </dl>
     ${l.status === 'published' ? (() => { const a = avail(l); return `
@@ -405,7 +411,7 @@ function openListing(id) {
     </section>`; })() : ''}
 `;
   const foot = {
-    published: `${!l.demo ? `<button class="btn btn--ghost" type="button" data-act="extend"><i data-lucide="calendar-check"></i> Prolonger de 30 jours</button>` : ''}${avail(l).s !== 'dispo' ? '<button class="btn btn--ghost" type="button" data-act="free"><i data-lucide="rotate-ccw"></i> Remettre disponible</button>' : ''}<button class="btn btn--ghost" type="button" data-act="hide"><i data-lucide="eye-off"></i> Masquer</button><button class="btn btn--ghost" type="button" data-act="refuse"><i data-lucide="ban"></i> Retirer</button><a class="btn btn--ghost" href="index.html" target="_blank"><i data-lucide="external-link"></i> Voir sur le site</a>`,
+    published: `${!l.demo ? `<button class="btn btn--ghost" type="button" data-act="housing"><i data-lucide="shield-check"></i> ${l.housing ? 'Retirer « logement vérifié »' : 'Logement vérifié'}</button>` : ''}${!l.demo ? `<button class="btn btn--ghost" type="button" data-act="extend"><i data-lucide="calendar-check"></i> Prolonger de 30 jours</button>` : ''}${avail(l).s !== 'dispo' ? '<button class="btn btn--ghost" type="button" data-act="free"><i data-lucide="rotate-ccw"></i> Remettre disponible</button>' : ''}<button class="btn btn--ghost" type="button" data-act="hide"><i data-lucide="eye-off"></i> Masquer</button><button class="btn btn--ghost" type="button" data-act="refuse"><i data-lucide="ban"></i> Retirer</button><a class="btn btn--ghost" href="index.html" target="_blank"><i data-lucide="external-link"></i> Voir sur le site</a>`,
     refused: `<button class="btn btn--dark" type="button" data-act="republish">Remettre en ligne</button>`,
     hidden: `<button class="btn btn--dark" type="button" data-act="republish">Republier</button>`,
   }[l.status];
@@ -431,6 +437,9 @@ function listingAction(l, act) {
       body: '<p>À utiliser seulement en cas d’erreur ou de litige : la réservation ou la location en cours sera annulée et l’annonce réapparaîtra sur le site.</p>',
       onOk: () => window.act('admin_free_listing', { p_id: l.id }, 'Annonce remise disponible') });
   }
+  if (act === 'housing') return confirmBox({ title: l.housing ? 'Retirer la vérification du logement' : 'Marquer le logement comme vérifié', ok: 'Confirmer',
+    body: l.housing ? '<p>Le niveau de confiance de l’annonce baissera.</p>' : '<p>À cocher après une visite ou un appel vidéo confirmant que le logement existe et correspond à l’annonce (photos, adresse, équipements).</p>',
+    onOk: () => window.act('admin_set_housing', { p_id: l.id, p_verified: !l.housing }, l.housing ? 'Vérification du logement retirée' : 'Logement marqué vérifié') });
   if (act === 'extend') return window.act('admin_extend_listing', { p_id: l.id, p_days: 30 }, 'Annonce prolongée de 30 jours');
   if (act === 'republish') return window.act('admin_set_listing', { p_id: l.id, p_status: 'published' }, 'Annonce remise en ligne', `Annonce remise en ligne : ${l.title}`);
 }
@@ -486,7 +495,8 @@ function openUser(id) {
         return `Annonces propriétaire : ${w.ownUntil > now ? `illimitées jusqu’au ${dFr(w.ownUntil)}` : w.own || 0}<br>Annonces colocation : ${w.sk || 0}<br>Contacts : ${w.weekUntil > now ? `illimités jusqu’au ${dFr(w.weekUntil)}` : w.contacts || 0}`; })()}
         <button class="btn btn--ghost btn--xs" type="button" data-u="credits" style="margin-top:.5rem"><i data-lucide="wallet"></i> Ajuster les crédits</button></dd>
     </dl>
-    ${u.id_status === 'pending' ? `<div class="idcheck"><div class="idcheck__doc"><i data-lucide="id-card"></i><span>CNI · recto / verso</span></div><div class="idcheck__doc"><i data-lucide="scan-face"></i><span>Selfie</span></div><p class="muted">Comparez la photo de la pièce et le selfie avant de valider.</p></div>` : ''}
+    ${DB.verifs.some(v => v.tel === u.tel && v.status === 'pending') ? `<p><a class="btn btn--ghost btn--sm" href="#verifications"><i data-lucide="id-card"></i> Voir les documents à vérifier</a></p>` : ''}
+    ${(() => { const g = DB.groups.find(gr => (gr.members || []).some(m => m.tel === u.tel)); return g ? `<p class="muted">Groupe Duo Search « ${esc(g.name)} » · ${g.members.length} membre${g.members.length > 1 ? 's' : ''}${g.split_ok ? ' · répartition validée' : ''}</p>` : ''; })()}
     <h4 class="pn-h">Annonces (${ls.length})</h4>
     ${ls.length ? `<ul class="mini">${ls.map(l => `<li><span>${esc(l.title)}</span>${badge(l.status)}</li>`).join('')}</ul>` : '<p class="muted">Aucune annonce.</p>'}
     <h4 class="pn-h">Derniers paiements</h4>
@@ -611,6 +621,56 @@ VIEWS.signalements.after = () => {
   }));
 };
 
+/* ---- Vérifications : identité, droit d'occuper, titre ou mandat ---- */
+const VKIND = { identity: 'Identité', occupancy: 'Droit d’accueillir un colocataire', ownership: 'Titre de propriété ou mandat' };
+const VDECL = { proprietaire_occupant: 'Propriétaire occupant', locataire_accord: 'Locataire avec accord du bailleur', sous_location: 'Sous-location autorisée', proprietaire: 'Propriétaire', mandataire: 'Mandataire' };
+let verFilter = 'pending';
+VIEWS.verifications = () => {
+  const rows = DB.verifs.filter(v => verFilter === 'pending' ? v.status === 'pending' : v.status !== 'pending');
+  return `
+  <div class="toolbar">
+    <div class="seg-tabs" role="tablist" aria-label="Statut">${[['pending', 'À vérifier'], ['done', 'Traitées (30 j)']].map(([k, t]) => `<button role="tab" type="button" data-vf="${k}" aria-selected="${k === verFilter}">${t}<em>${DB.verifs.filter(v => k === 'pending' ? v.status === 'pending' : v.status !== 'pending').length}</em></button>`).join('')}</div>
+  </div>
+  <section class="card"><p class="muted">Règles : l’identité est exigée avant toute réservation ; le droit d’accueillir (parcours A) ou le titre / mandat et le logement (parcours B) avant toute location conclue. Comparez la pièce et le selfie ; vérifiez que le nom du justificatif correspond.</p></section>
+  <section class="card card--flush">
+    ${rows.length ? `<table class="tbl tbl--rows"><thead><tr><th>Vérification</th><th>Personne</th><th>Annonce</th><th>Envoyée</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+    ${rows.map(v => `<tr>
+      <td><strong>${VKIND[v.kind]}</strong>${v.declared.status ? `<small class="block muted">Déclare : ${esc(VDECL[v.declared.status] || v.declared.status)}</small>` : ''}<small class="block muted">${v.docs.length} document${v.docs.length > 1 ? 's' : ''}</small></td>
+      <td>${esc(v.prenom)}<small class="block muted">${tel(v.tel)}</small></td>
+      <td>${v.listingTitle ? `<a href="#annonces/${v.listing}">${esc(v.listingTitle)}</a>` : '—'}</td>
+      <td>${dFr(v.at)}<small class="block muted">${hFr(v.at)}</small></td>
+      <td>${v.status === 'pending' ? badge('pending', 'À vérifier') : v.status === 'approved' ? badge('verified', 'Validée') : badge('failed', 'Refusée')}${v.note ? `<small class="block muted">${esc(v.note)}</small>` : ''}${v.reviewedBy ? `<small class="block muted">par ${esc(v.reviewedBy)}</small>` : ''}</td>
+      <td class="act"><button class="btn btn--ghost btn--xs" type="button" data-vdocs="${v.id}">Documents</button>${v.status === 'pending' ? `<button class="btn btn--dark btn--xs" type="button" data-vok="${v.id}">Valider</button><button class="btn btn--ghost btn--xs" type="button" data-vko="${v.id}">Refuser</button>` : ''}</td>
+    </tr>`).join('')}</tbody></table>` : `<p class="empty-line"><i data-lucide="shield-check"></i> ${verFilter === 'pending' ? 'Aucune vérification en attente.' : 'Aucune vérification traitée ces 30 derniers jours.'}</p>`}
+  </section>`;
+};
+async function showDocs(id) {
+  const v = DB.verifs.find(x => x.id === id);
+  const s = await COLOC_AUTH.refresh(false);
+  let d = {};
+  try { const r = await fetch(`${SB_URL}/functions/v1/verif-docs`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'view', id }) }); d = await r.json(); } catch {}
+  const docs = d.docs || [];
+  openPanel(`${VKIND[v.kind]} · ${v.prenom}`, `
+    <p class="muted">Liens privés valables 10 minutes. Ne téléchargez pas ces documents sur un appareil partagé.</p>
+    ${docs.length ? `<div class="vdocs">${docs.map((x, i) => x.url ? (/\.pdf$/.test(x.path) ? `<a class="btn btn--ghost btn--sm" href="${x.url}" target="_blank" rel="noopener">Ouvrir le document ${i + 1} (PDF)</a>` : `<a href="${x.url}" target="_blank" rel="noopener"><img src="${x.url}" alt="Document ${i + 1}" loading="lazy"></a>`) : `<p class="muted">Document ${i + 1} non reçu (envoi interrompu).</p>`).join('')}</div>` : '<p class="muted">Aucun document reçu : demandez un nouvel envoi.</p>'}`,
+    v.status === 'pending' ? `<button class="btn btn--ghost" type="button" data-vko="${v.id}">Refuser</button><button class="btn btn--dark" type="button" data-vok="${v.id}"><i data-lucide="badge-check"></i> Valider</button>` : '');
+  $$('[data-vok]', panel).forEach(b => b.addEventListener('click', () => reviewVerif(b.dataset.vok, true)));
+  $$('[data-vko]', panel).forEach(b => b.addEventListener('click', () => reviewVerif(b.dataset.vko, false)));
+}
+function reviewVerif(id, ok) {
+  const v = DB.verifs.find(x => x.id === id);
+  if (ok) return window.act('admin_review_verification', { p_id: id, p_approve: true }, `${VKIND[v.kind]} validée : ${v.prenom}`);
+  confirmBox({ title: 'Refuser la vérification', ok: 'Refuser', danger: true,
+    body: `<label class="field"><span>Motif communiqué à la personne</span><select name="note">${['Document illisible ou incomplet', 'Selfie absent ou ne correspondant pas', 'Nom différent de celui du compte', 'Document expiré', 'Justificatif insuffisant pour ce logement'].map(r => `<option>${r}</option>`).join('')}</select></label>`,
+    onOk: fd => window.act('admin_review_verification', { p_id: id, p_approve: false, p_note: fd.get('note') }, `${VKIND[v.kind]} refusée : ${v.prenom}`) });
+}
+VIEWS.verifications.after = () => {
+  $$('[data-vf]').forEach(b => b.addEventListener('click', () => { verFilter = b.dataset.vf; render(); }));
+  $$('[data-vdocs]').forEach(b => b.addEventListener('click', () => showDocs(b.dataset.vdocs)));
+  $$('#view [data-vok]').forEach(b => b.addEventListener('click', () => reviewVerif(b.dataset.vok, true)));
+  $$('#view [data-vko]').forEach(b => b.addEventListener('click', () => reviewVerif(b.dataset.vko, false)));
+};
+
 /* ---- Statistiques : le marché par commune ---- */
 VIEWS.stats = () => {
   const zone = l => (l.lieu.split(', ').pop() || l.ville);
@@ -637,6 +697,10 @@ VIEWS.stats = () => {
     <section class="card">
       <header class="card__head"><h2>Annonces les plus demandées</h2><p class="muted">Par contacts débloqués</p></header>
       ${top.some(l => l.unlocks) ? `<ul class="mini">${top.filter(l => l.unlocks).map(l => `<li><a href="#annonces/${l.id}">${esc(l.title)}</a><span class="num">${l.unlocks}</span></li>`).join('')}</ul>` : '<p class="empty-line muted">Aucun contact débloqué pour l’instant.</p>'}
+    </section>
+    <section class="card">
+      <header class="card__head"><h2>Groupes Duo Search</h2><p class="muted">${DB.groups.length} groupe${DB.groups.length > 1 ? 's' : ''} de recherche</p></header>
+      ${DB.groups.length ? `<ul class="mini">${DB.groups.map(g => `<li><span>${esc(g.name)}<small class="block muted">${g.members.length} membre${g.members.length > 1 ? 's' : ''} · ${g.members.filter(m => m.verified).length} vérifié${g.members.filter(m => m.verified).length > 1 ? 's' : ''}${g.criteria && g.criteria.zone ? ` · ${esc(g.criteria.zone)}` : ''}</small></span><span>${g.split_ok ? badge('verified', 'Prêt') : badge('pending', 'En cours')}</span></li>`).join('')}</ul>` : '<p class="empty-line muted">Aucun groupe pour l’instant.</p>'}
     </section>
     <section class="card">
       <header class="card__head"><h2>Ventes par offre</h2><p class="muted">30 derniers jours</p></header>

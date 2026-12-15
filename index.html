@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=1" as="script">
-  <link rel="preload" href="script.js?v=57" as="script">
+  <link rel="preload" href="script.js?v=60" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=82">
+  <link rel="stylesheet" href="styles.css?v=83">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -274,6 +274,9 @@
         </div>
       </div>
 
+      <section class="trust" id="sTrust" hidden aria-labelledby="trustTitle"></section>
+      <section class="house-rules" id="sRules" hidden aria-labelledby="rulesTitle"></section>
+
       <section class="resa" id="sResa" hidden aria-labelledby="resaTitle"></section>
 
       <p class="role-note">Cohabitt met en relation propriétaires, colocataires et personnes qui cherchent un logement. La plateforme n’intervient ni dans les paiements entre utilisateurs ni dans les contrats de location, et ne peut être tenue responsable des accords conclus entre eux.</p>
@@ -305,11 +308,12 @@
         <legend class="pub__h"><span>1</span>Vous êtes</legend>
         <div class="who">
           <label class="who__opt"><input type="radio" name="role" value="proprietaire" checked><span><i data-lucide="key-round"></i><strong>Propriétaire</strong><small>Je mets un logement en location</small></span></label>
+          <label class="who__opt"><input type="radio" name="role" value="occupant"><span><i data-lucide="house"></i><strong>J’ai une chambre libre chez moi</strong><small>J’habite le logement et j’accueille un colocataire</small></span></label>
           <label class="who__opt"><input type="radio" name="role" value="locataire"><span><i data-lucide="users"></i><strong>Je cherche des colocataires</strong><small>Pour louer un logement ensemble</small></span></label>
         </div>
       </fieldset>
 
-      <section class="pub__sec" data-for="proprietaire" aria-labelledby="pubOwn1">
+      <section class="pub__sec" data-for="proprietaire occupant" aria-labelledby="pubOwn1">
         <h3 class="pub__h" id="pubOwn1"><span>2</span>Le logement</h3>
         <label class="field">
           <span>Titre de l’annonce</span>
@@ -405,6 +409,84 @@
           </label>
         </div>
         <p class="calc" id="calc" aria-live="polite">Renseignez le loyer pour voir le montant à l’entrée.</p>
+        <label class="field">
+          <span>Vous publiez en tant que</span>
+          <select name="ownerStatus"><option value="proprietaire">Propriétaire du logement</option><option value="mandataire">Mandataire (agence, gérant, famille mandatée)</option></select>
+          <small>Avant toute location conclue, Cohabitt vérifie votre identité, votre titre ou mandat, puis le logement.</small>
+        </label>
+      </section>
+
+      <!-- Parcours A : rejoindre un logement déjà occupé -->
+      <section class="pub__sec" data-for="occupant" aria-labelledby="pubOcc1" hidden>
+        <h3 class="pub__h" id="pubOcc1"><span>4</span>Votre droit d’accueillir</h3>
+        <label class="field">
+          <span>Votre situation dans le logement</span>
+          <select name="occupation">
+            <option value="proprietaire_occupant">Je suis propriétaire et j’y habite</option>
+            <option value="locataire_accord">Je suis locataire, avec l’accord écrit du bailleur</option>
+            <option value="sous_location">Je suis locataire, le bail autorise la sous-location</option>
+          </select>
+          <small>Après publication, ajoutez votre justificatif (titre, bail ou accord du bailleur) dans « Mon compte → Vérifications ». Il reste privé.</small>
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>Vous êtes déjà</span>
+            <select name="occNow"><option value="1">1 personne</option><option value="2">2 personnes</option><option value="3">3 personnes</option><option value="4">4 personnes</option></select>
+          </label>
+          <label class="field">
+            <span>Places à pourvoir</span>
+            <select name="occPlaces"><option value="1">1 place</option><option value="2">2 places</option><option value="3">3 places</option></select>
+          </label>
+        </div>
+      </section>
+
+      <section class="pub__sec" data-for="occupant" aria-labelledby="pubOcc2" hidden>
+        <h3 class="pub__h" id="pubOcc2"><span>5</span>Contribution et règles de cohabitation</h3>
+        <div class="field-row">
+          <label class="field">
+            <span>Part de loyer demandée</span>
+            <div class="suffix"><input name="part" type="text" inputmode="numeric" placeholder="75 000"><em>FCFA / mois</em></div>
+          </label>
+          <label class="field">
+            <span>Charges <small>(eau, électricité, internet)</small></span>
+            <div class="suffix"><input name="occCharges" type="text" inputmode="numeric" placeholder="10 000"><em>FCFA / mois</em></div>
+          </label>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span>Caution</span>
+            <select name="occCaution"><option value="0">Aucune</option><option value="1" selected>1 mois</option><option value="2">2 mois</option></select>
+          </label>
+          <label class="field">
+            <span>Disponible</span>
+            <select name="occDispo"><option value="0">Maintenant</option><option value="1">Ce mois-ci</option><option value="2">Le mois prochain</option></select>
+          </label>
+        </div>
+        <fieldset class="field">
+          <legend>Espaces partagés</legend>
+          <div class="checks">
+            <label><input type="checkbox" name="shared" value="salon" checked><span><i data-lucide="sofa"></i>Salon</span></label>
+            <label><input type="checkbox" name="shared" value="cuisine" checked><span><i data-lucide="cooking-pot"></i>Cuisine</span></label>
+            <label><input type="checkbox" name="shared" value="sdb"><span><i data-lucide="home"></i>Salle de bain</span></label>
+            <label><input type="checkbox" name="shared" value="cour"><span><i data-lucide="home"></i>Cour ou terrasse</span></label>
+            <label><input type="checkbox" name="shared" value="buanderie"><span><i data-lucide="home"></i>Buanderie</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="field">
+          <legend>Règles de la maison</legend>
+          <div class="checks">
+            <label><input type="checkbox" name="rules" value="calme22"><span><i data-lucide="moon"></i>Calme après 22 h</span></label>
+            <label><input type="checkbox" name="rules" value="visiteurs"><span><i data-lucide="users"></i>Visiteurs prévenus</span></label>
+            <label><input type="checkbox" name="rules" value="nuit"><span><i data-lucide="bed-double"></i>Pas d’invité la nuit</span></label>
+            <label><input type="checkbox" name="rules" value="nonfumeur"><span><i data-lucide="cigarette-off"></i>Non-fumeur</span></label>
+            <label><input type="checkbox" name="rules" value="animaux"><span><i data-lucide="sparkles"></i>Animaux acceptés</span></label>
+            <label><input type="checkbox" name="rules" value="menage"><span><i data-lucide="sparkles"></i>Ménage à tour de rôle</span></label>
+          </div>
+        </fieldset>
+        <label class="field">
+          <span>Préavis de départ</span>
+          <select name="preavis"><option value="15">15 jours</option><option value="30" selected>1 mois</option><option value="60">2 mois</option></select>
+        </label>
       </section>
 
       <section class="pub__sec" data-for="locataire" aria-labelledby="pubSk2" hidden>
@@ -662,10 +744,14 @@
       <div class="tabs" role="tablist" aria-label="Mon espace">
         <button role="tab" aria-selected="true" aria-controls="tabMine" id="tMine" type="button">Mes annonces</button>
         <button role="tab" aria-selected="false" aria-controls="tabContacts" id="tContacts" type="button">Contacts</button>
+        <button role="tab" aria-selected="false" aria-controls="tabVerif" id="tVerif" type="button">Vérifications</button>
+        <button role="tab" aria-selected="false" aria-controls="tabGroup" id="tGroup" type="button">Groupe</button>
         <button role="tab" aria-selected="false" aria-controls="tabHelp" id="tHelp" type="button">Aide</button>
       </div>
       <div class="tabpanel" role="tabpanel" id="tabMine" aria-labelledby="tMine"></div>
       <div class="tabpanel" role="tabpanel" id="tabContacts" aria-labelledby="tContacts" hidden></div>
+      <div class="tabpanel" role="tabpanel" id="tabVerif" aria-labelledby="tVerif" hidden></div>
+      <div class="tabpanel" role="tabpanel" id="tabGroup" aria-labelledby="tGroup" hidden></div>
       <div class="tabpanel" role="tabpanel" id="tabHelp" aria-labelledby="tHelp" hidden></div>
     </div>
     <footer class="drawer__foot">
@@ -760,6 +846,6 @@
 </svg>
 
 <script src="assets/icons.js?v=1" defer></script>
-<script src="script.js?v=57" defer></script>
+<script src="script.js?v=60" defer></script>
 </body>
 </html>

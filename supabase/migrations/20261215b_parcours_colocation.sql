@@ -1,0 +1,10 @@
+-- Cohabitt — parcours de colocation (cahier des charges §4), appliqué le 15/12/2026 :
+-- migrations « verifications_et_niveaux_de_confiance » et « duo_search_et_accord_de_colocation ».
+-- * verifications (identity | occupancy | ownership), stockage privé verif-docs (fonction verif-docs)
+-- * listings.trust {identity, right, housing, level 0-3}, listings.housing_verified
+-- * publication « occupant » (kind coloc) : droit d'accueillir + règles de cohabitation
+-- * groups / group_members (Duo Search) : code d'invitation, critères, préférences, répartition acceptée
+-- * réservations : identité exigée avant l'intention ; avant conclusion : droit d'occuper (A) ou
+--   titre/mandat + logement vérifié (B), groupe vérifié et répartition acceptée ; accord accepté
+--   par les deux parties (occupants nommés)
+-- * admin : admin_review_verification, admin_set_housing ; admin_dump renvoie vérifications et groupes

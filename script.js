@@ -341,7 +341,7 @@ const card = (l, i) => `
       <span class="card__flag">${KIND_LABEL(l)}</span>
     </button>
     <div class="card__body">
-      <p class="card__place"><span>${isSeek(l) ? 'Recherche à ' : ''}${esc(lieuCourt(l))}</span>${userPos && distTxt(l) ? `<span class="card__dist">${distTxt(l)}</span>` : `<span class="card__ago${l.age < 48 ? ' is-new' : ''}">`}${userPos && distTxt(l) ? '' : `${l.age < 48 ? 'Nouveau · ' : ''}${ago(l.age)}</span>`}</p>
+      <p class="card__place"><span>${isSeek(l) ? 'Recherche à ' : ''}${esc(lieuCourt(l))}${l.user && l.trust && l.trust.level ? `<b class="card__trust" title="Niveau de confiance ${l.trust.level} / 3"><i data-lucide="shield-check"></i>${l.trust.level}/3</b>` : ''}</span>${userPos && distTxt(l) ? `<span class="card__dist">${distTxt(l)}</span>` : `<span class="card__ago${l.age < 48 ? ' is-new' : ''}">`}${userPos && distTxt(l) ? '' : `${l.age < 48 ? 'Nouveau · ' : ''}${ago(l.age)}</span>`}</p>
       <h3 class="card__title">${esc(l.title)}</h3>
       <p class="card__meta">${cardMeta(l).map(m => `<span>${esc(m)}</span>`).join('')}</p>
       <div class="card__foot">
@@ -520,6 +520,7 @@ function openSheet(id) {
   }).join('');
   $('#sNear').innerHTML = l.near.map(([ic, t]) => `<li><i data-lucide="${ic}"></i>${t}</li>`).join('');
   $('#sNear').previousElementSibling.hidden = $('#sNear').hidden = !l.near.length;
+  renderTrust(l);
   renderContact();
   icons();
   if (!noPh) go(0);
@@ -873,6 +874,7 @@ const digits = v => String(v || '').replace(/\D/g, '');
 const account = () => store.get('mc_account', null);
 const formTel = () => (account() || {}).tel || digits(pubForm.tel.value);
 const isOwner = () => pubForm.role.value === 'proprietaire';
+const hasHome = () => pubForm.role.value !== 'locataire';   // propriétaire ou occupant : un logement à montrer
 const groupOf = role => role === 'proprietaire' ? 'own' : 'sk';
 const canPublish = (tel, group) => { const w = wallet(tel); return group === 'own' ? w.ownUntil > Date.now() || w.own > 0 : w.sk > 0; };
 let pubPhotos = [];   // { blob, url } : photos réduites, prêtes à être publiées
@@ -883,12 +885,12 @@ let pubDirty = false;
    Les annonces d'exemple restent dans le code (affichage immédiat) ; la base décide si elles sont en ligne. */
 const fromRow = r => {
   const at = Date.parse(r.created_at);
-  return { ...r.data, id: r.id, kind: r.kind, role: r.role || r.data.role, title: r.title, ville: r.ville, commune: r.commune || '', quartier: r.quartier || '',
+  return { ...r.data, trust: r.trust || {}, id: r.id, kind: r.kind, role: r.role || r.data.role, title: r.title, ville: r.ville, commune: r.commune || '', quartier: r.quartier || '',
     user: !r.demo, at, until: r.until ? Date.parse(r.until) : 0, age: Math.max(0, Math.floor((Date.now() - at) / 36e5)), photos: r.data.photos || [], near: r.data.near || [], tags: r.data.tags || [] };
 };
 async function loadListings() {
   let rows;
-  try { rows = await sbFetch('/rest/v1/listings?select=id,kind,role,title,ville,commune,quartier,data,demo,created_at,until&order=created_at.desc&limit=500'); }
+  try { rows = await sbFetch('/rest/v1/listings?select=id,kind,role,title,ville,commune,quartier,data,demo,created_at,until,trust&order=created_at.desc&limit=500'); }
   catch { return; }                                           // hors ligne : on garde les annonces d'exemple
   const live = new Set(rows.map(r => r.id));
   for (let i = LISTINGS.length - 1; i >= 0; i--) if (!LISTINGS[i].user && !live.has(LISTINGS[i].id)) LISTINGS.splice(i, 1);   // masquées par la modération
@@ -918,8 +920,8 @@ function syncPubCta() {
   icons();
 }
 function setRole() {
-  const own = isOwner();
-  $$('[data-for]', pubForm).forEach(x => x.hidden = x.dataset.for !== pubForm.role.value);
+  const own = hasHome();
+  $$('[data-for]', pubForm).forEach(x => x.hidden = !x.dataset.for.split(' ').includes(pubForm.role.value));
   $$('[data-own]', pubForm).forEach(x => x.hidden = !own);
   $$('[data-sk]', pubForm).forEach(x => x.hidden = own);
   let n = 0;
@@ -994,7 +996,7 @@ function renderUploads() {
   add.hidden = pubPhotos.length + pubBusy >= MAX_PHOTOS;
   $('#photoCount').textContent = pubBusy ? `(préparation de ${plural2(pubBusy, 'photo')}…)`
     : pubPhotos.length ? `(${pubPhotos.length} / ${MAX_PHOTOS})`
-    : isOwner() ? `(1 à ${MAX_PHOTOS} photos de ${MAX_MB} Mo max., idéalement une par pièce)` : `(une photo de vous, ${MAX_MB} Mo max.)`;
+    : hasHome() ? `(1 à ${MAX_PHOTOS} photos de ${MAX_MB} Mo max., idéalement une par pièce)` : `(une photo de vous, ${MAX_MB} Mo max.)`;
   pubPhotos.forEach((p, i) => add.insertAdjacentHTML('beforebegin',
     `<figure><img src="${p.url}" alt="Photo ${i + 1}" decoding="async"><button type="button" data-rm="${i}" aria-label="Retirer la photo ${i + 1}"><i data-lucide="x"></i></button></figure>`));
   for (let k = 0; k < pubBusy; k++) add.insertAdjacentHTML('beforebegin', '<figure class="is-loading" aria-hidden="true"><span class="spin"></span></figure>');
@@ -1112,13 +1114,14 @@ $('#payTel').addEventListener('input', e => { const d = e.target.value.replace(/
 function validate() {
   const f = pubForm;
   if (pubBusy) { $('#pubErr').textContent = 'Patientez quelques secondes : les photos se préparent.'; return false; }
-  const own = isOwner();
+  const own = hasHome();
   const errs = [];
   $$('.is-invalid', f).forEach(x => x.classList.remove('is-invalid'));
   const mark = (el, bad, what) => { if (!bad) return; (el.closest('.phone') || el.closest('.suffix') || el).classList.add('is-invalid'); errs.push([el, what]); };
   if (own) {
     mark(f.title, f.title.value.trim().length < 4, 'le titre');
-    mark(f.loyer, +f.loyer.value.replace(/\D/g, '') < 10000, 'le loyer (10 000 F minimum)');
+    if (isOwner()) mark(f.loyer, +f.loyer.value.replace(/\D/g, '') < 10000, 'le loyer (10 000 F minimum)');
+    else mark(f.part, +f.part.value.replace(/\D/g, '') < 5000, 'la part de loyer (5 000 F minimum)');
   } else {
     mark(f.titleSk, f.titleSk.value.trim().length < 4, 'le titre');
     mark(f.budget, +f.budget.value.replace(/\D/g, '') < 5000, 'le budget');
@@ -1142,7 +1145,7 @@ function validate() {
 
 async function publishNow(fresh = false) {
   const f = pubForm;
-  const own = isOwner();
+  const own = hasHome();
   const acc = account();
   const prenom = acc ? acc.prenom : f.prenom.value.trim();
   const tel = acc ? acc.tel : digits(f.tel.value);
@@ -1151,14 +1154,24 @@ async function publishNow(fresh = false) {
     id: `u-${at}`, user: true, role: f.role.value, at, until: at + LISTING_DAYS * 864e5,
     ville: f.ville.value, commune: f.commune.value, quartier: f.quartier.value.trim(), age: 0,
     desc: f.desc.value.trim() || 'Pas encore de description.',
-    near: [], tel, contact: `${prenom} · ${own ? 'propriétaire' : 'cherche des colocataires'}`,
+    near: [], tel, contact: `${prenom} · ${{ proprietaire: f.ownerStatus.value === 'mandataire' ? 'mandataire' : 'propriétaire', occupant: 'occupant du logement', locataire: 'cherche des colocataires' }[f.role.value]}`,
     photos: [],
   };
-  if (own) {
+  if (f.role.value === 'occupant') {
+    // Parcours A : chambre dans un logement déjà occupé, avec règles de cohabitation
+    const type = f.type.value, now = +f.occNow.value, places = +f.occPlaces.value, part = +f.part.value.replace(/\D/g, '');
+    Object.assign(l, {
+      kind: 'coloc', title: f.title.value.trim(), type, pieces: ['Studio', 'Chambre'].includes(type) ? 1 : +f.pieces.value,
+      part, loyer: part * (now + places), chambres: now + places, places, occupants: now + places,
+      charges: +f.occCharges.value.replace(/\D/g, '') || 0, caution: +f.occCaution.value, avance: 0, dispo: +f.occDispo.value,
+      tags: $$('input[name=tags]:checked', f).map(c => c.value), occupation: f.occupation.value,
+      rules: { shared: $$('input[name=shared]:checked', f).map(c => c.value), rules: $$('input[name=rules]:checked', f).map(c => c.value), preavis: +f.preavis.value },
+    });
+  } else if (own) {
     const type = f.type.value;
     const coloc = f.coloc.checked;
     const occ = coloc ? +f.occupants.value : 1;
-    Object.assign(l, {
+    Object.assign(l, { ownerStatus: f.ownerStatus.value,
       kind: 'location', title: f.title.value.trim(), type, pieces: ['Studio', 'Chambre'].includes(type) ? 1 : +f.pieces.value,
       loyer: +f.loyer.value.replace(/\D/g, ''), caution: +f.caution.value, avance: +f.avance.value,
       coloc, occupants: occ, chambres: occ, places: occ, dispo: +f.dispo.value,
@@ -1211,6 +1224,8 @@ async function publishNow(fresh = false) {
   $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
   $('#annonces').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   toast(isNew ? `Annonce en ligne et compte créé. Bienvenue ${prenom} !` : 'Annonce en ligne pour 30 jours.', isNew ? 'user-round-check' : 'circle-check');
+  // Niveau de confiance : inviter à vérifier identité et justificatif (requis avant toute location conclue)
+  if (own) setTimeout(() => toast('Prochaine étape : vérifiez votre identité et ajoutez votre justificatif (Mon compte → Vérifications).', 'shield-check'), 3400);
 }
 
 pubForm.addEventListener('submit', e => {
@@ -1437,6 +1452,30 @@ async function refreshResaView(l) {
   if (cur === l) renderResa();
 }
 const dateLong = t => new Date(t).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+// Ce qu'il manque avant de conclure (calculé par le serveur)
+const missingHtml = v => (v.missing || []).length
+  ? `<div class="resa__checks"><strong>Avant de conclure la location</strong><ul>${v.missing.map(k => `<li><i data-lucide="circle-dashed"></i>${MISSING[k] || k}</li>`).join('')}</ul>
+     ${v.missing.some(k => ['tenant_id', 'owner_id', 'group_id', 'right'].includes(k)) ? '<button class="resa__link" type="button" data-goto-verif>Envoyer mes justificatifs</button>' : ''}${v.missing.includes('split') ? '<button class="resa__link" type="button" data-goto-group>Valider la répartition du groupe</button>' : ''}</div>`
+  : '';
+// Accord de colocation : occupants nommés (comme sur le bail), montants, règles, répartition
+function agreementHtml(a) {
+  if (!a) return '';
+  const r = a.rules || {};
+  return `<details class="resa__agreement" open><summary>Accord de colocation</summary>
+    <dl class="rules__dl">
+      <dt>Logement</dt><dd>${esc(a.title)} · ${esc(a.lieu || '')}</dd>
+      <dt>Annonceur</dt><dd>${esc(a.annonceur || '')}${a.occupation ? ` · ${esc(OCCUPATION[a.occupation] || '')}` : ''}</dd>
+      <dt>Occupants à inscrire au bail</dt><dd>${(a.occupants || []).map(esc).join(', ')}</dd>
+      <dt>${a.kind === 'coloc' ? 'Part de loyer' : 'Loyer'}</dt><dd>${fmt(a.part || a.loyer || 0)} FCFA / mois${a.charges ? ` · charges ${fmt(a.charges)} FCFA` : ''}</dd>
+      <dt>Caution / avance</dt><dd>${a.caution || 0} mois / ${a.avance || 0} mois</dd>
+      ${r.shared ? `<dt>Espaces partagés</dt><dd>${(r.shared || []).map(k => SHARED[k]).filter(Boolean).join(', ') || '—'}</dd>` : ''}
+      ${r.preavis ? `<dt>Départ</dt><dd>Préavis de ${r.preavis >= 60 ? '2 mois' : r.preavis >= 30 ? '1 mois' : '15 jours'}</dd>` : ''}
+    </dl>
+    ${(r.rules || []).length ? `<ul class="rules__list">${r.rules.map(k => RULES[k] ? `<li><i data-lucide="check"></i>${RULES[k]}</li>` : '').join('')}</ul>` : ''}
+    ${a.split ? `<table class="duo__split duo__split--ro"><thead><tr><th>Membre</th><th>Loyer</th><th>Charges</th><th>Caution</th><th>Responsabilité</th></tr></thead><tbody>${a.split.map(m => `<tr><td>${esc(m.prenom)}</td><td>${m.rent ?? '—'} %</td><td>${m.charges ?? '—'} %</td><td>${m.deposit ?? '—'} %</td><td>${esc(m.role || '')}</td></tr>`).join('')}</tbody></table>` : ''}
+    <p class="muted small">Le contrat de bail doit nommer chacun des occupants ci-dessus et préciser leurs obligations.</p></details>`;
+}
+const acceptBox = () => '<label class="resa__accept"><input type="checkbox" data-accept> J’ai lu l’accord de colocation et je l’accepte</label>';
 function renderResa() {
   const l = cur, box = $('#sResa');
   $('#sStatus').innerHTML = statusBadge(l);
@@ -1455,13 +1494,15 @@ function renderResa() {
     if (res) {
       html += `<p class="resa__text">Réservé par <strong>${esc(res.prenom)}</strong> jusqu’au <strong>${dateLong(res.until)}</strong>. Sans confirmation de la location par vous deux d’ici là, l’annonce redevient disponible.</p>
         <ul class="resa__steps">${step(`${esc(res.prenom)} confirme la location`, res.final_tenant)}${step('Vous confirmez la location', res.final_owner)}</ul>
-        ${res.final_owner ? `<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de ${esc(res.prenom)}.</p>` : `<button class="btn btn--red" type="button" data-resa="final" data-id="${res.id}"><i data-lucide="key-round"></i> Je confirme la location</button>`}
+        ${missingHtml(v)}${agreementHtml(a && a.agreement)}
+        ${res.final_owner ? `<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de ${esc(res.prenom)}.</p>` : `${acceptBox()}<button class="btn btn--red" type="button" data-resa="final" data-id="${res.id}"${(v.missing || []).length ? ' disabled' : ''}><i data-lucide="key-round"></i> Je confirme la location</button>`}
         <button class="resa__cancel" type="button" data-resa="cancel" data-id="${res.id}">Annuler la réservation</button>`;
     } else {
       const reqs = (v.requests || []).filter(r => r.state === 'intent');
       html += reqs.length
         ? `<p class="resa__text">Ces personnes ont visité et veulent réserver. Choisissez avec qui : le logement est alors bloqué <strong>${RESA_HOURS} h</strong> pour finaliser.</p>
-          <ul class="resa__reqs">${reqs.map(r => `<li><span><i data-lucide="user-round-check"></i>${esc(r.prenom)} souhaite réserver</span><button class="btn btn--orange btn--sm" type="button" data-resa="intent" data-id="${r.id}">Réserver avec ${esc(r.prenom)}</button></li>`).join('')}</ul>`
+          <ul class="resa__reqs">${reqs.map(r => `<li><span><i data-lucide="${r.verified ? 'badge-check' : 'user-round-check'}"></i>${esc(r.prenom)}${r.group > 1 ? ` et son groupe (${r.group})` : ''} souhaite réserver<small>${r.verified ? 'Identité vérifiée' : 'Identité non vérifiée'}</small></span><button class="btn btn--orange btn--sm" type="button" data-resa="intent" data-id="${r.id}">Réserver avec ${esc(r.prenom)}</button></li>`).join('')}</ul>
+          ${!v.me_verified ? '<p class="resa__note"><i data-lucide="shield-check"></i> Vérifiez votre identité pour accepter une demande.</p><button class="btn btn--dark btn--sm" type="button" data-goto-verif><i data-lucide="badge-check"></i> Vérifier mon identité</button>' : ''}`
         : `<p class="resa__text">Aucune demande de réservation pour l’instant. Les personnes qui ont débloqué votre contact peuvent confirmer ici leur intention de réserver après la visite.</p>`;
     }
   } else if (a && a.state === 'reserved' && !a.mine) {
@@ -1471,13 +1512,16 @@ function renderResa() {
     if (m && m.state === 'reserved') {
       html += `<p class="resa__text">Réservation en cours jusqu’au <strong>${dateLong(m.until)}</strong>. Sans confirmation de la location par les deux parties d’ici là, l’annonce redevient disponible.</p>
         <ul class="resa__steps">${step('Vous confirmez la location', m.final_tenant)}${step('L’annonceur confirme la location', m.final_owner)}</ul>
-        ${m.final_tenant ? '<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de l’annonceur.</p>' : '<button class="btn btn--red" type="button" data-resa="final"><i data-lucide="key-round"></i> Je confirme la location</button>'}
+        ${missingHtml(v)}${agreementHtml(m.agreement)}
+        ${m.final_tenant ? '<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de l’annonceur.</p>' : `${acceptBox()}<button class="btn btn--red" type="button" data-resa="final"${(v.missing || []).length ? ' disabled' : ''}><i data-lucide="key-round"></i> Je confirme la location</button>`}
         <button class="resa__cancel" type="button" data-resa="cancel">Annuler la réservation</button>`;
       if (v.demo && !m.final_owner) html += '<button class="resa__demo" type="button" data-resa="demo_owner"><i data-lucide="flask-conical"></i> Démo : simuler la confirmation de l’annonceur</button>';
     } else {
       html += `<p class="resa__text">Vous êtes d’accord après la visite ? Chacun confirme son intention de réserver. Le logement est alors bloqué <strong>${RESA_HOURS} h</strong> pour finaliser.</p>
         <ul class="resa__steps">${step('Vous confirmez', m && m.intent_tenant)}${step('L’annonceur confirme', m && m.intent_owner)}</ul>
         ${m ? '<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de l’annonceur.</p><button class="resa__cancel" type="button" data-resa="cancel">Retirer ma demande</button>'
+            : !v.demo && !v.me_verified
+            ? `<p class="resa__note"><i data-lucide="shield-check"></i> ${v.me_id_status === 'pending' ? 'Votre identité est en cours de vérification : vous pourrez réserver dès sa validation.' : 'Pour réserver, vérifiez d’abord votre identité. C’est gratuit et vos documents restent privés.'}</p>${v.me_id_status === 'pending' ? '' : '<button class="btn btn--dark" type="button" data-goto-verif><i data-lucide="badge-check"></i> Vérifier mon identité</button>'}`
             : '<button class="btn btn--orange" type="button" data-resa="intent"><i data-lucide="handshake"></i> Je confirme mon intention de réserver</button>'}`;
       if (v.demo && m && !m.intent_owner) html += '<button class="resa__demo" type="button" data-resa="demo_owner"><i data-lucide="flask-conical"></i> Démo : simuler la confirmation de l’annonceur</button>';
       if (v.expired && !a) html += '<p class="resa__note">La dernière réservation a expiré sans confirmation : l’annonce est de nouveau disponible.</p>';
@@ -1488,14 +1532,22 @@ function renderResa() {
   icons();
 }
 $('#sResa').addEventListener('click', async e => {
+  if (e.target.closest('[data-goto-verif]')) { sheet.close(); return openAccountTab('tVerif'); }
+  if (e.target.closest('[data-goto-group]')) { sheet.close(); return openAccountTab('tGroup'); }
   const b = e.target.closest('[data-resa]'); if (!b || b.disabled) return;
   const l = cur, action = b.dataset.resa;
+  const accept = !!($('[data-accept]', $('#sResa')) || {}).checked;
+  if (action === 'final' && !accept) { toast('Cochez l’acceptation de l’accord de colocation.', 'triangle-alert'); return; }
   b.disabled = true;
   let v;
-  try { v = await rpc('resa_act', { p_session: sid(), p_listing: l.id, p_action: action, p_resa: b.dataset.id || null }); }
+  try { v = await rpc('resa_act', { p_session: sid(), p_listing: l.id, p_action: action, p_resa: b.dataset.id || null, p_accept: accept }); }
   catch (err) {
     b.disabled = false;
-    toast({ not_available: 'Une autre réservation est déjà en cours pour ce logement.', not_unlocked: 'Débloquez d’abord le contact de l’annonceur.', bad_state: 'La situation a changé : affichage mis à jour.' }[err.code] || sbError(err), 'triangle-alert');
+    const code = String(err.message || '').split(':')[0];
+    toast({ not_available: 'Une autre réservation est déjà en cours pour ce logement.', not_unlocked: 'Débloquez d’abord le contact de l’annonceur.', bad_state: 'La situation a changé : affichage mis à jour.',
+      id_required: 'Vérifiez d’abord votre identité (Mon compte → Vérifications).', owner_id_required: 'Vérifiez votre identité pour accepter une demande.',
+      group_id_required: 'Chaque membre de votre groupe doit d’abord vérifier son identité.', accept_required: 'Cochez l’acceptation de l’accord de colocation.',
+      checks_required: 'Des vérifications manquent encore avant de conclure.' }[code] || sbError(err), 'triangle-alert');
     return refreshResaView(l);
   }
   resaView = v; resaFor = l.id;
@@ -1968,3 +2020,273 @@ addEventListener('resize', fitAll);
 const deep = LISTINGS.find(l => `#${l.id}` === location.hash);
 if (deep) openSheet(deep.id);
 if (location.hash === '#publier') openPublish();
+
+/* ==========================================================
+   PARCOURS DE COLOCATION (cahier des charges §4)
+   A. Rejoindre un logement déjà occupé  ·  B. Rechercher ensemble (« Duo Search »)
+   Socle commun : vérification d'identité, niveaux de confiance, accord de colocation.
+   Les règles sont appliquées par le serveur ; le site ne fait qu'afficher et guider.
+   ========================================================== */
+const OCCUPATION = {
+  proprietaire_occupant: 'Propriétaire qui habite le logement',
+  locataire_accord: 'Locataire, avec l’accord écrit du bailleur',
+  sous_location: 'Locataire, sous-location autorisée par le bail',
+};
+const SHARED = { salon: 'Salon', cuisine: 'Cuisine', sdb: 'Salle de bain', cour: 'Cour ou terrasse', buanderie: 'Buanderie' };
+const RULES = { calme22: 'Calme après 22 h', visiteurs: 'Visiteurs prévenus à l’avance', nuit: 'Pas d’invité la nuit', nonfumeur: 'Non-fumeur', animaux: 'Animaux acceptés', menage: 'Ménage à tour de rôle' };
+const MISSING = {
+  tenant_id: 'Identité du candidat vérifiée',
+  owner_id: 'Identité de l’annonceur vérifiée',
+  right: 'Droit d’occuper ou titre / mandat vérifié',
+  housing: 'Logement vérifié par l’équipe',
+  group_id: 'Identité de chaque membre du groupe vérifiée',
+  split: 'Répartition loyer, charges, caution validée par tout le groupe',
+};
+const VERIF_FN = `${SB_URL}/functions/v1/verif-docs`;
+
+/* ---------- Fiche : niveau de confiance et règles de cohabitation ---------- */
+function renderTrust(l) {
+  const box = $('#sTrust'), rb = $('#sRules');
+  if (isSeek(l)) { box.hidden = rb.hidden = true; return; }
+  if (!l.user) {
+    box.innerHTML = `<h3 class="info__h" id="trustTitle">Niveau de confiance</h3><p class="trust__demo"><i data-lucide="sparkles"></i> Annonce d’exemple : les vérifications s’appliquent aux annonces publiées par les utilisateurs.</p>`;
+  } else {
+    const t = l.trust || {};
+    const row = (ok, label, wait) => `<li class="${ok ? 'is-ok' : wait ? 'is-wait' : ''}"><i data-lucide="${ok ? 'circle-check' : wait ? 'clock-3' : 'circle-dashed'}"></i>${label}${wait && !ok ? ' <small>en cours</small>' : ''}</li>`;
+    box.innerHTML = `<div class="trust__head"><h3 class="info__h" id="trustTitle">Niveau de confiance</h3><span class="trust__level">Niveau ${t.level || 0} / 3</span></div>
+      <ul class="trust__list">
+        ${row(t.identity, 'Identité de l’annonceur vérifiée')}
+        ${row(t.right === 'verified', l.kind === 'coloc' ? 'Droit d’accueillir un colocataire vérifié' : 'Titre de propriété ou mandat vérifié', t.right === 'pending')}
+        ${row(t.housing, 'Logement vérifié par l’équipe Cohabitt')}
+      </ul>
+      <p class="trust__note">Aucune location ne peut être conclue sur Cohabitt avant ${l.kind === 'coloc' ? 'la vérification du droit d’occuper' : 'la vérification du titre ou du mandat et du logement'}.</p>`;
+  }
+  box.hidden = false;
+  const r = l.rules;
+  if (l.kind === 'coloc' && r) {
+    rb.innerHTML = `<h3 class="info__h" id="rulesTitle">Règles de cohabitation</h3>
+      <dl class="rules__dl">
+        <dt>Publiée par</dt><dd>${esc(OCCUPATION[l.occupation] || 'Un occupant du logement')}</dd>
+        <dt>Part de loyer</dt><dd>${fmt(l.part || per(l))} FCFA / mois</dd>
+        ${l.charges ? `<dt>Charges</dt><dd>${fmt(l.charges)} FCFA / mois</dd>` : ''}
+        <dt>Caution</dt><dd>${l.caution ? `${l.caution} mois de part de loyer` : 'Aucune'}</dd>
+        <dt>Espaces partagés</dt><dd>${(r.shared || []).map(k => SHARED[k]).filter(Boolean).join(', ') || 'À préciser avec l’occupant'}</dd>
+        <dt>Départ</dt><dd>Préavis de ${r.preavis >= 60 ? '2 mois' : r.preavis >= 30 ? '1 mois' : '15 jours'}</dd>
+      </dl>
+      ${(r.rules || []).length ? `<ul class="rules__list">${r.rules.map(k => RULES[k] ? `<li><i data-lucide="check"></i>${RULES[k]}</li>` : '').join('')}</ul>` : ''}`;
+    rb.hidden = false;
+  } else rb.hidden = true;
+}
+
+/* ---------- Envoi de justificatifs (stockage privé, liens temporaires) ---------- */
+async function sendVerification(kind, files, extra = {}) {
+  const r = await fetch(VERIF_FN, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'start', session: sid(), kind, files: files.map(f => ({ type: f.type })), ...extra }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || 'server'), { code: d.error || 'server' });
+  for (let i = 0; i < files.length; i++) {
+    const up = await fetch(d.uploads[i].url, { method: 'PUT', headers: { 'Content-Type': files[i].type }, body: files[i] });
+    if (!up.ok) throw Object.assign(new Error('upload'), { code: 'upload' });
+  }
+  return d.id;
+}
+const VERIF_ERR = { already_verified: 'Votre identité est déjà vérifiée.', bad_file: 'Formats acceptés : photo (JPG, PNG, WebP) ou PDF.', too_many: 'Trop d’envois aujourd’hui, réessayez demain.', upload: 'Envoi d’un fichier impossible : vérifiez la connexion puis réessayez.', not_owner: 'Cette annonce n’est pas rattachée à votre compte.' };
+const okFile = f => f && ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(f.type) && f.size <= 5 * 1024 * 1024;
+
+/* ---------- Compte → Vérifications ---------- */
+async function renderVerif() {
+  const box = $('#tabVerif');
+  if (!sid()) { box.innerHTML = '<p class="muted">Connectez-vous pour gérer vos vérifications.</p>'; return; }
+  box.innerHTML = '<p class="muted">Chargement…</p>';
+  let v;
+  try { v = await rpc('verif_mine', { p_session: sid() }); } catch (e) { box.innerHTML = `<p class="form-msg is-error">${sbError(e)}</p>`; return; }
+  const idState = v.identity;
+  const fileField = (name, label, hint) => `<label class="field"><span>${label}</span><input type="file" name="${name}" accept="image/jpeg,image/png,image/webp,application/pdf"><small>${hint}</small></label>`;
+  const idHtml = idState === 'verified'
+    ? '<p class="verif__ok"><i data-lucide="badge-check"></i> Identité vérifiée. Vous pouvez réserver et conclure un accord.</p>'
+    : idState === 'pending'
+    ? '<p class="verif__wait"><i data-lucide="clock-3"></i> Pièce reçue : vérification par l’équipe sous 24 h.</p>'
+    : `${idState === 'rejected' ? `<p class="form-msg is-error">Vérification refusée${v.identity_note ? ` : ${esc(v.identity_note)}` : ''}. Vous pouvez renvoyer vos documents.</p>` : ''}
+       <form class="verif__form" data-verif="identity">
+         ${fileField('front', 'Pièce d’identité · recto', 'CNI, passeport ou titre de séjour, bien lisible')}
+         ${fileField('back', 'Pièce d’identité · verso <small>(facultatif pour un passeport)</small>', '')}
+         ${fileField('selfie', 'Selfie en tenant la pièce', 'Votre visage et la pièce doivent être visibles')}
+         <p class="form-msg is-error" data-err></p>
+         <button class="btn btn--dark btn--sm" type="submit"><i data-lucide="badge-check"></i> Envoyer pour vérification</button>
+       </form>`;
+  const listHtml = (v.listings || []).map(l => {
+    const t = l.trust || {}, coloc = l.kind === 'coloc';
+    return `<li class="verif__item"><div><strong>${esc(l.title)}</strong><small>Niveau ${t.level || 0} / 3 · ${coloc ? 'droit d’accueillir' : 'titre ou mandat'} : ${t.right === 'verified' ? 'vérifié' : t.right === 'pending' ? 'en cours' : 'à fournir'}${t.housing ? ' · logement vérifié' : ''}</small>
+      ${l.note && t.right !== 'verified' && t.right !== 'pending' ? `<small class="is-error">Dernier envoi refusé : ${esc(l.note)}</small>` : ''}</div>
+      ${t.right === 'verified' || t.right === 'pending' ? '' : `<form class="verif__form verif__form--inline" data-verif="${coloc ? 'occupancy' : 'ownership'}" data-listing="${l.id}">
+        <label class="field"><span>${coloc ? 'Votre situation' : 'Vous êtes'}</span><select name="declared">${coloc
+          ? Object.entries(OCCUPATION).map(([k, t2]) => `<option value="${k}">${t2}</option>`).join('')
+          : '<option value="proprietaire">Propriétaire</option><option value="mandataire">Mandataire (agence, gérant)</option>'}</select></label>
+        ${fileField('doc', coloc ? 'Justificatif' : 'Titre de propriété ou mandat', coloc ? 'Titre de propriété, ou bail + accord écrit du bailleur' : 'Attestation de propriété, ACD, ou mandat de gestion signé')}
+        <p class="form-msg is-error" data-err></p>
+        <button class="btn btn--ghost btn--sm" type="submit">Envoyer le justificatif</button></form>`}</li>`;
+  }).join('');
+  box.innerHTML = `<section class="verif"><h3 class="verif__h">Mon identité</h3>${idHtml}</section>
+    <section class="verif"><h3 class="verif__h">Mes logements publiés</h3>
+      ${listHtml ? `<ul class="verif__list">${listHtml}</ul>` : '<p class="muted">Les logements que vous publiez apparaissent ici, avec leur niveau de confiance.</p>'}
+      <p class="verif__note"><i data-lucide="shield-check"></i> Vos documents restent privés : seuls les vérificateurs Cohabitt y ont accès, le temps de la vérification.</p></section>`;
+  $$('form[data-verif]', box).forEach(f => f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const kind = f.dataset.verif, err = $('[data-err]', f), btn = $('button[type=submit]', f);
+    const files = kind === 'identity' ? [f.front.files[0], f.back.files[0], f.selfie.files[0]].filter(Boolean) : [f.doc.files[0]].filter(Boolean);
+    if (kind === 'identity' && (!f.front.files[0] || !f.selfie.files[0])) { err.textContent = 'Ajoutez au moins le recto de la pièce et le selfie.'; return; }
+    if (!files.length) { err.textContent = 'Ajoutez le justificatif.'; return; }
+    if (!files.every(okFile)) { err.textContent = 'Chaque fichier : photo ou PDF, 5 Mo maximum.'; return; }
+    btn.disabled = true; err.textContent = '';
+    try {
+      await sendVerification(kind, files, kind === 'identity' ? {} : { listing: f.dataset.listing, declared: { status: f.declared.value } });
+      toast('Documents envoyés : vérification sous 24 h', 'badge-check');
+      renderVerif(); loadListings();
+    } catch (x) { btn.disabled = false; err.textContent = VERIF_ERR[x.code] || sbError(x); }
+  }));
+  icons();
+}
+
+/* ---------- Compte → Groupe (Duo Search) ---------- */
+const PREFS = {
+  horaires: ['Rythme', { tot: 'Lève-tôt', tard: 'Couche-tard', variable: 'Variable' }],
+  calme: ['Calme à la maison', { 1: 'Ambiance animée', 2: 'Équilibré', 3: 'Très calme' }],
+  proprete: ['Propreté', { 1: 'Détendu', 2: 'Soigné', 3: 'Très ordonné' }],
+  visiteurs: ['Visiteurs', { rarement: 'Rarement', parfois: 'Parfois', souvent: 'Souvent' }],
+  animaux: ['Animaux', { non: 'Pas d’animal', ok: 'D’accord', oui: 'J’en ai un' }],
+  fumeur: ['Tabac', { non: 'Non-fumeur', dehors: 'Dehors uniquement', oui: 'Fumeur' }],
+};
+// Points de vigilance entre membres (préférences incompatibles)
+function groupFriction(members) {
+  const out = [];
+  const withP = members.filter(m => m.prefs && Object.keys(m.prefs).length);
+  for (let i = 0; i < withP.length; i++) for (let j = i + 1; j < withP.length; j++) {
+    const a = withP[i], b = withP[j], A = a.prefs, B = b.prefs, who = `${a.prenom} et ${b.prenom}`;
+    if (A.calme && B.calme && Math.abs(A.calme - B.calme) >= 2) out.push(`${who} : attentes différentes sur le calme`);
+    if (A.proprete && B.proprete && Math.abs(A.proprete - B.proprete) >= 2) out.push(`${who} : niveaux de propreté différents`);
+    if ((A.animaux === 'oui' && B.animaux === 'non') || (B.animaux === 'oui' && A.animaux === 'non')) out.push(`${who} : un animal, l’autre n’en veut pas`);
+    if ((A.fumeur === 'oui' && B.fumeur === 'non') || (B.fumeur === 'oui' && A.fumeur === 'non')) out.push(`${who} : tabac à l’intérieur`);
+    if (A.horaires && B.horaires && A.horaires !== B.horaires && A.horaires !== 'variable' && B.horaires !== 'variable') out.push(`${who} : rythmes opposés (lève-tôt / couche-tard)`);
+    if ((A.visiteurs === 'souvent' && B.visiteurs === 'rarement') || (B.visiteurs === 'souvent' && A.visiteurs === 'rarement')) out.push(`${who} : fréquence des visiteurs`);
+  }
+  return out;
+}
+const GROUP_ERR = { in_group: 'Vous faites déjà partie d’un groupe.', not_found: 'Code de groupe introuvable.', group_full: 'Ce groupe est complet (6 personnes).', split_sum: 'Chaque poste (loyer, charges, caution) doit totaliser 100 %.', not_owner: 'Seul le créateur du groupe peut modifier ces informations.', no_split: 'La répartition n’a pas encore été proposée.' };
+async function groupCall(fn, args = {}) {
+  try { return await rpc(fn, { p_session: sid(), ...args }); }
+  catch (e) { toast(GROUP_ERR[e.code] || sbError(e), 'triangle-alert'); throw e; }
+}
+async function renderGroup(g) {
+  const box = $('#tabGroup');
+  if (!sid()) { box.innerHTML = '<p class="muted">Connectez-vous pour créer ou rejoindre un groupe.</p>'; return; }
+  if (g === undefined) {
+    box.innerHTML = '<p class="muted">Chargement…</p>';
+    try { g = await rpc('group_mine', { p_session: sid() }); } catch (e) { box.innerHTML = `<p class="form-msg is-error">${sbError(e)}</p>`; return; }
+  }
+  if (!g) {
+    box.innerHTML = `<section class="duo">
+      <h3 class="verif__h">Duo Search · chercher un logement à plusieurs</h3>
+      <p class="muted">Créez votre groupe, invitez vos futurs colocataires avec un code, fixez vos critères communs et la répartition du loyer avant de contacter un propriétaire.</p>
+      <form class="duo__form" id="grpCreate"><label class="field"><span>Nom du groupe</span><input name="name" maxlength="40" placeholder="Ex. Coloc Cocody 2027" required></label>
+        <button class="btn btn--dark btn--sm" type="submit"><i data-lucide="users"></i> Créer le groupe</button></form>
+      <form class="duo__form" id="grpJoin"><label class="field"><span>Ou rejoindre avec un code</span><input name="code" maxlength="8" placeholder="Ex. K7PX2M" required autocapitalize="characters"></label>
+        <button class="btn btn--ghost btn--sm" type="submit">Rejoindre</button></form></section>`;
+    $('#grpCreate').addEventListener('submit', async e => { e.preventDefault(); const n = e.target.name.value.trim(); if (n.length < 2) return; renderGroup(await groupCall('group_create', { p_name: n, p_criteria: {} })); });
+    $('#grpJoin').addEventListener('submit', async e => { e.preventDefault(); renderGroup(await groupCall('group_join', { p_code: e.target.code.value.trim() })); toast('Bienvenue dans le groupe', 'users'); });
+    icons();
+    return;
+  }
+  const me = g.members.find(m => m.is_me) || {};
+  const c = g.criteria || {}, split = g.split || {};
+  const link = `${location.origin}${location.pathname}?groupe=${g.code}`;
+  const friction = groupFriction(g.members);
+  const sel = (name, opts, val) => `<select name="${name}"><option value="">—</option>${Object.entries(opts).map(([k, t]) => `<option value="${k}"${String(val) === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  const pct = (mid, k) => (split[mid] || {})[k] ?? '';
+  box.innerHTML = `<section class="duo">
+    <div class="duo__head"><div><h3 class="verif__h">${esc(g.name)}</h3><p class="muted">Code d’invitation <strong class="duo__code">${g.code}</strong></p></div>
+      <a class="btn btn--wa btn--sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Rejoins notre groupe de colocation « ${g.name} » sur Cohabitt : ${link}`)}"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa"/></svg>Inviter</a></div>
+
+    <h4 class="duo__h">Membres (${g.members.length} / 6)</h4>
+    <ul class="duo__members">${g.members.map(m => `<li><span class="duo__av">${esc(m.prenom.charAt(0))}</span><span><strong>${esc(m.prenom)}${m.is_me ? ' (vous)' : ''}</strong><small>${m.is_owner ? 'Créateur · ' : ''}${m.verified ? 'Identité vérifiée' : m.id_status === 'pending' ? 'Vérification en cours' : 'Identité à vérifier'}</small></span>${m.verified ? '<i data-lucide="badge-check" class="is-ok"></i>' : '<i data-lucide="circle-dashed"></i>'}</li>`).join('')}</ul>
+    ${g.all_verified ? '' : '<p class="duo__warn"><i data-lucide="circle-alert"></i> Chaque membre vérifie son identité séparément (Mon compte → Vérifications) avant de pouvoir réserver.</p>'}
+
+    <h4 class="duo__h">Critères communs</h4>
+    <form class="duo__grid" id="grpCrit">
+      <label class="field"><span>Zone</span><input name="zone" maxlength="60" value="${esc(c.zone || '')}" placeholder="Ex. Cocody, Riviera"${g.owner ? '' : ' disabled'}></label>
+      <label class="field"><span>Budget global</span><div class="suffix"><input name="budget" inputmode="numeric" value="${c.budget ? fmt(c.budget) : ''}" placeholder="300 000"${g.owner ? '' : ' disabled'}><em>FCFA / mois</em></div></label>
+      <label class="field"><span>Chambres</span><input name="chambres" type="number" min="1" max="6" value="${c.chambres || ''}"${g.owner ? '' : ' disabled'}></label>
+      <label class="field"><span>Durée</span><select name="duree"${g.owner ? '' : ' disabled'}>${[['', '—'], ['6', '6 mois'], ['12', '1 an'], ['24', '2 ans et +']].map(([k, t]) => `<option value="${k}"${String(c.duree || '') === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="field"><span>Date d’entrée</span><input name="entree" type="date" value="${esc(c.entree || '')}"${g.owner ? '' : ' disabled'}></label>
+      ${g.owner ? '<button class="btn btn--ghost btn--sm" type="submit">Enregistrer les critères</button>' : '<p class="muted small">Le créateur du groupe fixe les critères communs.</p>'}
+    </form>
+
+    <h4 class="duo__h">Mes préférences de vie</h4>
+    <form class="duo__grid" id="grpPrefs">
+      ${Object.entries(PREFS).map(([k, [label, opts]]) => `<label class="field"><span>${label}</span>${sel(k, opts, (me.prefs || {})[k])}</label>`).join('')}
+      <label class="field duo__wide"><span>Habitudes à connaître <small>(facultatif)</small></span><input name="habitudes" maxlength="160" value="${esc((me.prefs || {}).habitudes || '')}" placeholder="Ex. je travaille de nuit le week-end"></label>
+      <button class="btn btn--ghost btn--sm" type="submit">Enregistrer mes préférences</button>
+    </form>
+    ${friction.length ? `<div class="duo__friction"><strong>Points à discuter avant de chercher</strong><ul>${friction.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : g.members.filter(m => m.prefs && Object.keys(m.prefs).length).length > 1 ? '<p class="verif__ok"><i data-lucide="circle-check"></i> Préférences compatibles entre les membres.</p>' : ''}
+
+    <h4 class="duo__h">Répartition du loyer, des charges et de la caution</h4>
+    <form id="grpSplit"><table class="duo__split"><thead><tr><th>Membre</th><th>Loyer %</th><th>Charges %</th><th>Caution %</th><th>Responsabilité</th></tr></thead><tbody>
+      ${g.members.map(m => `<tr><td>${esc(m.prenom)}${m.accepted ? ' <i data-lucide="circle-check" class="is-ok"></i>' : ''}</td>
+        ${['rent', 'charges', 'deposit'].map(k => `<td><input name="${k}-${m.id}" type="number" min="0" max="100" value="${pct(m.id, k)}"${g.owner ? '' : ' disabled'}></td>`).join('')}
+        <td><input name="role-${m.id}" maxlength="40" value="${esc((split[m.id] || {}).role || '')}" placeholder="Ex. paie le loyer au bailleur"${g.owner ? '' : ' disabled'}></td></tr>`).join('')}
+    </tbody></table>
+    <p class="muted small">Chaque colonne doit totaliser 100 %. Toute modification doit être réacceptée par chaque membre.</p>
+    <div class="duo__acts">${g.owner ? `<button class="btn btn--ghost btn--sm" type="button" id="grpEqual">Répartir à parts égales</button><button class="btn btn--dark btn--sm" type="submit">Proposer la répartition</button>` : ''}
+      ${Object.keys(split).length && !me.accepted ? '<button class="btn btn--dark btn--sm" type="button" id="grpAccept"><i data-lucide="check"></i> J’accepte cette répartition</button>' : ''}</div>
+    <p class="${g.split_ok ? 'verif__ok' : 'muted small'}">${g.split_ok ? '<i data-lucide="circle-check"></i> Répartition validée par tout le groupe.' : `${g.members.filter(m => m.accepted).length} / ${g.members.length} membre(s) ont accepté.`}</p></form>
+
+    <div class="duo__foot">
+      <button class="btn btn--dark btn--sm" type="button" id="grpPublish"><i data-lucide="plus"></i> Publier la recherche du groupe</button>
+      <button class="row__btn" type="button" id="grpLeave">Quitter le groupe</button>
+    </div></section>`;
+  const num = v => +String(v).replace(/\D/g, '') || 0;
+  if (g.owner) {
+    $('#grpCrit').addEventListener('submit', async e => { e.preventDefault(); const f = e.target;
+      renderGroup(await groupCall('group_update', { p: { criteria: { zone: f.zone.value.trim(), budget: num(f.budget.value), chambres: +f.chambres.value || null, duree: f.duree.value, entree: f.entree.value } } })); toast('Critères enregistrés'); });
+    $('#grpEqual').addEventListener('click', () => {
+      const n = g.members.length, base = Math.floor(100 / n);
+      g.members.forEach((m, i) => ['rent', 'charges', 'deposit'].forEach(k => { $(`[name="${k}-${m.id}"]`).value = base + (i < 100 - base * n ? 1 : 0); }));
+    });
+    $('#grpSplit').addEventListener('submit', async e => { e.preventDefault();
+      const sp = Object.fromEntries(g.members.map(m => [m.id, { rent: +$(`[name="rent-${m.id}"]`).value || 0, charges: +$(`[name="charges-${m.id}"]`).value || 0, deposit: +$(`[name="deposit-${m.id}"]`).value || 0, role: $(`[name="role-${m.id}"]`).value.trim() }]));
+      renderGroup(await groupCall('group_update', { p: { split: sp } })); toast('Répartition proposée : chaque membre doit l’accepter'); });
+  }
+  $('#grpPrefs').addEventListener('submit', async e => { e.preventDefault(); const f = e.target;
+    const prefs = Object.fromEntries(Object.keys(PREFS).map(k => [k, f[k].value]).filter(([, v]) => v).map(([k, v]) => [k, /^\d$/.test(v) ? +v : v]));
+    if (f.habitudes.value.trim()) prefs.habitudes = f.habitudes.value.trim();
+    renderGroup(await groupCall('group_prefs', { p_prefs: prefs })); toast('Préférences enregistrées'); });
+  const acc2 = $('#grpAccept'); if (acc2) acc2.addEventListener('click', async () => { renderGroup(await groupCall('group_accept')); toast('Répartition acceptée'); });
+  $('#grpLeave').addEventListener('click', async e => {
+    const b = e.currentTarget;
+    if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Confirmer : quitter le groupe'; b.classList.add('is-danger'); return; }
+    await groupCall('group_leave'); renderGroup(null); toast('Vous avez quitté le groupe');
+  });
+  $('#grpPublish').addEventListener('click', () => {
+    accDlg.close(); openPublish();
+    pubForm.role.value = 'locataire'; setRole();
+    pubForm.titleSk.value = `Groupe de ${g.members.length} cherche un logement${c.zone ? ` à ${c.zone}` : ''}`.slice(0, 60);
+    if (c.budget) { pubForm.budget.value = fmt(Math.round(c.budget / g.members.length)); updateCalcSk(); }
+    pubForm.desc.value = `Nous sommes ${g.members.length} (${g.members.map(m => m.prenom).join(', ')}), groupe vérifié sur Cohabitt.${c.chambres ? ` Nous cherchons ${c.chambres} chambres` : ''}${c.entree ? `, entrée le ${new Date(c.entree).toLocaleDateString('fr-FR')}` : ''}.`.slice(0, 400);
+  });
+  icons();
+}
+$('#tVerif').addEventListener('click', () => renderVerif());
+$('#tGroup').addEventListener('click', () => renderGroup());
+function openAccountTab(tab) { if (!account()) return openSignup(); openAccount(); selectTab(tab); if (tab === 'tVerif') renderVerif(); if (tab === 'tGroup') renderGroup(); }
+
+// Invitation à un groupe : ?groupe=CODE
+(() => {
+  const code = new URLSearchParams(location.search).get('groupe');
+  if (!code) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  const join = async () => {
+    try { await rpc('group_join', { p_session: sid(), p_code: code }); toast('Vous avez rejoint le groupe', 'users'); }
+    catch (e) { if (e.code !== 'in_group') return toast(GROUP_ERR[e.code] || sbError(e), 'triangle-alert'); }
+    openAccountTab('tGroup');
+  };
+  setTimeout(() => (account() && sid() ? join() : openSignup({ reason: 'Créez votre compte gratuit pour rejoindre le groupe de colocation.', then: join })), 600);
+})();
