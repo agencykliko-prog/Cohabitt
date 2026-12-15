@@ -345,3 +345,12 @@ body.auth { min-height: 100vh; }
 /* Vérifications : documents */
 .vdocs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .6rem; margin-top: .75rem; }
 .vdocs img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+/* Vérifications sur mobile : une carte par demande, actions visibles sans défilement horizontal */
+@media (max-width: 600px) {
+  .tbl--stack thead { display: none; }
+  .tbl--stack, .tbl--stack tbody, .tbl--stack tr, .tbl--stack td { display: block; width: 100%; }
+  .tbl--stack tr { padding: .9rem 1.25rem; border-top: 1px solid var(--line); }
+  .tbl--stack tr:first-child { border-top: 0; }
+  .tbl--stack td, .tbl--stack td:first-child, .tbl--stack td:last-child { padding: .15rem 0; border: 0; }
+  .tbl--stack td.act { display: flex; flex-wrap: wrap; gap: .4rem; padding-top: .6rem; }
+}

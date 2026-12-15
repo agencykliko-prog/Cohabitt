@@ -1660,6 +1660,18 @@ body { background: var(--paper); }
 .duo__split--ro { margin-top: .75rem; }
 .duo__acts, .duo__foot { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .6rem; }
 .duo__foot { justify-content: space-between; border-top: 1px solid var(--line); padding-top: .9rem; }
-.tabs { overflow-x: auto; scrollbar-width: none; }
+.tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex: none; min-height: 3.2rem; }
 .tabs [role=tab] { white-space: nowrap; }
-@media (max-width: 480px) { .duo__grid { grid-template-columns: 1fr; } .duo__split th:last-child, .duo__split td:last-child { display: none; } }
+@media (max-width: 480px) {
+  .duo__grid { grid-template-columns: 1fr; }
+  /* Répartition : la responsabilité passe sous la ligne du membre */
+  .duo__split thead th:last-child { display: none; }
+  .duo__split tr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 4.2rem); align-items: center; border-top: 1px solid var(--line); padding: .25rem 0; }
+  .duo__split thead tr { border-top: 0; }
+  .duo__split td { border-top: 0; }
+  .duo__split td:last-child { grid-column: 1 / -1; }
+}
+/* Bouton d'invitation du groupe : libellé visible, même sur mobile */
+.duo__head .btn--wa.btn--sm { width: auto; height: auto; padding: .55rem .95rem; }
+/* Vérifications : pas de place réservée au message d’erreur tant qu’il est vide */
+.verif__form .form-msg:empty { display: none; }

@@ -633,7 +633,7 @@ VIEWS.verifications = () => {
   </div>
   <section class="card"><p class="muted">Règles : l’identité est exigée avant toute réservation ; le droit d’accueillir (parcours A) ou le titre / mandat et le logement (parcours B) avant toute location conclue. Comparez la pièce et le selfie ; vérifiez que le nom du justificatif correspond.</p></section>
   <section class="card card--flush">
-    ${rows.length ? `<table class="tbl tbl--rows"><thead><tr><th>Vérification</th><th>Personne</th><th>Annonce</th><th>Envoyée</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+    ${rows.length ? `<table class="tbl tbl--rows tbl--stack"><thead><tr><th>Vérification</th><th>Personne</th><th>Annonce</th><th>Envoyée</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
     ${rows.map(v => `<tr>
       <td><strong>${VKIND[v.kind]}</strong>${v.declared.status ? `<small class="block muted">Déclare : ${esc(VDECL[v.declared.status] || v.declared.status)}</small>` : ''}<small class="block muted">${v.docs.length} document${v.docs.length > 1 ? 's' : ''}</small></td>
       <td>${esc(v.prenom)}<small class="block muted">${tel(v.tel)}</small></td>

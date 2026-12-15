@@ -2120,8 +2120,8 @@ async function renderVerif() {
       ${l.note && t.right !== 'verified' && t.right !== 'pending' ? `<small class="is-error">Dernier envoi refusé : ${esc(l.note)}</small>` : ''}</div>
       ${t.right === 'verified' || t.right === 'pending' ? '' : `<form class="verif__form verif__form--inline" data-verif="${coloc ? 'occupancy' : 'ownership'}" data-listing="${l.id}">
         <label class="field"><span>${coloc ? 'Votre situation' : 'Vous êtes'}</span><select name="declared">${coloc
-          ? Object.entries(OCCUPATION).map(([k, t2]) => `<option value="${k}">${t2}</option>`).join('')
-          : '<option value="proprietaire">Propriétaire</option><option value="mandataire">Mandataire (agence, gérant)</option>'}</select></label>
+          ? Object.entries(OCCUPATION).map(([k, t2]) => `<option value="${k}"${l.declared === k ? ' selected' : ''}>${t2}</option>`).join('')
+          : [['proprietaire', 'Propriétaire'], ['mandataire', 'Mandataire (agence, gérant)']].map(([k, t2]) => `<option value="${k}"${l.declared === k ? ' selected' : ''}>${t2}</option>`).join('')}</select></label>
         ${fileField('doc', coloc ? 'Justificatif' : 'Titre de propriété ou mandat', coloc ? 'Titre de propriété, ou bail + accord écrit du bailleur' : 'Attestation de propriété, ACD, ou mandat de gestion signé')}
         <p class="form-msg is-error" data-err></p>
         <button class="btn btn--ghost btn--sm" type="submit">Envoyer le justificatif</button></form>`}</li>`;
