@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=1" as="script">
-  <link rel="preload" href="script.js?v=67" as="script">
+  <link rel="preload" href="script.js?v=68" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=archivo@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=98">
+  <link rel="stylesheet" href="styles.css?v=100">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -31,7 +31,6 @@
       <img src="assets/cohabitt-logo.webp" alt="Cohabitt" width="188" height="34" fetchpriority="high">
     </a>
     <div class="nav__actions">
-      <a href="#nouveautes" class="nav__link hide-sm">Nouvelles annonces</a>
       <button class="btn btn--blue btn--sm nav__publish" type="button" data-publish><i data-lucide="plus"></i><span>Publier<span class="hide-sm"> une annonce</span></span></button>
       <a href="https://whatsapp.com/channel/0029VbEzXPEJ93wYmmn2ML3m" target="_blank" rel="noopener" class="btn btn--wa btn--sm nav__wa" aria-label="Recevoir les annonces sur la chaîne WhatsApp Cohabitt"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z"/></svg><span class="nav__wa-label">Recevoir les annonces</span></a>
       <button class="btn btn--ghost btn--sm nav__signup" type="button" id="signupBtn" data-signup aria-label="Inscription gratuite"><i data-lucide="user-round"></i><span>Inscription<span class="hide-sm"> gratuite</span></span></button>
@@ -155,13 +154,8 @@
         </p>
         <div class="phrase__actions">
           <a href="#annonces" class="btn btn--dark btn--lg" id="seeBtn"><span>Voir les <strong id="count">6</strong> <span id="countWord">annonces</span></span><i data-lucide="arrow-down"></i></a>
-          <button class="btn btn--ghost btn--lg" type="button" data-publish><i data-lucide="plus"></i> Publier une annonce</button>
         </div>
-        <ul class="trust" aria-label="Pourquoi Cohabitt">
-          <li><i data-lucide="user-round-check"></i> Inscription gratuite</li>
-          <li><i data-lucide="message-circle"></i> Contact direct sur WhatsApp</li>
-          <li><i data-lucide="badge-check"></i> Numéros vérifiés</li>
-        </ul>
+        <p class="hero__promise"><span>Inscription gratuite</span> · <span>Contact direct sur WhatsApp</span> · <span>Numéros vérifiés</span></p>
       </form>
 
     </div>
@@ -209,7 +203,7 @@
     <button class="btn btn--light" type="button" data-publish>Publier une annonce <i data-lucide="arrow-right"></i></button>
   </div>
   <div class="wrap footer__legal">
-    <p><i data-lucide="info"></i><span>Cohabitt met en relation propriétaires, colocataires et personnes qui cherchent un logement. La plateforme n’intervient ni dans les paiements entre utilisateurs ni dans les contrats de location, et ne peut être tenue responsable des accords conclus entre eux.</span></p>
+    <p><i data-lucide="info"></i><span>Cohabitt met les utilisateurs en relation et n’intervient ni dans les paiements ni dans les contrats entre eux.</span></p>
   </div>
   <div class="wrap footer__base">
     <img src="assets/cohabitt-logo-light.webp" alt="Cohabitt" width="177" height="32" loading="lazy" decoding="async">
@@ -826,6 +820,6 @@
 </svg>
 
 <script src="assets/icons.js?v=1" defer></script>
-<script src="script.js?v=67" defer></script>
+<script src="script.js?v=68" defer></script>
 </body>
 </html>

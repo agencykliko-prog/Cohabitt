@@ -334,10 +334,10 @@ const cardPrice = l => isSeek(l)
   ? `<strong>${fmt(l.loyer)} F</strong><span>/ mois</span><small>${l.coloc ? `soit ≈ ${fmt(per(l))} F / pers. à ${l.occupants}` : `caution ${l.caution} mois · avance ${l.avance} mois`}</small>`
   : `<strong>${fmt(per(l))} F</strong><span>/ mois</span><small>par personne · total ${fmt(l.loyer)} F</small>`;
 const card = (l, i) => `
-  <article class="card card--${isSeek(l) ? 'seek' : isRent(l) ? 'rent' : 'coloc'}" style="--i:${i}">
+  <article class="card card--${isSeek(l) ? 'seek' : isRent(l) ? 'rent' : 'coloc'}" style="--i:${i}" data-card="${l.id}">
     <button class="card__media" type="button" data-open="${l.id}" aria-label="${isSeek(l) ? 'Voir l’annonce' : 'Visiter en photos'} : ${esc(l.title)}, ${esc(lieuCourt(l))}">
       ${cardMedia(l)}
-      <span class="card__avail">${statusBadge(l, true)}</span>
+      ${['loue', 'reserve'].includes(getStatus(l.id).s) ? `<span class="card__avail">${statusBadge(l, true)}</span>` : ''}
       <span class="card__flag">${KIND_LABEL(l)}</span>
     </button>
     <div class="card__body">
@@ -346,7 +346,6 @@ const card = (l, i) => `
       <p class="card__meta">${cardMeta(l).map(m => `<span>${esc(m)}</span>`).join('')}</p>
       <div class="card__foot">
         <p class="card__price">${cardPrice(l)}</p>
-        <button class="card__open" type="button" data-open="${l.id}">${isSeek(l) ? 'Voir le profil' : 'Voir l’annonce'} <i data-lucide="arrow-up-right"></i></button>
       </div>
     </div>
   </article>`;
@@ -585,7 +584,7 @@ $('#shareBtn').addEventListener('click', async () => {
     else { await navigator.clipboard.writeText(url); toast('Lien copié'); }
   } catch { /* partage annulé */ }
 });
-grid.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openSheet(b.dataset.open); });
+grid.addEventListener('click', e => { const b = e.target.closest('[data-open]') || e.target.closest('[data-card]'); if (b) openSheet(b.dataset.open || b.dataset.card); });
 
 /* ---------- Portefeuille : crédits d'annonces et de contacts, par numéro ---------- */
 const EMPTY_WALLET = { own: 0, ownUntil: 0, sk: 0, contacts: 0, weekUntil: 0 };

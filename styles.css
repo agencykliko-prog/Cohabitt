@@ -1796,3 +1796,9 @@ body { background: var(--paper); }
   #account .tab-long { display: none; }
   #account .tab-short { display: inline; }
 }
+
+/* ===== Accueil : version épurée ===== */
+.hero__promise { margin: 1.25rem 0 0; text-align: center; font-size: .875rem; color: var(--roast-70); }
+.card[data-card] { cursor: pointer; }
+.card[data-card]:hover .card__title { text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 2px; text-underline-offset: .2em; }
+.hero__promise span { white-space: nowrap; }
