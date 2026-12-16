@@ -1,6 +1,6 @@
 /* ==========================================================
    Cohabitt — Palette : Forest Brew #1D2E1B · Matcha Lime #A9C632
-                        Tea Mist #C8D2A6 · Bamboo Beige #E6D4A6
+                        Tea Mist #CAD88B · Bamboo Beige #E5C683
    Les anciens noms (--roast, --orange, --cream, --blue) restent des alias
    pour ne pas casser les règles existantes.
    ========================================================== */
@@ -11,9 +11,9 @@
   --lime: #A9C632;
   --lime-deep: #4A6310;          /* lime lisible en texte sur fond clair */
   --lime-light: #C9DD6E;         /* lime lisible sur fond forêt */
-  --mist: #C8D2A6;
-  --bamboo: #E6D4A6;
-  --bamboo-soft: #F2EAD3;
+  --mist: #CAD88B;
+  --bamboo: #E5C683;
+  --bamboo-soft: #F3E5C7;
   --paper: #FAF9F3;
   --white: #fff;
   --focus: var(--lime-deep);
@@ -744,13 +744,13 @@ a.live__stat:hover { color: var(--roast); text-decoration: underline; text-decor
 }
 
 /* ---------- v7 : boutons bleu clair ---------- */
-.btn--blue { --bg: #C8D2A6; --fg: var(--roast); }
-.btn--blue:hover { --bg: #BAC69A; box-shadow: 0 12px 22px -12px rgba(29, 46, 27,.35); }
+.btn--blue { --bg: #CAD88B; --fg: var(--roast); }
+.btn--blue:hover { --bg: #BAC877; box-shadow: 0 12px 22px -12px rgba(29, 46, 27,.35); }
 .phrase__actions #count { min-width: 0; }
 
 /* ---------- v8 : choix du héros en étiquettes ---------- */
 .token { --tok: var(--cream); --tok-ink: var(--roast); --tilt: -1.2deg; color: var(--roast); }
-.token[data-kind="budget"] { --tok: #C8D2A6; --tilt: .9deg; }
+.token[data-kind="budget"] { --tok: #CAD88B; --tilt: .9deg; }
 .token[data-kind="dispo"] { --tok: #E3EBBB; --tilt: -.6deg; }
 .token__btn {
   background: var(--tok); color: var(--tok-ink);
@@ -776,7 +776,7 @@ a.live__stat:hover { color: var(--roast); text-decoration: underline; text-decor
 
 /* picker : en-tête coloré par choix */
 .picker { --tok: var(--cream); }
-.picker[data-kind="budget"] { --tok: #C8D2A6; }
+.picker[data-kind="budget"] { --tok: #CAD88B; }
 .picker[data-kind="dispo"] { --tok: #E3EBBB; }
 .pk-head { justify-content: flex-start; gap: .7rem; }
 .pk-head .pk-x { margin-left: auto; }

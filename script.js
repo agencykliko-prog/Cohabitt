@@ -220,7 +220,7 @@ function setMenu(open) {
   burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
   menu.setAttribute('aria-hidden', String(!open));
   menu.inert = !open;
-  logo.src = open ? 'assets/cohabitt-logo-light.webp' : 'assets/cohabitt-logo.webp';
+  logo.src = open ? 'assets/cohabitt-logo-light.webp?v=2' : 'assets/cohabitt-logo.webp?v=2';
   if (open) setTimeout(() => $('.menu__nav a').focus({ preventScroll: true }), 350);
 }
 menu.inert = true;
@@ -809,7 +809,7 @@ $('#payOffers').addEventListener('keydown', e => {
 function confetti() {
   const box = $('#confetti');
   if (reduceMotion) { box.innerHTML = ''; return; }
-  const colors = ['#A9C632', '#E6D4A6', '#C8D2A6', '#1D2E1B', '#1DC3F4', '#E3EBBB'];
+  const colors = ['#A9C632', '#E5C683', '#CAD88B', '#1D2E1B', '#1DC3F4', '#E3EBBB'];
   box.innerHTML = Array.from({ length: 42 }, (_, i) => {
     const a = (i / 42) * Math.PI * 2 + Math.random() * .4;
     const d = 90 + Math.random() * 110;
