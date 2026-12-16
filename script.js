@@ -688,6 +688,7 @@ function renderContact() {
     ? `<i data-lucide="ticket"></i> Il vous reste <strong>${plural2(st.left, 'contact')}</strong>.`
     : `<i data-lucide="ticket"></i> ${OFFERS.contact[0].credits} contacts pour ${fmt(OFFERS.contact[0].amount)} F ou illimité 7 jours pour ${fmt(OFFERS.contact[1].amount)} F. Chaque annonceur ne se paie qu’une fois.`;
   if (typeof renderResa === 'function') renderResa();
+  if (typeof renderVisit === 'function') renderVisit();
   $('#ctaContact').hidden = !open;
   $('#sContact').hidden = true;          // le contact s'affiche désormais en bas de la fiche
   if (!open) return;
@@ -1866,6 +1867,7 @@ async function signIn(tel, prenom, role) {
 function renderAccountBtn() {
   const acc = account();
   $('#accountBtn').hidden = !acc;
+  if (typeof loadNotifs === 'function') { if (acc) loadNotifs(); else $('#bellBtn').hidden = true; }
   $('#signupBtn').hidden = !!acc;
   if (acc) $('#accountInitial').textContent = acc.prenom.charAt(0).toUpperCase();
   $('#menuSignup strong').textContent = acc ? 'Mon compte' : 'Inscription gratuite';
@@ -2579,3 +2581,173 @@ function openAccountTab(tab) { if (!account()) return openSignup(); openAccount(
   };
   setTimeout(() => (account() && sid() ? join() : openSignup({ reason: 'Créez votre compte gratuit pour rejoindre le groupe de colocation.', then: join })), 600);
 })();
+
+/* ==========================================================
+   Notifications (cloche), alertes de recherche et demandes de visite
+   ========================================================== */
+const ntDlg = $('#notifs');
+let NOTIFS = { unread: 0, items: [] }, ALERTS = [];
+const NT_ICON = { alert_match: 'search', search_reminder: 'search', listing_published: 'circle-check', listing_expiring: 'clock-3', listing_expired: 'clock-3',
+  visit_request: 'calendar-clock', visit_confirmed: 'calendar-check', visit_proposed: 'calendar-clock', visit_declined: 'calendar-clock', visit_cancelled: 'calendar-clock',
+  payment_ok: 'wallet', payment_failed: 'circle-alert', listing_removed: 'flag', listing_unavailable: 'flag' };
+const NT_TONE = { payment_failed: 'bad', listing_removed: 'bad', listing_unavailable: 'bad', listing_expired: 'warn', listing_expiring: 'warn', visit_request: 'new', alert_match: 'new' };
+const agoShort = t => { const m = Math.round((Date.now() - Date.parse(t)) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} j`; };
+async function loadNotifs() {
+  if (!sid()) { $('#bellBtn').hidden = true; return; }
+  try { NOTIFS = (await rpc('notif_list', { p_session: sid() })) || NOTIFS; } catch { return; }
+  $('#bellBtn').hidden = false;
+  const n = NOTIFS.unread || 0;
+  $('#bellN').hidden = !n; $('#bellN').textContent = n > 9 ? '9+' : n;
+  $('#bellBtn').setAttribute('aria-label', n ? `Notifications, ${n} non lue${n > 1 ? 's' : ''}` : 'Notifications');
+  if (ntDlg.open) renderNotifs();
+}
+function renderNotifs() {
+  const items = NOTIFS.items || [];
+  $('#ntSum').textContent = NOTIFS.unread ? `${NOTIFS.unread} non lue${NOTIFS.unread > 1 ? 's' : ''}` : 'Tout est lu';
+  $('#ntAll').hidden = !NOTIFS.unread;
+  $('#ntList').innerHTML = items.length ? items.map(x => `<li class="${x.read ? '' : 'is-new'}"><button type="button" data-nt="${x.id}">
+      <span class="nt__ico nt__ico--${NT_TONE[x.kind] || 'mute'}"><i data-lucide="${NT_ICON[x.kind] || 'bell'}"></i></span>
+      <span class="nt__main"><strong>${esc(x.title)}</strong><small>${esc(x.body || '')}</small></span>
+      <span class="nt__at">${agoShort(x.at)}</span></button></li>`).join('')
+    : '<li class="nt__empty"><i data-lucide="bell"></i><span>Aucune notification pour l’instant. Créez une alerte pour être prévenu des nouvelles annonces.</span></li>';
+  renderAlerts();
+  icons();
+}
+function placeLabel(place) {
+  if (!place) return 'Partout';
+  const o = [...sQ.options].find(x => x.value === place);
+  return (o ? o.textContent.trim() : place.slice(2)).replace(/^(à|a|en)\s+/i, '');
+}
+const budgetLabel = b => +b ? `${fmt(+b)} F max` : 'tout budget';
+const kindLabel = k => ({ logement: 'Logements', recherche: 'Colocataires', all: 'Toutes les annonces' }[k] || 'Toutes les annonces');
+function renderAlerts() {
+  $('#alList').innerHTML = ALERTS.length ? ALERTS.map(a => `<li><span><strong>${esc(placeLabel(a.place))} · ${esc(budgetLabel(a.budget))}</strong><small>${esc(kindLabel(a.kindf))}</small></span>
+      <span class="alerts__acts"><button type="button" class="alerts__go" data-al-go="${a.id}">Voir</button><button type="button" class="alerts__del" data-al-del="${a.id}" aria-label="Supprimer l’alerte"><i data-lucide="trash-2"></i></button></span></li>`).join('')
+    : '<li class="muted alerts__none">Aucune alerte. Choisissez une commune et un budget, puis touchez « Être alerté ».</li>';
+  $('#alAdd').hidden = ALERTS.length >= 5;
+}
+async function loadAlerts() { if (!sid()) return; try { ALERTS = (await rpc('alert_list', { p_session: sid() })) || []; } catch {} }
+async function openNotifs() {
+  if (!account()) return openSignup({ reason: 'Connectez-vous pour voir vos notifications.' });
+  renderNotifs(); ntDlg.showModal();
+  await Promise.all([loadNotifs(), loadAlerts()]); renderNotifs();
+}
+function applyAlert(a) {
+  setVal(sQ, a.place || '', placeLabel(a.place));
+  setVal(sB, String(a.budget || 0), budgetLabel(a.budget));
+  kindF = a.kindf || 'all';
+  $$('.kinds button').forEach(x => x.setAttribute('aria-checked', String(x.dataset.kind === kindF)));
+  render();
+  $('#annonces').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+async function saveAlert() {
+  if (!account()) return openSignup({ reason: 'Créez votre compte gratuit pour être alerté des nouvelles annonces.', then: saveAlert });
+  const place = sQ.value || '', budget = +sB.value || 0, kindf = kindF || 'all';
+  const label = `${placeLabel(place)} · ${budgetLabel(budget)}`;
+  try { ALERTS = await rpc('alert_save', { p_session: sid(), p_place: place, p_budget: budget, p_kindf: kindf, p_label: label }); }
+  catch (e) { return toast(String(e.message || '').includes('too_many') ? 'Vous avez déjà 5 alertes : supprimez-en une pour en créer une autre.' : sbError(e), 'triangle-alert'); }
+  toast(`Alerte créée : ${label}. Vous serez prévenu dans la cloche.`, 'bell');
+  if (ntDlg.open) renderNotifs();
+  loadNotifs();
+}
+$('#bellBtn').addEventListener('click', openNotifs);
+$('#alertBtn').addEventListener('click', saveAlert);
+$('#alAdd').addEventListener('click', () => { ntDlg.close(); saveAlert(); });
+$('#ntAll').addEventListener('click', async () => {
+  try { await rpc('notif_read', { p_session: sid() }); } catch {}
+  (NOTIFS.items || []).forEach(x => { x.read = true; }); NOTIFS.unread = 0; renderNotifs(); loadNotifs();
+});
+ntDlg.addEventListener('click', async e => {
+  if (e.target === ntDlg || e.target.closest('[data-close]')) return ntDlg.close();
+  const del = e.target.closest('[data-al-del]');
+  if (del) { try { ALERTS = await rpc('alert_delete', { p_session: sid(), p_id: del.dataset.alDel }); } catch {} renderNotifs(); return toast('Alerte supprimée'); }
+  const go = e.target.closest('[data-al-go]');
+  if (go) { const a = ALERTS.find(x => x.id === go.dataset.alGo); ntDlg.close(); if (a) applyAlert(a); return; }
+  const b = e.target.closest('[data-nt]'); if (!b) return;
+  const x = (NOTIFS.items || []).find(y => y.id === b.dataset.nt); if (!x) return;
+  if (!x.read) { rpc('notif_read', { p_session: sid(), p_id: x.id }).catch(() => {}); x.read = true; NOTIFS.unread = Math.max(0, NOTIFS.unread - 1); loadNotifs(); }
+  ntDlg.close();
+  const link = x.link || '';
+  if (link === 'account') return openAccount();
+  if (link.startsWith('search:')) { await loadAlerts(); const a = ALERTS.find(y => y.id === link.slice(7)); return a ? applyAlert(a) : null; }
+  if (LISTINGS.some(l => l.id === link)) return openSheet(link);
+  toast('Cette annonce n’est plus en ligne.', 'info');
+});
+setInterval(() => { if (!document.hidden && sid()) loadNotifs(); }, 60000);
+setTimeout(loadNotifs, 1200);
+
+/* ---------- Fiche : demande de visite ---------- */
+const slotTxt = t => new Date(t).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const VISIT_ERR = { not_unlocked: 'Débloquez d’abord le contact de l’annonceur.', bad_slot: 'Choisissez un créneau entre dans 1 heure et dans 30 jours.', already: 'Vous avez déjà une visite en cours pour cette annonce.',
+  too_many: 'Trop de demandes aujourd’hui, réessayez demain.', bad_state: 'La situation a changé : affichage mis à jour.', own_listing: 'C’est votre annonce.' };
+let visitView = null, visitFor = null;
+function slotFields(prefix) {
+  const d = new Date(), iso = x => x.toISOString().slice(0, 10);
+  const max = new Date(Date.now() + 30 * 864e5);
+  const hours = []; for (let h = 8; h <= 19; h++) for (const m of ['00', '30']) hours.push(`${String(h).padStart(2, '0')}:${m}`);
+  return `<div class="visit__slot"><label class="field"><span>Jour</span><input type="date" name="${prefix}Day" min="${iso(d)}" max="${iso(max)}" required></label>
+    <label class="field"><span>Heure</span><select name="${prefix}Hour">${hours.map(h => `<option${h === '10:00' ? ' selected' : ''}>${h}</option>`).join('')}</select></label></div>`;
+}
+const readSlot = (f, prefix) => { const d = f[`${prefix}Day`].value, h = f[`${prefix}Hour`].value; return d ? new Date(`${d}T${h}:00`) : null; };
+async function loadVisit(l) {
+  visitFor = l.id;
+  try { visitView = await rpc('visit_mine', { p_session: sid(), p_listing: l.id }); } catch { visitView = null; }
+  if (cur === l) renderVisit();
+}
+function renderVisit() {
+  const l = cur, box = $('#sVisit');
+  if (!l || isSeek(l) || !l.user || !account() || !sid()) { box.hidden = true; return; }
+  if (visitFor !== l.id) { box.hidden = true; loadVisit(l); return; }
+  const v = visitView;
+  if (!v || !v.can) { box.hidden = true; return; }
+  let html = '<h3 class="info__h" id="visitTitle">Visite</h3>';
+  if (v.role === 'owner') {
+    const items = v.items || [];
+    html += items.length ? `<ul class="visit__reqs">${items.map(x => `<li>
+        <div class="visit__who"><strong>${esc(x.visitor || 'Un visiteur')}</strong>${x.verified ? '<span class="visit__ok"><i data-lucide="badge-check"></i> Identité vérifiée</span>' : ''}</div>
+        <p class="visit__when">${x.state === 'confirmed' ? 'Confirmée · ' : x.state === 'proposed' ? 'Vous avez proposé · ' : 'Demande · '}<strong>${slotTxt(x.state === 'proposed' ? x.proposed : x.slot)}</strong></p>
+        ${x.message ? `<p class="visit__msg">« ${esc(x.message)} »</p>` : ''}
+        ${x.state === 'requested' ? `<div class="visit__acts"><button class="btn btn--dark btn--sm" type="button" data-visit="confirm" data-id="${x.id}">Confirmer</button><button class="btn btn--ghost btn--sm" type="button" data-visit-other="${x.id}">Autre créneau</button><button class="visit__link" type="button" data-visit="decline" data-id="${x.id}">Refuser</button></div>` : ''}
+        ${x.state === 'proposed' ? '<p class="visit__wait"><i data-lucide="clock-3"></i> En attente de la réponse du visiteur.</p>' : ''}
+        ${x.state === 'confirmed' ? `<button class="visit__link" type="button" data-visit="decline" data-id="${x.id}">Annuler la visite</button>` : ''}
+        <form class="visit__other" data-other-form="${x.id}" hidden>${slotFields('o')}<button class="btn btn--dark btn--sm" type="submit">Proposer ce créneau</button></form>
+      </li>`).join('')}</ul>` : '<p class="visit__text">Aucune demande de visite pour l’instant. Les personnes qui ont débloqué votre contact peuvent en envoyer une ici.</p>';
+  } else {
+    const m = v.mine, open = m && ['requested', 'proposed', 'confirmed'].includes(m.state) && Date.parse(m.proposed || m.slot) > Date.now() - 2 * 36e5;
+    if (open && m.state === 'requested') html += `<p class="visit__text">Demande envoyée pour le <strong>${slotTxt(m.slot)}</strong>. Vous serez prévenu dans la cloche dès que l’annonceur répond.</p><button class="visit__link" type="button" data-visit="cancel" data-id="${m.id}">Annuler la demande</button>`;
+    else if (open && m.state === 'proposed') html += `<p class="visit__text">L’annonceur propose le <strong>${slotTxt(m.proposed)}</strong>.</p><div class="visit__acts"><button class="btn btn--dark btn--sm" type="button" data-visit="accept" data-id="${m.id}">Accepter ce créneau</button><button class="visit__link" type="button" data-visit="cancel" data-id="${m.id}">Annuler</button></div>`;
+    else if (open && m.state === 'confirmed') html += `<p class="visit__done"><i data-lucide="calendar-check"></i> Visite confirmée le <strong>${slotTxt(m.slot)}</strong>.</p><p class="visit__note">Ne versez aucune somme avant d’avoir visité.</p><button class="visit__link" type="button" data-visit="cancel" data-id="${m.id}">Annuler la visite</button>`;
+    else html += `${m && m.state === 'declined' ? '<p class="visit__note">L’annonceur ne pouvait pas à ce créneau : proposez-en un autre.</p>' : ''}
+      <form class="visit__form" id="visitForm"><p class="visit__text">Choisissez un créneau : l’annonceur confirme ou en propose un autre.</p>${slotFields('v')}
+        <label class="field"><span>Message <small>(facultatif)</small></span><input name="vMsg" maxlength="300" placeholder="Je peux aussi le samedi matin…"></label>
+        <p class="form-msg is-error" data-err></p><button class="btn btn--dark btn--sm" type="submit"><i data-lucide="calendar-clock"></i> Demander une visite</button></form>`;
+  }
+  box.innerHTML = html; box.hidden = false; icons();
+}
+$('#sVisit').addEventListener('click', async e => {
+  const other = e.target.closest('[data-visit-other]');
+  if (other) { const f = $(`[data-other-form="${other.dataset.visitOther}"]`); f.hidden = !f.hidden; return; }
+  const b = e.target.closest('[data-visit]'); if (!b) return;
+  b.disabled = true;
+  try { visitView = await rpc('visit_respond', { p_session: sid(), p_visit: b.dataset.id, p_action: b.dataset.visit }); }
+  catch (x) { b.disabled = false; toast(VISIT_ERR[String(x.message || '').split(':')[0]] || sbError(x), 'triangle-alert'); return loadVisit(cur); }
+  toast({ confirm: 'Visite confirmée : le visiteur est prévenu', decline: 'Réponse envoyée', accept: 'Visite confirmée : l’annonceur est prévenu', cancel: 'Visite annulée' }[b.dataset.visit] || 'C’est noté', 'calendar-check');
+  renderVisit(); loadNotifs();
+});
+$('#sVisit').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, err = $('[data-err]', f), btn = $('button[type=submit]', f);
+  if (f.matches('[data-other-form]')) {
+    const s = readSlot(f, 'o'); if (!s) return toast('Choisissez un jour.', 'triangle-alert');
+    btn.disabled = true;
+    try { visitView = await rpc('visit_respond', { p_session: sid(), p_visit: f.dataset.otherForm, p_action: 'propose', p_slot: s.toISOString() }); }
+    catch (x) { btn.disabled = false; return toast(VISIT_ERR[String(x.message || '').split(':')[0]] || sbError(x), 'triangle-alert'); }
+    toast('Nouveau créneau proposé', 'calendar-clock'); return renderVisit();
+  }
+  const s = readSlot(f, 'v');
+  if (!s) { err.textContent = 'Choisissez le jour de la visite.'; return; }
+  btn.disabled = true; err.textContent = '';
+  try { visitView = await rpc('visit_request', { p_session: sid(), p_listing: cur.id, p_slot: s.toISOString(), p_message: f.vMsg.value }); }
+  catch (x) { btn.disabled = false; err.textContent = VISIT_ERR[String(x.message || '').split(':')[0]] || sbError(x); return; }
+  toast('Demande de visite envoyée à l’annonceur', 'calendar-check'); renderVisit();
+});
