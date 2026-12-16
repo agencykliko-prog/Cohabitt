@@ -578,13 +578,59 @@ const endDrag = e => {
 };
 stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
+// Message de partage : tout ce qu'il faut savoir sur l'annonce + son lien (jamais le numéro de l'annonceur)
+function shareText(l) {
+  const url = `${location.origin}${location.pathname}#${l.id}`;
+  const F = n => `${fmt(n)} FCFA`;
+  const lines = [];
+  if (isSeek(l)) {
+    lines.push(`🤝 ${l.prenom ? `${l.prenom}, ${l.years} ans, cherche` : 'Cherche'} ${l.besoin} colocataire${l.besoin > 1 ? 's' : ''} pour louer ensemble`, `*${l.title}*`, '',
+      `📍 Secteur : ${lieu(l)}`,
+      `💰 Budget : ${F(l.budget)} / pers. / mois max (≈ ${F(l.budget * (l.besoin + 1))} de loyer total)`,
+      `🏠 Recherche : ${l.wantType || 'peu importe le logement'}${l.wantPieces ? `, ${pieces(l.wantPieces)}` : ''}`,
+      `📅 Emménagement : ${(WHEN[l.dispo] || '').toLowerCase() || 'à convenir'}`);
+    if (l.activite) lines.push(`👤 Profil : ${l.activite}${l.genre && l.genre !== 'Peu importe' ? ` · recherche plutôt ${l.genre.toLowerCase()}` : ''}`);
+    const hab = (l.habits || []).map(k => HABITS[k] && HABITS[k][0]).filter(Boolean);
+    if (hab.length) lines.push(`✨ Habitudes : ${hab.join(', ')}`);
+  } else {
+    lines.push(`${isRent(l) ? `🏠 ${typeTxt(l)} à louer${l.coloc ? ', colocation acceptée' : ''}` : '🏠 Place en colocation'}`, `*${l.title}*`, '',
+      `📍 ${lieu(l)}`);
+    if (isRent(l)) {
+      lines.push(`💰 Loyer : ${F(l.loyer)} / mois${l.coloc ? ` (≈ ${F(per(l))} / pers. à ${l.occupants})` : ''}`,
+        `🔑 À l’entrée : ${l.caution} mois de caution + ${l.avance} mois d’avance, soit ${F(l.loyer * (l.caution + l.avance))}`);
+    } else {
+      lines.push(`💰 ${F(l.part || per(l))} / pers. / mois${l.charges ? ` + ${F(l.charges)} de charges` : ''}`,
+        `🏠 ${l.type ? `${l.type}${l.pieces > 1 ? ` ${pieces(l.pieces)}` : ''} · ` : ''}${l.places} place${l.places > 1 ? 's' : ''} libre${l.places > 1 ? 's' : ''} sur ${l.chambres}`);
+      if (l.caution) lines.push(`🔑 Caution : ${l.caution} mois de part de loyer`);
+    }
+    lines.push(`📅 ${DISPO[l.dispo] || 'Disponibilité à confirmer'}`);
+    const am = AMEN.filter(([k]) => (l.tags || []).includes(k)).map(([, label]) => label);
+    if (am.length) lines.push(`✅ ${am.join(' · ')}`);
+    const near = (l.near || []).map(n => n[1]).filter(Boolean).slice(0, 3);
+    if (near.length) lines.push(`🚌 À proximité : ${near.join(', ')}`);
+  }
+  // Confiance : uniquement ce qui est réellement vérifié
+  const trust = [];
+  const vb = !isSeek(l) && vBadge(l); if (vb) trust.push(vb);
+  const sc = scoreOf(l); if (l.user && !isSeek(l) && sc != null && sc >= 60) trust.push(`confiance ${sc}/100`);
+  const pc = l.photo_check; if (pc && pc.total && pc.verified >= pc.total) trust.push('photos vérifiées');
+  if (trust.length) lines.push(`🛡️ ${trust.join(' · ')}`);
+  const st = getStatus(l.id);
+  if (!isSeek(l) && st.s === 'reserve') lines.push('⏳ En cours de réservation');
+  if (l.desc && l.desc !== 'Pas encore de description.') lines.push('', l.desc.length > 280 ? `${l.desc.slice(0, 277).trim()}…` : l.desc);
+  lines.push('', `👉 ${isSeek(l) ? 'Voir le profil' : 'Voir l’annonce et les photos'} : ${url}`, 'Cohabitt · la colocation en confiance en Côte d’Ivoire');
+  return { text: lines.join('\n'), url };
+}
 $('#shareBtn').addEventListener('click', async () => {
-  const url = `${location.origin}${location.pathname}#${cur.id}`;
-  const data = { title: `${cur.title} · Cohabitt`, text: `${cur.title}, ${lieuCourt(cur)} · ${fmt(per(cur))} FCFA / pers.`, url };
+  const { text, url } = shareText(cur);
   try {
-    if (navigator.share) await navigator.share(data);
-    else { await navigator.clipboard.writeText(url); toast('Lien copié'); }
-  } catch { /* partage annulé */ }
+    // Le lien est dans le texte : WhatsApp et la plupart des applications n'affichent qu'un seul des deux champs
+    if (navigator.share) await navigator.share({ title: `${cur.title} · Cohabitt`, text });
+    else { await navigator.clipboard.writeText(text); toast('Annonce copiée avec son lien : collez-la où vous voulez'); }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;          // partage annulé
+    try { await navigator.clipboard.writeText(text); toast('Annonce copiée avec son lien'); } catch { prompt('Copiez le lien de l’annonce :', url); }
+  }
 });
 grid.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openSheet(b.dataset.open); });
 
