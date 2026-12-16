@@ -1654,7 +1654,7 @@ const dateLong = t => new Date(t).toLocaleString('fr-FR', { weekday: 'long', day
 // Ce qu'il manque avant de conclure (calculé par le serveur)
 const missingHtml = v => (v.missing || []).length
   ? `<div class="resa__checks"><strong>Avant de conclure la location</strong><ul>${v.missing.map(k => `<li><i data-lucide="circle-dashed"></i>${MISSING[k] || k}</li>`).join('')}</ul>
-     ${v.missing.some(k => ['tenant_id', 'owner_id', 'group_id', 'right'].includes(k)) ? '<button class="resa__link" type="button" data-goto-verif>Envoyer mes justificatifs</button>' : ''}${v.missing.includes('split') ? '<button class="resa__link" type="button" data-goto-group>Valider la répartition du groupe</button>' : ''}</div>`
+     ${v.missing.some(k => ['tenant_id', 'owner_id', 'group_id', 'right'].includes(k)) ? '<button class="resa__link" type="button" data-goto-verif>Envoyer mes justificatifs</button>' : ''}</div>`
   : '';
 // Accord de colocation : occupants nommés (comme sur le bail), montants, règles, répartition
 function agreementHtml(a) {
@@ -1671,7 +1671,6 @@ function agreementHtml(a) {
       ${r.preavis ? `<dt>Départ</dt><dd>Préavis de ${r.preavis >= 60 ? '2 mois' : r.preavis >= 30 ? '1 mois' : '15 jours'}</dd>` : ''}
     </dl>
     ${(r.rules || []).length ? `<ul class="rules__list">${r.rules.map(k => RULES[k] ? `<li><i data-lucide="check"></i>${RULES[k]}</li>` : '').join('')}</ul>` : ''}
-    ${a.split ? `<table class="duo__split duo__split--ro"><thead><tr><th>Membre</th><th>Loyer</th><th>Charges</th><th>Caution</th><th>Responsabilité</th></tr></thead><tbody>${a.split.map(m => `<tr><td>${esc(m.prenom)}</td><td>${m.rent ?? '—'} %</td><td>${m.charges ?? '—'} %</td><td>${m.deposit ?? '—'} %</td><td>${esc(m.role || '')}</td></tr>`).join('')}</tbody></table>` : ''}
     <p class="muted small">Le contrat de bail doit nommer chacun des occupants ci-dessus et préciser leurs obligations.</p>
     <button class="resa__link" type="button" data-print-agreement><i data-lucide="download"></i> Télécharger ma copie</button></details>`;
 }
@@ -1701,7 +1700,7 @@ function renderResa() {
       const reqs = (v.requests || []).filter(r => r.state === 'intent');
       html += reqs.length
         ? `<p class="resa__text">Ces personnes ont visité et veulent réserver. Choisissez avec qui : le logement est alors bloqué <strong>${RESA_HOURS} h</strong> pour finaliser.</p>
-          <ul class="resa__reqs">${reqs.map(r => `<li><span><i data-lucide="${r.verified ? 'badge-check' : 'user-round-check'}"></i>${esc(r.prenom)}${r.group > 1 ? ` et son groupe (${r.group})` : ''} souhaite réserver<small>${r.verified ? 'Identité vérifiée' : 'Identité non vérifiée'}</small></span><button class="btn btn--orange btn--sm" type="button" data-resa="intent" data-id="${r.id}">Réserver avec ${esc(r.prenom)}</button></li>`).join('')}</ul>
+          <ul class="resa__reqs">${reqs.map(r => `<li><span><i data-lucide="${r.verified ? 'badge-check' : 'user-round-check'}"></i>${esc(r.prenom)} souhaite réserver<small>${r.verified ? 'Identité vérifiée' : 'Identité non vérifiée'}</small></span><button class="btn btn--orange btn--sm" type="button" data-resa="intent" data-id="${r.id}">Réserver avec ${esc(r.prenom)}</button></li>`).join('')}</ul>
           ${!v.me_verified ? '<p class="resa__note"><i data-lucide="shield-check"></i> Vérifiez votre identité pour accepter une demande.</p><button class="btn btn--dark btn--sm" type="button" data-goto-verif><i data-lucide="badge-check"></i> Vérifier mon identité</button>' : ''}`
         : `<p class="resa__text">Aucune demande de réservation pour l’instant. Les personnes qui ont débloqué votre contact peuvent confirmer ici leur intention de réserver après la visite.</p>`;
     }
@@ -1748,7 +1747,6 @@ function printAgreement(det) {
 $('#sResa').addEventListener('click', async e => {
   const pa = e.target.closest('[data-print-agreement]'); if (pa) return printAgreement(pa.closest('details'));
   if (e.target.closest('[data-goto-verif]')) { sheet.close(); return openAccountTab('tVerif'); }
-  if (e.target.closest('[data-goto-group]')) { sheet.close(); return openAccountTab('tGroup'); }
   const b = e.target.closest('[data-resa]'); if (!b || b.disabled) return;
   const l = cur, action = b.dataset.resa;
   const accept = !!($('[data-accept]', $('#sResa')) || {}).checked;
@@ -2282,7 +2280,7 @@ if (location.hash === '#publier') openPublish();
 
 /* ==========================================================
    PARCOURS DE COLOCATION (cahier des charges §4)
-   A. Rejoindre un logement déjà occupé  ·  B. Rechercher ensemble (« Duo Search »)
+   Rejoindre un logement déjà occupé
    Socle commun : vérification d'identité, niveaux de confiance, accord de colocation.
    Les règles sont appliquées par le serveur ; le site ne fait qu'afficher et guider.
    ========================================================== */
@@ -2298,15 +2296,13 @@ const MISSING = {
   owner_id: 'Identité de l’annonceur vérifiée',
   right: 'Droit d’occuper ou titre / mandat vérifié',
   housing: 'Logement vérifié par l’équipe',
-  group_id: 'Identité de chaque membre du groupe vérifiée',
-  split: 'Répartition loyer, charges, caution validée par tout le groupe',
 };
 const VERIF_FN = `${SB_URL}/functions/v1/verif-docs`;
 
 /* ---------- Fiche : niveau de confiance et règles de cohabitation ---------- */
 // Date de prise de vue la plus récente des photos vérifiées
-const pcDate = pc => { const t = (pc.items || []).filter(x => x.ok && x.at).map(x => Date.parse(x.at)).sort((a, b) => b - a)[0]; return t ? new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; };
-const photoMeta = (l, k) => { const it = ((l.photo_check || {}).items || []).find(x => x.i === k && x.ok); return it ? ` · <i data-lucide="map-pin"></i> ${new Date(it.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''; };
+function pcDate(pc) { const t = (pc.items || []).filter(x => x.ok && x.at).map(x => Date.parse(x.at)).sort((a, b) => b - a)[0]; return t ? new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; }
+function photoMeta(l, k) { const it = ((l.photo_check || {}).items || []).find(x => x.i === k && x.ok); return it ? ` · <i data-lucide="map-pin"></i> ${new Date(it.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''; }
 // Derniers avis publics de l'annonceur (chargés à l'ouverture de la fiche)
 async function loadReviews(l) {
   const sc = SCORES[l.id] || {};
@@ -2438,149 +2434,8 @@ async function renderVerif() {
   icons();
 }
 
-/* ---------- Compte → Groupe (Duo Search) ---------- */
-const PREFS = {
-  horaires: ['Rythme', { tot: 'Lève-tôt', tard: 'Couche-tard', variable: 'Variable' }],
-  calme: ['Calme à la maison', { 1: 'Ambiance animée', 2: 'Équilibré', 3: 'Très calme' }],
-  proprete: ['Propreté', { 1: 'Détendu', 2: 'Soigné', 3: 'Très ordonné' }],
-  visiteurs: ['Visiteurs', { rarement: 'Rarement', parfois: 'Parfois', souvent: 'Souvent' }],
-  animaux: ['Animaux', { non: 'Pas d’animal', ok: 'D’accord', oui: 'J’en ai un' }],
-  fumeur: ['Tabac', { non: 'Non-fumeur', dehors: 'Dehors uniquement', oui: 'Fumeur' }],
-};
-// Points de vigilance entre membres (préférences incompatibles)
-function groupFriction(members) {
-  const out = [];
-  const withP = members.filter(m => m.prefs && Object.keys(m.prefs).length);
-  for (let i = 0; i < withP.length; i++) for (let j = i + 1; j < withP.length; j++) {
-    const a = withP[i], b = withP[j], A = a.prefs, B = b.prefs, who = `${a.prenom} et ${b.prenom}`;
-    if (A.calme && B.calme && Math.abs(A.calme - B.calme) >= 2) out.push(`${who} : attentes différentes sur le calme`);
-    if (A.proprete && B.proprete && Math.abs(A.proprete - B.proprete) >= 2) out.push(`${who} : niveaux de propreté différents`);
-    if ((A.animaux === 'oui' && B.animaux === 'non') || (B.animaux === 'oui' && A.animaux === 'non')) out.push(`${who} : un animal, l’autre n’en veut pas`);
-    if ((A.fumeur === 'oui' && B.fumeur === 'non') || (B.fumeur === 'oui' && A.fumeur === 'non')) out.push(`${who} : tabac à l’intérieur`);
-    if (A.horaires && B.horaires && A.horaires !== B.horaires && A.horaires !== 'variable' && B.horaires !== 'variable') out.push(`${who} : rythmes opposés (lève-tôt / couche-tard)`);
-    if ((A.visiteurs === 'souvent' && B.visiteurs === 'rarement') || (B.visiteurs === 'souvent' && A.visiteurs === 'rarement')) out.push(`${who} : fréquence des visiteurs`);
-  }
-  return out;
-}
-const GROUP_ERR = { in_group: 'Vous faites déjà partie d’un groupe.', not_found: 'Code de groupe introuvable.', group_full: 'Ce groupe est complet (6 personnes).', split_sum: 'Chaque poste (loyer, charges, caution) doit totaliser 100 %.', not_owner: 'Seul le créateur du groupe peut modifier ces informations.', no_split: 'La répartition n’a pas encore été proposée.' };
-async function groupCall(fn, args = {}) {
-  try { return await rpc(fn, { p_session: sid(), ...args }); }
-  catch (e) { toast(GROUP_ERR[e.code] || sbError(e), 'triangle-alert'); throw e; }
-}
-async function renderGroup(g) {
-  const box = $('#tabGroup');
-  if (!sid()) { box.innerHTML = '<p class="muted">Connectez-vous pour créer ou rejoindre un groupe.</p>'; return; }
-  if (g === undefined) {
-    box.innerHTML = '<p class="muted">Chargement…</p>';
-    try { g = await rpc('group_mine', { p_session: sid() }); } catch (e) { box.innerHTML = `<p class="form-msg is-error">${sbError(e)}</p>`; return; }
-  }
-  if (!g) {
-    box.innerHTML = `<section class="duo">
-      <h3 class="verif__h">Duo Search · chercher un logement à plusieurs</h3>
-      <p class="muted">Créez votre groupe, invitez vos futurs colocataires avec un code, fixez vos critères communs et la répartition du loyer avant de contacter un propriétaire.</p>
-      <form class="duo__form" id="grpCreate"><label class="field"><span>Nom du groupe</span><input name="name" maxlength="40" placeholder="Ex. Coloc Cocody 2027" required></label>
-        <button class="btn btn--dark btn--sm" type="submit"><i data-lucide="users"></i> Créer le groupe</button></form>
-      <form class="duo__form" id="grpJoin"><label class="field"><span>Ou rejoindre avec un code</span><input name="code" maxlength="8" placeholder="Ex. K7PX2M" required autocapitalize="characters"></label>
-        <button class="btn btn--ghost btn--sm" type="submit">Rejoindre</button></form></section>`;
-    $('#grpCreate').addEventListener('submit', async e => { e.preventDefault(); const n = e.target.name.value.trim(); if (n.length < 2) return; renderGroup(await groupCall('group_create', { p_name: n, p_criteria: {} })); });
-    $('#grpJoin').addEventListener('submit', async e => { e.preventDefault(); renderGroup(await groupCall('group_join', { p_code: e.target.code.value.trim() })); toast('Bienvenue dans le groupe', 'users'); });
-    icons();
-    return;
-  }
-  const me = g.members.find(m => m.is_me) || {};
-  const c = g.criteria || {}, split = g.split || {};
-  const link = `${location.origin}${location.pathname}?groupe=${g.code}`;
-  const friction = groupFriction(g.members);
-  const sel = (name, opts, val) => `<select name="${name}"><option value="">—</option>${Object.entries(opts).map(([k, t]) => `<option value="${k}"${String(val) === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
-  const pct = (mid, k) => (split[mid] || {})[k] ?? '';
-  box.innerHTML = `<section class="duo">
-    <div class="duo__head"><div><h3 class="verif__h">${esc(g.name)}</h3><p class="muted">Code d’invitation <strong class="duo__code">${g.code}</strong></p></div>
-      <a class="btn btn--wa btn--sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Rejoins notre groupe de colocation « ${g.name} » sur Cohabitt : ${link}`)}"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa"/></svg>Inviter</a></div>
-
-    <h4 class="duo__h">Membres (${g.members.length} / 6)</h4>
-    <ul class="duo__members">${g.members.map(m => `<li><span class="duo__av">${esc(m.prenom.charAt(0))}</span><span><strong>${esc(m.prenom)}${m.is_me ? ' (vous)' : ''}</strong><small>${m.is_owner ? 'Créateur · ' : ''}${m.verified ? 'Identité vérifiée' : m.id_status === 'pending' ? 'Vérification en cours' : 'Identité à vérifier'}</small></span>${m.verified ? '<i data-lucide="badge-check" class="is-ok"></i>' : '<i data-lucide="circle-dashed"></i>'}</li>`).join('')}</ul>
-    ${g.all_verified ? '' : '<p class="duo__warn"><i data-lucide="circle-alert"></i> Chaque membre vérifie son identité séparément (Mon compte → Vérifications) avant de pouvoir réserver.</p>'}
-
-    <h4 class="duo__h">Critères communs</h4>
-    <form class="duo__grid" id="grpCrit">
-      <label class="field"><span>Zone</span><input name="zone" maxlength="60" value="${esc(c.zone || '')}" placeholder="Ex. Cocody, Riviera"${g.owner ? '' : ' disabled'}></label>
-      <label class="field"><span>Budget global</span><div class="suffix"><input name="budget" inputmode="numeric" value="${c.budget ? fmt(c.budget) : ''}" placeholder="300 000"${g.owner ? '' : ' disabled'}><em>FCFA / mois</em></div></label>
-      <label class="field"><span>Chambres</span><input name="chambres" type="number" min="1" max="6" value="${c.chambres || ''}"${g.owner ? '' : ' disabled'}></label>
-      <label class="field"><span>Durée</span><select name="duree"${g.owner ? '' : ' disabled'}>${[['', '—'], ['6', '6 mois'], ['12', '1 an'], ['24', '2 ans et +']].map(([k, t]) => `<option value="${k}"${String(c.duree || '') === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label class="field"><span>Date d’entrée</span><input name="entree" type="date" value="${esc(c.entree || '')}"${g.owner ? '' : ' disabled'}></label>
-      ${g.owner ? '<button class="btn btn--ghost btn--sm" type="submit">Enregistrer les critères</button>' : '<p class="muted small">Le créateur du groupe fixe les critères communs.</p>'}
-    </form>
-
-    <h4 class="duo__h">Mes préférences de vie</h4>
-    <form class="duo__grid" id="grpPrefs">
-      ${Object.entries(PREFS).map(([k, [label, opts]]) => `<label class="field"><span>${label}</span>${sel(k, opts, (me.prefs || {})[k])}</label>`).join('')}
-      <label class="field duo__wide"><span>Habitudes à connaître <small>(facultatif)</small></span><input name="habitudes" maxlength="160" value="${esc((me.prefs || {}).habitudes || '')}" placeholder="Ex. je travaille de nuit le week-end"></label>
-      <button class="btn btn--ghost btn--sm" type="submit">Enregistrer mes préférences</button>
-    </form>
-    ${friction.length ? `<div class="duo__friction"><strong>Points à discuter avant de chercher</strong><ul>${friction.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : g.members.filter(m => m.prefs && Object.keys(m.prefs).length).length > 1 ? '<p class="verif__ok"><i data-lucide="circle-check"></i> Préférences compatibles entre les membres.</p>' : ''}
-
-    <h4 class="duo__h">Répartition du loyer, des charges et de la caution</h4>
-    <form id="grpSplit"><table class="duo__split"><thead><tr><th>Membre</th><th>Loyer %</th><th>Charges %</th><th>Caution %</th><th>Responsabilité</th></tr></thead><tbody>
-      ${g.members.map(m => `<tr><td>${esc(m.prenom)}${m.accepted ? ' <i data-lucide="circle-check" class="is-ok"></i>' : ''}</td>
-        ${['rent', 'charges', 'deposit'].map(k => `<td><input name="${k}-${m.id}" type="number" min="0" max="100" value="${pct(m.id, k)}"${g.owner ? '' : ' disabled'}></td>`).join('')}
-        <td><input name="role-${m.id}" maxlength="40" value="${esc((split[m.id] || {}).role || '')}" placeholder="Ex. paie le loyer au bailleur"${g.owner ? '' : ' disabled'}></td></tr>`).join('')}
-    </tbody></table>
-    <p class="muted small">Chaque colonne doit totaliser 100 %. Toute modification doit être réacceptée par chaque membre.</p>
-    <div class="duo__acts">${g.owner ? `<button class="btn btn--ghost btn--sm" type="button" id="grpEqual">Répartir à parts égales</button><button class="btn btn--dark btn--sm" type="submit">Proposer la répartition</button>` : ''}
-      ${Object.keys(split).length && !me.accepted ? '<button class="btn btn--dark btn--sm" type="button" id="grpAccept"><i data-lucide="check"></i> J’accepte cette répartition</button>' : ''}</div>
-    <p class="${g.split_ok ? 'verif__ok' : 'muted small'}">${g.split_ok ? '<i data-lucide="circle-check"></i> Répartition validée par tout le groupe.' : `${g.members.filter(m => m.accepted).length} / ${g.members.length} membre(s) ont accepté.`}</p></form>
-
-    <div class="duo__foot">
-      <button class="btn btn--dark btn--sm" type="button" id="grpPublish"><i data-lucide="plus"></i> Publier la recherche du groupe</button>
-      <button class="row__btn" type="button" id="grpLeave">Quitter le groupe</button>
-    </div></section>`;
-  const num = v => +String(v).replace(/\D/g, '') || 0;
-  if (g.owner) {
-    $('#grpCrit').addEventListener('submit', async e => { e.preventDefault(); const f = e.target;
-      renderGroup(await groupCall('group_update', { p: { criteria: { zone: f.zone.value.trim(), budget: num(f.budget.value), chambres: +f.chambres.value || null, duree: f.duree.value, entree: f.entree.value } } })); toast('Critères enregistrés'); });
-    $('#grpEqual').addEventListener('click', () => {
-      const n = g.members.length, base = Math.floor(100 / n);
-      g.members.forEach((m, i) => ['rent', 'charges', 'deposit'].forEach(k => { $(`[name="${k}-${m.id}"]`).value = base + (i < 100 - base * n ? 1 : 0); }));
-    });
-    $('#grpSplit').addEventListener('submit', async e => { e.preventDefault();
-      const sp = Object.fromEntries(g.members.map(m => [m.id, { rent: +$(`[name="rent-${m.id}"]`).value || 0, charges: +$(`[name="charges-${m.id}"]`).value || 0, deposit: +$(`[name="deposit-${m.id}"]`).value || 0, role: $(`[name="role-${m.id}"]`).value.trim() }]));
-      renderGroup(await groupCall('group_update', { p: { split: sp } })); toast('Répartition proposée : chaque membre doit l’accepter'); });
-  }
-  $('#grpPrefs').addEventListener('submit', async e => { e.preventDefault(); const f = e.target;
-    const prefs = Object.fromEntries(Object.keys(PREFS).map(k => [k, f[k].value]).filter(([, v]) => v).map(([k, v]) => [k, /^\d$/.test(v) ? +v : v]));
-    if (f.habitudes.value.trim()) prefs.habitudes = f.habitudes.value.trim();
-    renderGroup(await groupCall('group_prefs', { p_prefs: prefs })); toast('Préférences enregistrées'); });
-  const acc2 = $('#grpAccept'); if (acc2) acc2.addEventListener('click', async () => { renderGroup(await groupCall('group_accept')); toast('Répartition acceptée'); });
-  $('#grpLeave').addEventListener('click', async e => {
-    const b = e.currentTarget;
-    if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Confirmer : quitter le groupe'; b.classList.add('is-danger'); return; }
-    await groupCall('group_leave'); renderGroup(null); toast('Vous avez quitté le groupe');
-  });
-  $('#grpPublish').addEventListener('click', () => {
-    accDlg.close(); openPublish();
-    pubForm.role.value = 'locataire'; setRole();
-    pubForm.titleSk.value = `Groupe de ${g.members.length} cherche un logement${c.zone ? ` à ${c.zone}` : ''}`.slice(0, 60);
-    if (c.budget) { pubForm.budget.value = fmt(Math.round(c.budget / g.members.length)); updateCalcSk(); }
-    pubForm.desc.value = `Nous sommes ${g.members.length} (${g.members.map(m => m.prenom).join(', ')}), groupe vérifié sur Cohabitt.${c.chambres ? ` Nous cherchons ${c.chambres} chambres` : ''}${c.entree ? `, entrée le ${new Date(c.entree).toLocaleDateString('fr-FR')}` : ''}.`.slice(0, 400);
-  });
-  icons();
-}
 $('#tVerif').addEventListener('click', () => renderVerif());
-$('#tGroup').addEventListener('click', () => renderGroup());
-function openAccountTab(tab) { if (!account()) return openSignup(); openAccount(); selectTab(tab); if (tab === 'tVerif') renderVerif(); if (tab === 'tGroup') renderGroup(); }
-
-// Invitation à un groupe : ?groupe=CODE
-(() => {
-  const code = new URLSearchParams(location.search).get('groupe');
-  if (!code) return;
-  history.replaceState(null, '', location.pathname + location.hash);
-  const join = async () => {
-    try { await rpc('group_join', { p_session: sid(), p_code: code }); toast('Vous avez rejoint le groupe', 'users'); }
-    catch (e) { if (e.code !== 'in_group') return toast(GROUP_ERR[e.code] || sbError(e), 'triangle-alert'); }
-    openAccountTab('tGroup');
-  };
-  setTimeout(() => (account() && sid() ? join() : openSignup({ reason: 'Créez votre compte gratuit pour rejoindre le groupe de colocation.', then: join })), 600);
-})();
+function openAccountTab(tab) { if (!account()) return openSignup(); openAccount(); selectTab(tab); if (tab === 'tVerif') renderVerif(); }
 
 /* ==========================================================
    Notifications (cloche), alertes de recherche et demandes de visite

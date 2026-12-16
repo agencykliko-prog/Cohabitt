@@ -539,7 +539,6 @@ function openUser(id) {
         <button class="btn btn--ghost btn--xs" type="button" data-u="credits" style="margin-top:.5rem"><i data-lucide="wallet"></i> Ajuster les crédits</button></dd>
     </dl>
     ${DB.verifs.some(v => v.tel === u.tel && v.status === 'pending') ? `<p><a class="btn btn--ghost btn--sm" href="#verifications"><i data-lucide="id-card"></i> Voir les documents à vérifier</a></p>` : ''}
-    ${(() => { const g = DB.groups.find(gr => (gr.members || []).some(m => m.tel === u.tel)); return g ? `<p class="muted">Groupe Duo Search « ${esc(g.name)} » · ${g.members.length} membre${g.members.length > 1 ? 's' : ''}${g.split_ok ? ' · répartition validée' : ''}</p>` : ''; })()}
     <h4 class="pn-h">Annonces (${ls.length})</h4>
     ${ls.length ? `<ul class="mini">${ls.map(l => `<li><span>${esc(l.title)}</span>${badge(l.status)}</li>`).join('')}</ul>` : '<p class="muted">Aucune annonce.</p>'}
     <h4 class="pn-h">Derniers paiements</h4>
@@ -779,10 +778,6 @@ VIEWS.stats = () => {
     <section class="card">
       <header class="card__head"><h2>Annonces les plus demandées</h2><p class="muted">Par contacts débloqués</p></header>
       ${top.some(l => l.unlocks) ? `<ul class="mini">${top.filter(l => l.unlocks).map(l => `<li><a href="#annonces/${l.id}">${esc(l.title)}</a><span class="num">${l.unlocks}</span></li>`).join('')}</ul>` : '<p class="empty-line muted">Aucun contact débloqué pour l’instant.</p>'}
-    </section>
-    <section class="card">
-      <header class="card__head"><h2>Groupes Duo Search</h2><p class="muted">${DB.groups.length} groupe${DB.groups.length > 1 ? 's' : ''} de recherche</p></header>
-      ${DB.groups.length ? `<ul class="mini">${DB.groups.map(g => `<li><span>${esc(g.name)}<small class="block muted">${g.members.length} membre${g.members.length > 1 ? 's' : ''} · ${g.members.filter(m => m.verified).length} vérifié${g.members.filter(m => m.verified).length > 1 ? 's' : ''}${g.criteria && g.criteria.zone ? ` · ${esc(g.criteria.zone)}` : ''}</small></span><span>${g.split_ok ? badge('verified', 'Prêt') : badge('pending', 'En cours')}</span></li>`).join('')}</ul>` : '<p class="empty-line muted">Aucun groupe pour l’instant.</p>'}
     </section>
     <section class="card">
       <header class="card__head"><h2>Ventes par offre</h2><p class="muted">30 derniers jours</p></header>

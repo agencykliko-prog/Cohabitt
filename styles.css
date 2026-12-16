@@ -1581,7 +1581,7 @@ body { background: var(--paper); }
 .toast.is-on { visibility: visible; transition: transform .32s var(--ease-out); }
 
 /* ==========================================================
-   Parcours de colocation : confiance, règles, vérifications, Duo Search, accord
+   Parcours de colocation : confiance, règles, vérifications, accord
    ========================================================== */
 .trust, .house-rules { margin-top: 1.25rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
 .trust__head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
@@ -1633,46 +1633,8 @@ body { background: var(--paper); }
 .verif__item small.is-error { color: #a1401f; }
 .verif__note { display: flex; gap: .45rem; font-size: .8125rem; color: var(--forest-70); margin-top: .9rem; }
 .verif__note svg { width: 16px; height: 16px; flex: none; color: var(--lime-deep); }
-.duo { display: grid; gap: .9rem; }
-.duo__head { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; flex-wrap: wrap; }
-.duo__code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; color: var(--forest); background: var(--tint, #EAF0D2); padding: .1rem .45rem; border-radius: 6px; }
-.duo__h { font-size: .9375rem; margin: .6rem 0 0; color: var(--forest); }
-.duo__form { display: flex; gap: .6rem; align-items: flex-end; flex-wrap: wrap; }
-.duo__form .field { flex: 1 1 180px; }
-.duo__members { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-.duo__members li { display: flex; align-items: center; gap: .7rem; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
-.duo__members li > span:nth-child(2) { flex: 1; }
-.duo__members small { display: block; font-size: .75rem; color: var(--forest-70); }
-.duo__members svg { width: 18px; height: 18px; color: var(--forest-70); }
-.duo__members svg.is-ok, .duo__split svg.is-ok { color: var(--lime-deep); }
-.duo__av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--forest); color: var(--lime); font-weight: 700; flex: none; }
-.duo__warn { display: flex; gap: .45rem; font-size: .8125rem; color: #8a6116; margin: 0; }
-.duo__warn svg { width: 16px; height: 16px; flex: none; }
-.duo__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; align-items: end; }
-.duo__grid .btn, .duo__grid .muted, .duo__wide { grid-column: 1 / -1; }
-.duo__friction { padding: .8rem .95rem; border-radius: 12px; background: #FFF7E6; border: 1px solid #F1DDB0; font-size: .875rem; }
-.duo__friction ul { margin: .4rem 0 0; padding-left: 1.1rem; }
-.duo__split { width: 100%; border-collapse: collapse; font-size: .875rem; }
-.duo__split th { text-align: left; font-weight: 600; color: var(--forest-70); padding: .35rem .3rem; font-size: .75rem; }
-.duo__split td { padding: .3rem; border-top: 1px solid var(--line); vertical-align: middle; }
-.duo__split input { width: 100%; min-width: 0; font: inherit; padding: .45rem .5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
-.duo__split td:nth-child(2) input, .duo__split td:nth-child(3) input, .duo__split td:nth-child(4) input { max-width: 4.5rem; }
-.duo__split--ro { margin-top: .75rem; }
-.duo__acts, .duo__foot { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .6rem; }
-.duo__foot { justify-content: space-between; border-top: 1px solid var(--line); padding-top: .9rem; }
 .tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex: none; min-height: 3.2rem; }
 .tabs [role=tab] { white-space: nowrap; }
-@media (max-width: 480px) {
-  .duo__grid { grid-template-columns: 1fr; }
-  /* Répartition : la responsabilité passe sous la ligne du membre */
-  .duo__split thead th:last-child { display: none; }
-  .duo__split tr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 4.2rem); align-items: center; border-top: 1px solid var(--line); padding: .25rem 0; }
-  .duo__split thead tr { border-top: 0; }
-  .duo__split td { border-top: 0; }
-  .duo__split td:last-child { grid-column: 1 / -1; }
-}
-/* Bouton d'invitation du groupe : libellé visible, même sur mobile */
-.duo__head .btn--wa.btn--sm { width: auto; height: auto; padding: .55rem .95rem; }
 /* Vérifications : pas de place réservée au message d’erreur tant qu’il est vide */
 .verif__form .form-msg:empty { display: none; }
 

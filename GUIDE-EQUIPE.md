@@ -43,7 +43,6 @@ Inscription (code WhatsApp) → Annonce publiée (après paiement Wave, sans val
 
 - **Pas de mot de passe** pour les utilisateurs : un code à 6 chiffres envoyé sur WhatsApp ouvre une session de 30 jours.
 - **Une annonce vit 30 jours**, renouvelable. Un crédit n’est décompté qu’à la publication.
-- **Duo Search** : de 2 à 6 personnes forment un groupe avec un code et réservent ensemble.
 
 ---
 
@@ -150,7 +149,6 @@ Principes à retenir :
 | **Débloquer un contact** | Payer pour obtenir le WhatsApp d’un annonceur |
 | **Crédit** | Une annonce ou un contact payé, pas encore utilisé |
 | **Accord** | Récapitulatif de location accepté en ligne par chaque partie |
-| **Duo Search** | Groupe de 2 à 6 personnes qui cherchent ensemble |
 | **Session** | Connexion d’un utilisateur, ouverte par le code WhatsApp (30 jours) |
 
 *Une question ? Commencez par ce guide, puis les fichiers `.md` du dépôt, puis demandez à l’équipe.*
