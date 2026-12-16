@@ -1900,3 +1900,12 @@ body { background: var(--paper); }
 .gd__foot { margin: 3rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: .875rem; color: var(--forest-70); }
 .gd a { color: var(--forest); text-underline-offset: 3px; }
 @media (max-width: 600px) { .gd__steps li { grid-template-columns: 1.6rem 1fr; } .gd__steps span { grid-column: 2; } }
+
+/* ---------- Fiche : contact de l'annonceur en bas, après paiement ---------- */
+.cta-contact { flex: 1; display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.cta-contact__tel { flex: 1; min-width: 0; display: grid; gap: .05rem; padding: .55rem .95rem; border-radius: var(--r-sm); background: var(--white); border: 1px solid var(--line); text-decoration: none; color: var(--forest); transition: border-color .2s; }
+.cta-contact__tel:hover { border-color: var(--line-strong); }
+.cta-contact__tel small { font-size: .75rem; color: var(--forest-70); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cta-contact__tel strong { font-size: 1.0625rem; font-weight: 700; letter-spacing: .01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cta-contact__wa { flex: none; }
+@media (max-width: 420px) { .cta-contact__wa span { display: none; } .cta-contact__wa { padding-inline: 1.1rem; } }

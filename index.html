@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=4" as="script">
-  <link rel="preload" href="script.js?v=73" as="script">
+  <link rel="preload" href="script.js?v=74" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=117">
+  <link rel="stylesheet" href="styles.css?v=118">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -286,6 +286,10 @@
 
       <p class="pass-note" id="passNote"></p>
       <div class="info__cta">
+        <div class="cta-contact" id="ctaContact" hidden>
+          <a class="cta-contact__tel" id="ctaTel" href="#"><small id="ctaWho">Contact de l’annonceur</small><strong id="ctaNum"></strong></a>
+          <a class="btn btn--wa btn--lg cta-contact__wa" id="ctaWa" href="#" target="_blank" rel="noopener"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa"/></svg><span>WhatsApp</span></a>
+        </div>
         <button class="btn btn--dark btn--lg" id="visitBtn" type="button"><i data-lucide="lock-keyhole-open"></i> <span id="visitLabel">Contacter · 1&nbsp;000&nbsp;F</span></button>
         <button class="btn btn--ghost btn--lg" id="shareBtn" type="button" aria-label="Partager l’annonce"><i data-lucide="share-2"></i></button>
       </div>
@@ -842,6 +846,6 @@
 </svg>
 
 <script src="assets/icons.js?v=4" defer></script>
-<script src="script.js?v=73" defer></script>
+<script src="script.js?v=74" defer></script>
 </body>
 </html>

@@ -688,21 +688,38 @@ function renderContact() {
     ? `<i data-lucide="ticket"></i> Il vous reste <strong>${plural2(st.left, 'contact')}</strong>.`
     : `<i data-lucide="ticket"></i> ${OFFERS.contact[0].credits} contacts pour ${fmt(OFFERS.contact[0].amount)} F ou illimité 7 jours pour ${fmt(OFFERS.contact[1].amount)} F. Chaque annonceur ne se paie qu’une fois.`;
   if (typeof renderResa === 'function') renderResa();
+  $('#ctaContact').hidden = !open;
+  $('#sContact').hidden = true;          // le contact s'affiche désormais en bas de la fiche
   if (!open) return;
-  // Annonces publiées sur le site : contact direct de l'annonceur.
-  // Annonces d'exemple : mise en relation via Cohabitt.
-  const direct = l.tel ? `https://wa.me/225${l.tel}?text=` : null;
-  const msg = t => direct ? direct + encodeURIComponent(t) : wa(t);
-  $('#sWho').innerHTML = l.tel
-    ? `${esc(l.contact)}<small>+225 ${l.tel.replace(/(\d{2})(?=\d)/g, '$1 ')} · WhatsApp</small>`
-    : `${esc(l.contact || (isSeek(l) ? l.prenom : 'L’annonceur'))}<small>Mise en relation par Cohabitt sur WhatsApp</small>`;
-  $('#contactWa').href = msg(isSeek(l)
-    ? `Bonjour ${l.prenom || ''}, j’ai vu votre annonce « ${l.title} » sur Cohabitt. Je cherche aussi une colocation, on en parle ?`
-    : `Bonjour, je vous contacte via Cohabitt pour l’annonce « ${l.title} » (${lieuCourt(l)}). Le logement est-il toujours disponible ?`);
-  $('#visitWa').href = msg(isSeek(l)
-    ? `Bonjour ${l.prenom || ''}, on peut se rencontrer pour parler de la colocation (annonce Cohabitt « ${l.title} ») ?`
-    : `Bonjour, je souhaite visiter « ${l.title} » (${lieuCourt(l)}, annonce Cohabitt). Quand est-ce possible ?`);
-  $('#visitWa').innerHTML = isSeek(l) ? '<i data-lucide="coffee"></i> Proposer une rencontre' : '<i data-lucide="calendar-check"></i> Demander une visite';
+  // Annonces publiées sur le site : WhatsApp direct de l'annonceur.
+  // Annonces d'exemple (sans numéro) : mise en relation via le WhatsApp de Cohabitt.
+  const who = (l.contact || (isSeek(l) ? l.prenom : '') || 'L’annonceur').split(' · ');
+  $('#ctaWho').textContent = l.tel ? `${who[0]}${who[1] ? ` · ${who[1]}` : ''}` : 'Mise en relation par Cohabitt';
+  $('#ctaNum').textContent = l.tel ? `+225 ${l.tel.replace(/(\d{2})(?=\d)/g, '$1 ')}` : `${who[0]} · via WhatsApp`;
+  $('#ctaTel').href = l.tel ? `tel:+225${l.tel}` : wa(contactMessage(l));
+  if (l.tel) $('#ctaTel').removeAttribute('target'); else { $('#ctaTel').target = '_blank'; $('#ctaTel').rel = 'noopener'; }
+  $('#ctaWa').href = l.tel ? `https://wa.me/225${l.tel}?text=${encodeURIComponent(contactMessage(l))}` : wa(contactMessage(l));
+  $('#ctaWa').setAttribute('aria-label', `Écrire à ${who[0]} sur WhatsApp, message prérempli`);
+}
+// Message WhatsApp prérempli : reprend l'offre telle qu'elle est publiée, pour que l'annonceur sache tout de suite de quoi on parle
+function contactMessage(l) {
+  const me = (account() || {}).prenom;
+  const hello = `Bonjour${(l.contact || '').split(' · ')[0] && l.tel ? ` ${(l.contact || '').split(' · ')[0]}` : ''},`;
+  const url = `${location.origin}${location.pathname}#${l.id}`;
+  const F = n => `${fmt(n)} FCFA`;
+  if (isSeek(l)) return [
+    `Bonjour ${l.prenom || ''},`.replace(' ,', ','),
+    `${me ? `Je m’appelle ${me}. ` : ''}J’ai vu votre annonce « ${l.title} » sur Cohabitt : vous cherchez ${l.besoin} colocataire${l.besoin > 1 ? 's' : ''} vers ${lieu(l)}, avec un budget de ${F(l.budget)} par personne et par mois.`,
+    `Je cherche aussi une colocation dans ce secteur. Seriez-vous disponible pour en parler, ou pour se rencontrer cette semaine ?`,
+    `Annonce : ${url}`].join('\n\n');
+  const offer = isRent(l)
+    ? `${typeTxt(l)} à ${lieu(l)}, ${F(l.loyer)} par mois${l.caution || l.avance ? ` (${l.caution} mois de caution + ${l.avance} mois d’avance)` : ''}${l.coloc ? `, colocation acceptée jusqu’à ${l.occupants}` : ''}`
+    : `la place en colocation à ${lieu(l)}, ${F(l.part || per(l))} par personne et par mois${l.charges ? ` + ${F(l.charges)} de charges` : ''}${l.caution ? `, caution de ${l.caution} mois` : ''}`;
+  return [
+    hello,
+    `${me ? `Je m’appelle ${me} et je ` : 'Je '}vous contacte via Cohabitt pour votre annonce « ${l.title} » : ${offer}.`,
+    `${isRent(l) ? 'Le logement est-il toujours disponible ?' : 'La place est-elle toujours libre ?'} Je souhaiterais ${isRent(l) ? 'le visiter' : 'visiter et rencontrer les colocataires'}. Quand seriez-vous disponible ?`,
+    `Annonce : ${url}`].join('\n\n');
 }
 async function unlockContact(l) {
   const tel = account().tel;
