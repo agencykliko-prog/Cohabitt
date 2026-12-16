@@ -59,7 +59,7 @@ function mapListing(r) {
 }
 try { localStorage.removeItem(KEY); } catch {}   // ancien stockage local (réglages, journal)
 let DB = {
-  users: [], listings: [], payments: [], reports: [], resa: [], unlocks: [], wallets: {}, admins: [], me: '', verifs: [], groups: [],
+  users: [], listings: [], payments: [], reports: [], resa: [], unlocks: [], wallets: {}, admins: [], me: '', verifs: [],
   settings: { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
   log: [],
 };
@@ -76,7 +76,6 @@ async function load() {
       until: ms(r.until), closedAt: ms(r.closed_at), intentTenant: r.intent_tenant, intentOwner: r.intent_owner, finalTenant: r.final_tenant, finalOwner: r.final_owner }));
     DB.verifs = (d.verifications || []).map(v => ({ id: v.id, tel: v.tel, prenom: v.prenom, kind: v.kind, listing: v.listing_id, listingTitle: v.listing_title, status: v.status,
       declared: v.declared || {}, docs: v.docs || [], purgedAt: ms(v.purged_at), note: v.note, at: ms(v.created_at), reviewedAt: ms(v.reviewed_at), reviewedBy: v.reviewed_by }));
-    DB.groups = d.groups || [];
     DB.unlocks = (d.unlocks || []).map(u => ({ at: ms(u.at), listing: u.listing }));
     DB.scores = await adminRpc('trust_scores').catch(() => ({})) || {};
     DB.reviews = (await adminRpc('admin_reviews').catch(() => []) || []).map(r => ({ ...r, at: ms(r.at) }));
