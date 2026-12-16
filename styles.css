@@ -1978,3 +1978,50 @@ body.menu-open .bell-btn { color: var(--paper); border-color: rgba(250, 249, 243
 .visit__link { justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: .8125rem; font-weight: 600; color: var(--forest-70); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .visit__link:hover { color: #A11D00; }
 @media (max-width: 600px) { .bell-btn { width: 40px; height: 40px; } }
+
+/* ---------- Paiement Wave : version épurée ---------- */
+#pay .modal__inner { height: auto; }
+.pay { width: min(400px, 100% - 2rem); }
+.pay__top { padding: 1.1rem 1.1rem 0 1.5rem; }
+.pay__kicker { font-size: .75rem; font-weight: 600; letter-spacing: .01em; }
+.pay__kicker img { width: 18px; height: 18px; border-radius: 5px; }
+.pay__main { gap: .9rem; padding: .5rem 1.5rem 1.4rem; }
+.pay__title { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
+.pay__lead { margin-top: -.55rem; font-size: .875rem; }
+.offers { gap: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.offer { padding: .85rem 1rem; border: 0; border-radius: 0; background: transparent; box-shadow: none; gap: .85rem; }
+.offer + .offer { border-top: 1px solid var(--line); }
+.offer:hover { background: #FAFAF6; border-color: transparent; }
+.offer[aria-checked="true"] { background: #F6F9EA; box-shadow: none; border-color: transparent; }
+.offer::before { width: 18px; height: 18px; border-width: 1.5px; }
+.offer[aria-checked="true"]::before { border-color: var(--forest); box-shadow: inset 0 0 0 4.5px var(--forest); }
+.offer__main strong { font-size: .9375rem; font-weight: 650; }
+.offer__main small { font-size: .8125rem; }
+.offer__main em { background: #E6EFC0; color: var(--lime-deep); font-size: .625rem; padding: .3rem .5rem; }
+.offer__price { font-size: 1rem; font-weight: 700; }
+.offers:has(.is-single) { border: 0; }
+.offer.is-single { padding: .25rem 0; background: transparent; }
+.pay__field > span { font-size: .8125rem; font-weight: 600; color: var(--forest-70); }
+.pay .phone { border-width: 1px; }
+.pay .btn--wave { font-size: 1rem; font-weight: 700; box-shadow: none; }
+.pay__fine { margin: -.2rem 0 0; font-size: .75rem; color: var(--forest-70); }
+.pay__fine a { color: var(--forest-70); }
+/* attente : icône Wave et barre fine, sans anneaux */
+.pay__wait { gap: .35rem; padding: 1.75rem 1.75rem 2rem; }
+.phone-anim { width: 56px; height: 56px; }
+.phone-anim__ring { display: none; }
+.phone-anim__body { width: 56px; height: 56px; border-radius: 16px; box-shadow: none; animation: payPulse 1.6s ease-in-out infinite; }
+@keyframes payPulse { 50% { transform: scale(.94); opacity: .85; } }
+.pay__wait-title { font-size: 1.125rem; font-weight: 700; margin-top: .6rem; }
+.pay__bar { height: 3px; max-width: 180px; margin-top: .75rem; }
+/* succès : coche simple, sans confettis */
+.pay__ok { gap: .2rem; padding: 2rem 1.75rem 2rem; }
+.confetti { display: none; }
+.tick { width: 72px; height: 72px; margin-bottom: .6rem; }
+.pay__ok-title { font-size: 1.25rem; font-weight: 700; }
+.pay__ok-amount { font-size: .9375rem; font-weight: 600; color: var(--forest-70); }
+@media (prefers-reduced-motion: reduce) { .phone-anim__body { animation: none; } }
+@media (max-width: 600px) { .pay { width: 100%; } .pay__main { padding-inline: 1.25rem; } }
+@media (max-width: 600px) { #pay.modal { top: auto; height: auto; max-height: 92dvh; margin: auto auto 0; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .tick__circle, .tick__check { animation: none; stroke-dashoffset: 0; } }

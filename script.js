@@ -773,7 +773,7 @@ const payView = v => $$('.pay__view', payDlg).forEach(x => x.hidden = x.dataset.
 function pickOffer(key) {
   payOffer = payCtx.offers.find(o => o.key === key) || payCtx.offers[0];
   $$('.offer', payDlg).forEach(x => x.setAttribute('aria-checked', String(x.dataset.key === payOffer.key)));
-  $('#payBtnLabel').textContent = `Payer ${fmt(payOffer.amount)} F`;
+  $('#payBtnLabel').textContent = `Payer ${fmt(payOffer.amount)} F avec Wave`;
 }
 function pay(ctx) {
   payCtx = ctx;
