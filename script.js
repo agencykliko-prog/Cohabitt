@@ -159,6 +159,7 @@ function setMenu(open) {
   menu.setAttribute('aria-hidden', String(!open));
   menu.inert = !open;
   logo.src = open ? 'assets/cohabitt-logo-light.webp?v=2' : 'assets/cohabitt-logo.webp?v=2';
+  if (window.MOTION && MOTION.on) MOTION.menu(menu, open);
   if (open) setTimeout(() => $('.menu__nav a').focus({ preventScroll: true }), 350);
 }
 menu.inert = true;

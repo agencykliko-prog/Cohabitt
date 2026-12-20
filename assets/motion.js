@@ -91,6 +91,33 @@
     g.fromTo(p, { scaleY: .82 }, { scaleY: 1, duration: .55, ease: 'elastic.out(1, .5)' });
   };
 
+  /* ---------- Menu (burger) : le cercle s'ouvre depuis le bouton, les liens montent en vague ---------- */
+  let menuTl = null;
+  M.menu = (menu, open) => {
+    if (!menu) return;
+    if (menuTl) menuTl.kill();
+    const body = document.body;
+    const links = $$('.menu__nav a', menu);
+    const side = $$('.menu__side > *', menu).filter(el => !el.hidden);
+    const foot = $$('.menu__foot', menu);
+    const burger = $('.burger');
+    if (burger) g.fromTo(burger, { scale: .82 }, { scale: 1, duration: .6, ease: 'elastic.out(1, .45)', clearProps: 'scale,transform' });
+    if (open) {
+      body.classList.remove('menu-closing');
+      menuTl = g.timeline()
+        .fromTo(menu, { '--mr': '0%' }, { '--mr': '150%', duration: .8, ease: 'expo.inOut' })
+        .fromTo(links, { opacity: 0, y: 46, rotation: 3, transformOrigin: '0% 100%' },
+          { opacity: 1, y: 0, rotation: 0, duration: .7, ease: 'back.out(1.5)', stagger: .07 }, .22)
+        .fromTo(side, { opacity: 0, x: 36, scale: .96 }, { opacity: 1, x: 0, scale: 1, duration: .6, stagger: .08 }, .36)
+        .fromTo(foot, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .5 }, .5);
+    } else {
+      body.classList.add('menu-closing');
+      menuTl = g.timeline({ onComplete: () => { body.classList.remove('menu-closing'); g.set([...links, ...side, ...foot], { clearProps: 'opacity,transform' }); } })
+        .to([...links, ...side, ...foot], { opacity: 0, y: -14, duration: .2, ease: 'power2.in', stagger: .025 })
+        .to(menu, { '--mr': '0%', duration: .5, ease: 'power3.inOut' }, .12);
+    }
+  };
+
   /* ---------- Fenêtres : entrée qui « pose » la carte, contenu en cascade ---------- */
   const VARS = ['--gx', '--gy', '--gs', '--gr', 'opacity'];
   const reset = d => VARS.forEach(v => d.style.removeProperty(v));

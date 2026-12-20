@@ -2164,3 +2164,10 @@ html.has-gsap { scroll-behavior: auto; }
 
 /* Entrée des fenêtres animée par variables CSS (GSAP ne touche pas directement au <dialog>) */
 .has-gsap dialog { translate: var(--gx, 0) var(--gy, 0); scale: var(--gs, 1); rotate: var(--gr, 0deg); }
+
+/* Menu burger animé par GSAP : le rayon du cercle (--mr) est piloté par assets/motion.js */
+.has-gsap .menu, .has-gsap body.menu-open .menu { clip-path: circle(var(--mr, 0%) at var(--mx, calc(100% - 3rem)) var(--my, 2.4rem)); transition: none; }
+.has-gsap body.menu-closing .menu { visibility: visible; }
+.has-gsap .menu__nav a { opacity: 1; transform: none; transition: color .25s; }
+.has-gsap .menu__foot { opacity: 1; transition: none; }
+.has-gsap .menu__card, .has-gsap .menu__side > * { opacity: 1; transform: none; transition: background-color .2s, color .2s, scale .16s var(--ease-out); }
