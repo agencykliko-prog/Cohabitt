@@ -65,10 +65,34 @@ Inscription (code WhatsApp) → Annonce publiée (après paiement Wave, sans val
 
 ## 5. Le centre de contrôle au quotidien
 
-Connexion par e-mail et mot de passe (comptes créés dans Supabase, liste `admins`).
+Connexion par e-mail et mot de passe. Les administrateurs s’ajoutent et se retirent dans l’onglet **Équipe**.
 
 | Onglet | Votre routine |
 |---|---|
+| **Vue d’ensemble** | Le chiffre d’affaires (aujourd’hui, 7 jours, 30 jours, ce mois-ci, depuis le lancement), puis la priorité du jour et ce qui attend une action. |
+| **Vérifications** | Valider ou refuser les pièces et titres **sous 24 h**. Toujours donner le motif d’un refus. |
+| **Signalements** | Traiter d’abord les **« Frais de visite » (prioritaires)** : masquer l’annonce, rembourser, suspendre. |
+| **Avis** | Masquer seulement l’injurieux, le hors-sujet ou les données personnelles. Une note basse argumentée reste. |
+| **Annonces** | Marquer « Logement vérifié », prolonger, masquer, retirer. Le détail montre le score et les preuves des photos (avec carte). |
+| **Utilisateurs** | Suspendre ou réactiver un compte. |
+| **Paiements** | Suivre les encaissements SasPay, exporter en CSV, rembourser (depuis le tableau de bord SasPay, puis confirmer ici). |
+| **Équipe** | Ajouter un administrateur (nom, e-mail, mot de passe temporaire) ou en retirer un. |
+| **Journal** | Toutes les actions de l’équipe, exportables en CSV. |
+| **Réglages** | Prix, contacts du service client, état des services. |
+
+### Créer le premier administrateur (une seule fois)
+
+Le centre de contrôle n’a encore aucun administrateur : le premier se crée dans Supabase, les suivants dans l’onglet **Équipe**.
+
+1. Supabase → projet **cohabitt** → **Authentication → Users → Add user → Create new user** : adresse e-mail, mot de passe (10 caractères au moins), cocher **Auto Confirm User**.
+2. Supabase → **SQL Editor**, exécuter (en remplaçant l’adresse et le nom) :
+   ```sql
+   insert into public.admins (email, name, initials)
+   values ('prenom@cohabitt.ci', 'Prénom Nom', 'PN');
+   ```
+3. Se connecter sur `connexion-admin.html` avec cette adresse et ce mot de passe.
+
+---|---|
 | **Vue d’ensemble** | Le point du jour : ce qui attend une action. |
 | **Vérifications** | Valider ou refuser les pièces et titres **sous 24 h**. Toujours donner le motif d’un refus. |
 | **Signalements** | Traiter d’abord les **« Frais de visite » (prioritaires)** : masquer l’annonce, rembourser, suspendre. |

@@ -11,7 +11,7 @@
 //   WAVE_API_KEY          clé API du portail Wave Business (obligatoire pour les vrais paiements)
 //   WAVE_SIGNING_SECRET   seulement si la signature des requêtes est activée sur la clé
 //   SITE_URLS             adresses du site autorisées pour le retour, séparées par des virgules
-//   PAYMENT_DEMO=off      interdit les paiements simulés quand la clé n'est pas configurée
+//   PAYMENT_DEMO=on       autorise les paiements simulés (tests uniquement ; désactivés par défaut depuis le lancement)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const env = (k: string) => Deno.env.get(k) || '';
@@ -48,7 +48,7 @@ const dbErr = (e: { message?: string } | null) => (e && e.message && /^[a-z_]+$/
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (req.method === 'GET') return json({ live: live(), webhook: !!env('WAVE_WEBHOOK_SECRET'), demo: !live() && env('PAYMENT_DEMO') !== 'off' });
+  if (req.method === 'GET') return json({ live: live(), webhook: !!env('WAVE_WEBHOOK_SECRET'), demo: !live() && env('PAYMENT_DEMO') === 'on' });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
 
   const b = await req.json().catch(() => ({}));
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
 
   // ---------- Créer un paiement ----------
   if (b.action === 'create') {
-    if (!live() && env('PAYMENT_DEMO') === 'off') return json({ error: 'not_configured' }, 503);
+    if (!live() && env('PAYMENT_DEMO') !== 'on') return json({ error: 'not_configured' }, 503);
     const { data: p, error } = await db.rpc('pay_open', { p_session: b.session, p_offer: b.offer, p_listing: b.listing || null, p_demo: !live() });
     if (error) return json({ error: dbErr(error) }, 400);
 

@@ -35,8 +35,8 @@
   <link rel="preconnect" href="https://api.fontshare.com">
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp?v=2" as="image" type="image/webp">
-  <link rel="preload" href="assets/icons.js?v=6" as="script">
-  <link rel="preload" href="script.js?v=86" as="script">
+  <link rel="preload" href="assets/icons.js?v=7" as="script">
+  <link rel="preload" href="script.js?v=87" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
@@ -217,10 +217,11 @@
       </div>
       <div class="grid" id="grid" aria-busy="true"><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article></div>
       <div class="empty" id="empty" hidden>
-        <p><strong>Rien ici pour l’instant.</strong> Suivez la chaîne WhatsApp Cohabitt : chaque nouvelle annonce y arrive dès sa sortie.</p>
+        <p id="emptyText"><strong>Rien ici pour l’instant.</strong> Suivez la chaîne WhatsApp Cohabitt : chaque nouvelle annonce y arrive dès sa sortie.</p>
         <div class="empty__actions">
           <a href="https://whatsapp.com/channel/0029VbEzXPEJ93wYmmn2ML3m" target="_blank" rel="noopener" class="btn btn--wa btn--sm"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa"/></svg>Recevoir les annonces</a>
           <button class="btn btn--ghost btn--sm" id="clear" type="button">Voir tout Abidjan</button>
+          <button class="btn btn--dark btn--sm" id="emptyPublish" type="button" data-publish hidden>Publier une annonce</button>
         </div>
       </div>
     </div>
@@ -849,7 +850,7 @@
       </label>
       <p class="form-msg is-error" id="payErr" role="alert"></p>
       <button class="btn btn--wave btn--block btn--lg" type="submit" id="payBtn"><span id="payBtnLabel">Payer 1 000 F</span></button>
-      <p class="pay__fine"><i data-lucide="lock"></i> <span id="payFineText">Validation dans l’application Wave</span><span id="payDemo" hidden> · démo, aucun débit</span> · <a href="conditions.html#tarifs" target="_blank">Conditions</a></p>
+      <p class="pay__fine"><i data-lucide="lock"></i> <span id="payFineText">Validation dans l’application Wave</span> · <a href="conditions.html#tarifs" target="_blank">Conditions</a></p>
     </div>
 
     <div class="pay__view pay__wait" data-pay="wait" hidden>
@@ -885,7 +886,7 @@
   <symbol id="wa" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z"/></symbol>
 </svg>
 
-<script src="assets/icons.js?v=6" defer></script>
-<script src="script.js?v=86" defer></script>
+<script src="assets/icons.js?v=7" defer></script>
+<script src="script.js?v=87" defer></script>
 </body>
 </html>

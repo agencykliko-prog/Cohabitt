@@ -5,7 +5,7 @@ document.documentElement.classList.add('js');
    (format international, sans + ni espaces, ex. "2250700000000").
    Tant qu'il est vide, WhatsApp s'ouvre et laisse choisir le contact.
    ========================================================== */
-let COHABITT_WHATSAPP = '';   // numéro du service client : lu dans les réglages (centre de contrôle)
+let COHABITT_WHATSAPP = '2250596095457';   // service client Cohabitt (05 96 09 54 57) ; mis à jour depuis les réglages du centre de contrôle
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s);
@@ -39,9 +39,6 @@ const LISTING_DAYS = 30;   // durée de vie d'une annonce, renouvelable
 /* Règles : un crédit n'est décompté qu'au moment de la publication ; une annonce refusée
    par la modération rend son crédit ; une annonce supprimée par son auteur n'est pas remboursée ;
    un annonceur déjà débloqué ne se paie jamais deux fois ; le pass semaine dure 7 jours calendaires. */
-/* Paiement : tant qu'aucune intégration Wave (côté serveur) n'est branchée,
-   les paiements sont simulés et signalés comme tels à l'écran. */
-const PAYMENT_DEMO = true;
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -120,68 +117,8 @@ const tour = (s, c1, c2, k, b) => [
 ];
 
 // dispo : 0 = maintenant, 1 = ce mois-ci, 2 = le mois prochain ; age = heures depuis publication
-const LISTINGS = [
-  { id: 'riviera-3p', owner: 'o-mariam', title: 'Appartement 3 pièces lumineux', type: 'Appartement', pieces: 3, ville: 'Abidjan', commune: 'Cocody', quartier: 'Riviera', loyer: 300000, chambres: 3, places: 1, dispo: 0, age: 2,
-    caution: 2, avance: 2, charges: 15000, tags: ['meuble', 'clim', 'cuisine'],
-    desc: 'Grand salon traversant, balcon côté jardin. Deux colocataires déjà sur place : une étudiante en master et un jeune comptable.',
-    near: [['graduation-cap', 'INP-HB Abidjan · 12 min'], ['bus', 'Bus SOTRA · 2 min à pied'], ['shopping-basket', 'Marché de la Riviera · 5 min']],
-    agent: 'Mariam K.', visite: '28 nov.', photos: tour(1, 0, 3, 0, 0) },
-  { id: 'cocody-villa', owner: 'o-yao', title: 'Villa 5 pièces avec cour', type: 'Villa', pieces: 5, ville: 'Abidjan', commune: 'Cocody', quartier: 'Deux-Plateaux', loyer: 480000, chambres: 4, places: 2, dispo: 1, age: 9,
-    caution: 2, avance: 2, charges: 20000, tags: ['meuble', 'clim', 'internet', 'parking', 'cuisine'],
-    desc: 'Villa calme avec cour, gardien 24 h/24 et groupe électrogène. Idéal pour étudiants et jeunes salariés.',
-    near: [['graduation-cap', 'UFHB · 8 min'], ['bus', 'Gbaka · 3 min à pied'], ['hospital', 'CHU de Cocody · 10 min']],
-    agent: 'Yao A.', visite: '2 déc.', photos: tour(0, 1, 5, 1, 1) },
-  { id: 'marcory-3p', owner: 'o-mariam', title: 'Appartement 3 pièces proche du centre', type: 'Appartement', pieces: 3, ville: 'Abidjan', commune: 'Marcory', quartier: 'Zone 4', loyer: 240000, chambres: 3, places: 2, dispo: 0, age: 20,
-    caution: 2, avance: 1, charges: 10000, tags: ['meuble', 'internet', 'cuisine'],
-    desc: 'Appartement au 2ᵉ étage, rénové cette année. Fibre installée, cuisine équipée partagée.',
-    near: [['graduation-cap', 'Universités du Plateau · 20 min'], ['bus', 'Bus SOTRA · 1 min'], ['shopping-cart', 'Supermarché · 4 min']],
-    agent: 'Mariam K.', visite: '25 nov.', photos: tour(3, 2, 6, 2, 2) },
-  { id: 'angre-duplex', owner: 'o-koffi', title: 'Duplex 5 pièces avec terrasse', type: 'Duplex', pieces: 5, ville: 'Abidjan', commune: 'Cocody', quartier: 'Angré', loyer: 520000, chambres: 4, places: 3, dispo: 2, age: 40,
-    caution: 2, avance: 2, charges: 25000, tags: ['clim', 'internet', 'parking'],
-    desc: 'Duplex récent, chaque chambre a sa salle d’eau. Grande terrasse au dernier étage pour les soirées.',
-    near: [['graduation-cap', 'UFHB · 15 min'], ['bus', 'Wôrô-wôrô · 4 min'], ['dumbbell', 'Salle de sport · 3 min']],
-    agent: 'Koffi B.', visite: '20 nov.', photos: tour(2, 3, 4, 4, 3) },
-  { id: 'yop-2p', owner: 'o-awa', title: 'Appartement 2 pièces calme', type: 'Appartement', pieces: 2, ville: 'Abidjan', commune: 'Yopougon', quartier: 'Niangon', loyer: 140000, chambres: 2, places: 1, dispo: 1, age: 70,
-    caution: 2, avance: 1, charges: 8000, tags: ['cuisine'],
-    desc: 'Petit appartement simple et bien entretenu, quartier résidentiel. Une colocataire infirmière cherche sa binôme.',
-    near: [['graduation-cap', 'Université · 25 min'], ['bus', 'Gbaka · 2 min'], ['shopping-basket', 'Marché · 6 min']],
-    agent: 'Koffi B.', visite: '18 nov.', photos: tour(4, 4, 7, 3, 0) },
-  { id: 'plateau-4p', owner: 'o-yao', title: 'Appartement 4 pièces vue lagune', type: 'Appartement', pieces: 4, ville: 'Abidjan', commune: 'Plateau', quartier: '', loyer: 450000, chambres: 3, places: 2, dispo: 2, age: 96,
-    caution: 2, avance: 2, charges: 20000, tags: ['meuble', 'clim', 'internet', 'parking', 'cuisine'],
-    desc: 'Immeuble avec ascenseur et sécurité. Vue sur la lagune Ébrié depuis le salon.',
-    near: [['briefcase', 'Bureaux du Plateau · 5 min'], ['ship', 'Bateau-bus · 6 min'], ['bus', 'Bus SOTRA · 3 min']],
-    agent: 'Yao A.', visite: '15 nov.', photos: tour(5, 7, 2, 5, 1) },
-  { id: 'bouake-4p', owner: 'o-serge', title: 'Maison 4 pièces près de l’université', type: 'Maison', pieces: 4, ville: 'Bouaké', commune: '', quartier: 'Air France', loyer: 150000, chambres: 3, places: 2, dispo: 0, age: 30,
-    caution: 2, avance: 1, charges: 5000, tags: ['meuble', 'cuisine', 'parking'],
-    desc: 'Maison avec cour fermée, au calme. Parfait pour des étudiants de l’université Alassane Ouattara.',
-    near: [['graduation-cap', 'Université Alassane Ouattara · 10 min'], ['bus', 'Taxi-moto · 1 min'], ['shopping-basket', 'Grand marché · 12 min']],
-    agent: 'Awa T.', visite: '29 nov.', photos: tour(4, 6, 0, 3, 2) },
-  // Annonces de propriétaires : logement mis en location
-  { id: 'riviera-studio', owner: 'o-ines', kind: 'location', role: 'proprietaire', title: 'Studio meublé à Riviera 3', type: 'Studio', pieces: 1, ville: 'Abidjan', commune: 'Cocody', quartier: 'Riviera 3', loyer: 120000, coloc: false, occupants: 1, chambres: 1, places: 1, dispo: 0, age: 5,
-    caution: 2, avance: 1, tags: ['meuble', 'clim', 'internet'],
-    desc: 'Studio refait à neuf au 1er étage d’une résidence calme avec gardien. Compteur d’électricité individuel.',
-    near: [['bus', 'Gbaka · 3 min à pied'], ['shopping-cart', 'Supermarché · 5 min']],
-    photos: [{ room: 'Pièce principale', id: P.chambre[1] }, { room: 'Coin cuisine', id: P.cuisine[2] }, { room: 'Salle d’eau', id: P.sdb[1] }] },
-  { id: 'koumassi-chambre', owner: 'o-moussa', kind: 'location', role: 'proprietaire', title: 'Chambre dans une villa familiale', type: 'Chambre', pieces: 1, ville: 'Abidjan', commune: 'Koumassi', quartier: 'Remblais', loyer: 60000, coloc: false, occupants: 1, chambres: 1, places: 1, dispo: 1, age: 30,
-    caution: 1, avance: 1, tags: ['meuble', 'internet'],
-    desc: 'Grande chambre avec douche privée dans une villa calme. Accès à la cuisine et à la cour.',
-    near: [['bus', 'Bus SOTRA · 4 min'], ['shopping-basket', 'Marché de Koumassi · 8 min']],
-    photos: [{ room: 'Chambre', id: P.chambre[5] }, { room: 'Douche', id: P.sdb[2] }, { room: 'Cuisine partagée', id: P.cuisine[3] }] },
-  { id: 'angre-4p-proprio', owner: 'o-ines', kind: 'location', role: 'proprietaire', title: 'Appartement 4 pièces, colocation acceptée', type: 'Appartement', pieces: 4, ville: 'Abidjan', commune: 'Cocody', quartier: 'Angré 7ᵉ tranche', loyer: 360000, coloc: true, occupants: 3, chambres: 3, places: 3, dispo: 0, age: 14,
-    caution: 2, avance: 2, tags: ['clim', 'parking', 'cuisine'],
-    desc: 'Appartement neuf de 3 chambres, chacune avec sa salle d’eau. Idéal pour 3 colocataires.',
-    near: [['graduation-cap', 'UFHB · 15 min'], ['bus', 'Wôrô-wôrô · 2 min']],
-    photos: tour(5, 2, 7, 4, 3) },
-  // Annonces de personnes qui cherchent des colocataires pour louer ensemble
-  { id: 'sk-aicha', owner: 'o-aicha', kind: 'recherche', role: 'locataire', title: 'Étudiante cherche 2 colocataires à Cocody', prenom: 'Aïcha', years: 22, activite: 'Étudiant(e)', wantType: 'Appartement', wantPieces: 3,
-    ville: 'Abidjan', commune: 'Cocody', quartier: '', budget: 70000, besoin: 2, loyer: 210000, chambres: 3, places: 2, dispo: 1, age: 6,
-    habits: ['nonfumeur', 'calme', 'ordonne'], genre: 'Des femmes', tags: [], near: [], photos: [],
-    desc: 'En master à l’UFHB. Je cherche deux colocataires sérieuses pour louer un 3 pièces ensemble près de la fac.' },
-  { id: 'sk-kevin', owner: 'o-kevin', kind: 'recherche', role: 'locataire', title: 'Jeune salarié cherche 1 colocataire à Marcory', prenom: 'Kévin', years: 27, activite: 'Salarié(e)', wantType: 'Appartement', wantPieces: 2,
-    ville: 'Abidjan', commune: 'Marcory', quartier: 'Zone 4', budget: 90000, besoin: 1, loyer: 180000, chambres: 2, places: 1, dispo: 0, age: 52,
-    habits: ['sport', 'ordonne', 'cuisine'], genre: '', tags: [], near: [], photos: [],
-    desc: 'Comptable, je travaille à la Zone 4. Je cherche un colocataire pour partager un 2 pièces, ambiance calme en semaine.' },
-];
+// Annonces : uniquement celles publiées par les utilisateurs (base Supabase). Aucune annonce d'exemple.
+const LISTINGS = [];
 const lieu = l => [l.quartier, l.commune, l.ville !== 'Abidjan' || !l.commune ? l.ville : ''].filter(Boolean).join(', ');
 const lieuCourt = l => l.quartier ? `${l.quartier}, ${l.commune || l.ville}` : (l.commune || l.ville);
 const pieces = n => `${n} pièce${n > 1 ? 's' : ''}`;
@@ -372,6 +309,9 @@ function render() {
   grid.innerHTML = res.map(card).join('');
   grid.removeAttribute('aria-busy');
   $('#empty').hidden = res.length > 0;
+  $('#emptyText').innerHTML = LISTINGS.length ? '<strong>Rien ici pour l’instant.</strong> Suivez la chaîne WhatsApp Cohabitt : chaque nouvelle annonce y arrive dès sa sortie.' : '<strong>Cohabitt vient d’ouvrir.</strong> Publiez la première annonce, ou suivez la chaîne WhatsApp Cohabitt pour recevoir les nouvelles dès leur sortie.';
+  $('#clear').hidden = !LISTINGS.length;
+  $('#emptyPublish').hidden = !!LISTINGS.length;
   countTo($('#count'), res.length);
   countTo($('#resCount'), res.length);
   $('#countWord').textContent = res.length > 1 ? 'annonces' : 'annonce';
@@ -790,7 +730,6 @@ function pay(ctx) {
     </button>`).join('');
   pickOffer(ctx.selected || ctx.offers[0].key);
   $('#payErr').textContent = '';
-  $('#payDemo').hidden = PAY_LIVE;
   $('#payTel').closest('.phone').classList.remove('is-error');
   const saved = ctx.tel ? ctx.tel.replace(/(\d{2})(?=\d)/g, '$1 ') : store.get('mc_tel', '');
   if (saved && !$('#payTel').value) $('#payTel').value = saved;
@@ -837,7 +776,7 @@ async function waveFn(body) {
   if (!r.ok) throw Object.assign(new Error(d.error || 'server'), { code: d.error || 'server' });
   return d;
 }
-const PAY_ERR = { wave_unavailable: 'Wave ne répond pas pour le moment. Réessayez dans un instant.', saspay_unavailable: 'Le service de paiement ne répond pas pour le moment. Réessayez dans un instant.', busy: 'Trop de demandes en même temps : réessayez dans une minute.', expired: 'Le délai de paiement est dépassé.', failed: 'Le paiement n’a pas abouti.',
+const PAY_ERR = { not_configured: 'Le paiement est momentanément indisponible. Réessayez dans un instant ou contactez le service client.', wave_unavailable: 'Wave ne répond pas pour le moment. Réessayez dans un instant.', saspay_unavailable: 'Le service de paiement ne répond pas pour le moment. Réessayez dans un instant.', busy: 'Trop de demandes en même temps : réessayez dans une minute.', expired: 'Le délai de paiement est dépassé.', failed: 'Le paiement n’a pas abouti.',
   insufficient_funds: 'Solde Wave insuffisant.', 'insufficient-funds': 'Solde Wave insuffisant.', 'payer-mobile-mismatch': 'Payez avec le numéro Wave indiqué.', timeout: 'Paiement non confirmé pour l’instant.' };
 // Attend la confirmation (toutes les 3 s, jusqu'à 20 min) ; s'arrête si la fenêtre est fermée
 function waitPayment(payment, stillWaiting = () => true) {
@@ -1727,7 +1666,6 @@ function renderResa() {
         ${missingHtml(v)}${agreementHtml(m.agreement)}
         ${m.final_tenant ? '<p class="resa__wait"><i data-lucide="clock-3"></i> En attente de la confirmation de l’annonceur.</p>' : `${acceptBox()}<button class="btn btn--red" type="button" data-resa="final"${(v.missing || []).length ? ' disabled' : ''}><i data-lucide="key-round"></i> Je confirme la location</button>`}
         <button class="resa__cancel" type="button" data-resa="cancel">Annuler la réservation</button>`;
-      if (v.demo && !m.final_owner) html += '<button class="resa__demo" type="button" data-resa="demo_owner"><i data-lucide="flask-conical"></i> Démo : simuler la confirmation de l’annonceur</button>';
     } else {
       html += `<p class="resa__text">Vous êtes d’accord après la visite ? Chacun confirme son intention de réserver. Le logement est alors bloqué <strong>${RESA_HOURS} h</strong> pour finaliser.</p>
         <ul class="resa__steps">${step('Vous confirmez', m && m.intent_tenant)}${step('L’annonceur confirme', m && m.intent_owner)}</ul>
@@ -1735,7 +1673,6 @@ function renderResa() {
             : !v.demo && !v.me_verified
             ? `<p class="resa__note"><i data-lucide="shield-check"></i> ${v.me_id_status === 'pending' ? 'Votre identité est en cours de vérification : vous pourrez réserver dès sa validation.' : 'Pour réserver, vérifiez d’abord votre identité. C’est gratuit et vos documents restent privés.'}</p>${v.me_id_status === 'pending' ? '' : '<button class="btn btn--dark" type="button" data-goto-verif><i data-lucide="badge-check"></i> Vérifier mon identité</button>'}`
             : '<button class="btn btn--orange" type="button" data-resa="intent"><i data-lucide="handshake"></i> Je confirme mon intention de réserver</button>'}`;
-      if (v.demo && m && !m.intent_owner) html += '<button class="resa__demo" type="button" data-resa="demo_owner"><i data-lucide="flask-conical"></i> Démo : simuler la confirmation de l’annonceur</button>';
       if (v.expired && !a) html += '<p class="resa__note">La dernière réservation a expiré sans confirmation : l’annonce est de nouveau disponible.</p>';
     }
   }

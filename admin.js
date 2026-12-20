@@ -198,9 +198,47 @@ function counts() {
    VUES
    ========================================================== */
 const VIEWS = {};
-const TITLES = { avis: 'Avis des locataires', verifications: 'Vérifications', vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', stats: 'Statistiques', reglages: 'Réglages' };
+const TITLES = { equipe: 'Équipe', journal: 'Journal d’activité', avis: 'Avis des locataires', verifications: 'Vérifications', vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', stats: 'Statistiques', reglages: 'Réglages' };
 
 /* ---- Vue d’ensemble ---- */
+// Chiffre d'affaires : période affichée en tête de la vue d'ensemble
+const REV_P = [['today', 'Aujourd’hui'], ['d7', '7 jours'], ['d30', '30 jours'], ['month', 'Ce mois-ci'], ['all', 'Depuis le lancement']];
+let revPeriod = 'month';
+function revWindow(k) {
+  const now = Date.now(), sod = new Date(); sod.setHours(0, 0, 0, 0);
+  if (k === 'today') return { from: sod.getTime(), to: now, pf: sod.getTime() - DAY, pt: now - DAY, vs: 'par rapport à hier à la même heure' };
+  if (k === 'd7' || k === 'd30') { const n = k === 'd7' ? 7 : 30; return { from: now - n * DAY, to: now, pf: now - 2 * n * DAY, pt: now - n * DAY, vs: `par rapport aux ${n} jours précédents` }; }
+  if (k === 'month') { const m = new Date(sod); m.setDate(1); const pm = new Date(m); pm.setMonth(pm.getMonth() - 1); return { from: m.getTime(), to: now, pf: pm.getTime(), pt: pm.getTime() + (now - m.getTime()), vs: 'par rapport au mois dernier à la même date' }; }
+  return { from: 0, to: now };
+}
+function revHero() {
+  const w = revWindow(revPeriod);
+  const inW = (p, a, b) => p.at >= a && p.at < b;
+  const paid = DB.payments.filter(p => p.status === 'paid');
+  const cur = paid.filter(p => inW(p, w.from, w.to)), ca = cur.reduce((a, p) => a + p.amount, 0);
+  const prev = w.pf != null ? paid.filter(p => inW(p, w.pf, w.pt)).reduce((a, p) => a + p.amount, 0) : null;
+  const delta = prev ? Math.round((ca - prev) / prev * 100) : null;
+  const refunded = DB.payments.filter(p => p.status === 'refunded' && inW(p, w.from, w.to)).reduce((a, p) => a + p.amount, 0);
+  const total = paid.reduce((a, p) => a + p.amount, 0);
+  const pending = DB.payments.filter(p => p.status === 'pending');
+  const label = (REV_P.find(x => x[0] === revPeriod) || [])[1];
+  const trend = prev == null ? '' : prev === 0 ? (ca ? '<span class="rev__trend is-up"><i data-lucide="trending-up"></i>Premières ventes</span>' : '')
+    : `<span class="rev__trend ${delta >= 0 ? 'is-up' : 'is-down'}"><i data-lucide="${delta >= 0 ? 'trending-up' : 'trending-down'}"></i>${delta >= 0 ? '+' : ''}${delta} % ${w.vs}</span>`;
+  const stat = (v, l) => `<div><dt>${l}</dt><dd>${v}</dd></div>`;
+  return `<section class="rev" aria-labelledby="revTitle">
+    <header class="rev__head"><h2 id="revTitle"><i data-lucide="wallet"></i> Chiffre d’affaires</h2>
+      <div class="rev__tabs" role="tablist" aria-label="Période">${REV_P.map(([k, t]) => `<button type="button" role="tab" data-rp="${k}" aria-selected="${k === revPeriod}">${t}</button>`).join('')}</div></header>
+    <p class="rev__value"><span>${fmt(ca)}</span> <small>FCFA</small></p>
+    <p class="rev__sub">${esc(label)}${trend}</p>
+    <dl class="rev__stats">
+      ${stat(fmt(cur.length), cur.length > 1 ? 'ventes' : 'vente')}
+      ${stat(`${fmt(cur.length ? ca / cur.length : 0)} F`, 'panier moyen')}
+      ${stat(`${fmt(refunded)} F`, 'remboursé')}
+      ${stat(`${fmt(total)} F`, 'total depuis le lancement')}
+    </dl>
+    ${pending.length ? `<a class="rev__pending" href="#paiements"><i data-lucide="clock-3"></i>${pending.length} paiement${pending.length > 1 ? 's' : ''} en attente de confirmation · ${fmt(pending.reduce((a, p) => a + p.amount, 0))} F</a>` : ''}
+  </section>`;
+}
 VIEWS.vue = () => {
   const c = counts();
   const paid = DB.payments.filter(p => p.status === 'paid');
@@ -254,7 +292,7 @@ VIEWS.vue = () => {
     ...resas.filter(l => avail(l).until - NOW < 12 * 36e5).map(l => ({ at: NOW, ico: 'hourglass', tone: 'wait', text: `Réservation qui expire dans ${leftTxt(avail(l).until)}`, sub: l.title, go: `#annonces/${l.id}` })),
     ...DB.reports.filter(r => r.status === 'open').map(r => ({ at: r.at, ico: 'flag', tone: 'bad', text: `Signalement « ${r.reason} »`, sub: listing(r.listing)?.title, go: `#signalements` })),
     ...DB.users.filter(u => u.id_status === 'pending').map(u => ({ at: u.since, ico: 'id-card', tone: 'wait', text: 'Pièce d’identité à valider', sub: u.name, go: `#utilisateurs/${u.id}` })),
-    ...DB.payments.filter(p => p.status === 'pending').map(p => ({ at: p.at, ico: 'wallet', tone: 'wait', text: 'Paiement en attente de Wave', sub: `${fmt(p.amount)} FCFA · ${p.label || ''}`, go: '#paiements' })),
+    ...DB.payments.filter(p => p.status === 'pending').map(p => ({ at: p.at, ico: 'wallet', tone: 'wait', text: 'Paiement en attente de confirmation', sub: `${fmt(p.amount)} FCFA · ${p.label || ''}`, go: '#paiements' })),
   ].sort((a, b) => (b.tone === 'bad') - (a.tone === 'bad') || b.at - a.at);
 
   // Priorité du jour : la carte mise en avant en haut de page
@@ -275,25 +313,17 @@ VIEWS.vue = () => {
   return `
   <div class="ov">
     <div class="ov__main">
-      <section class="ov-hero" aria-labelledby="heroTitle">
-        <span class="chip2 chip2--white"><i data-lucide="${focus.icon}"></i>${focus.kicker}</span>
-        <h2 class="ov-hero__title" id="heroTitle">${focus.title}</h2>
-        <p class="ov-hero__meta">${esc(focus.meta)}</p>
-        <div class="ov-hero__acts">
-          <a class="btn btn--lime btn--sm" href="${focus.go}">${focus.cta} <i data-lucide="arrow-right"></i></a>
-          ${secondary.map(([h, t]) => `<a class="btn btn--glass btn--sm" href="${h}">${t}</a>`).join('')}
-        </div>
-      </section>
+      ${revHero()}
 
       <section class="kpis2" aria-label="Indicateurs clés">
-        ${kpi('wallet', fmt(rev30), 'FCFA', 'Revenus, 30 derniers jours', `${delta >= 0 ? '+' : ''}${delta} % / 7 j`, delta >= 0 ? '' : 'down')}
+        ${kpi('receipt', fmt(paid.filter(p => inRange(p, 30, 0)).length), '', 'Ventes, 30 jours', rev7 ? `${fmt(rev7)} F / 7 j` : '', delta >= 0 ? '' : 'down')}
         ${kpi('home', active, '', 'Annonces en ligne', resas.length ? `${resas.length} réservée${resas.length > 1 ? 's' : ''}` : '', 'mute')}
         ${kpi('user-round-check', signups30, '', 'Inscriptions, 30 jours', signups7 ? `+${signups7} / 7 j` : '')}
         ${kpi('key-round', unlocks30, '', 'Contacts débloqués, 30 jours', rentedMonth ? `${rentedMonth} loué${rentedMonth > 1 ? 's' : ''}` : '', 'mute')}
       </section>
 
       <section class="card card--chart">
-        <header class="card__head"><h2>Revenus par jour</h2><p class="muted">30 derniers jours · ${fmt(rev30)} FCFA</p></header>
+        <header class="card__head"><h2>Chiffre d’affaires par jour</h2><p class="muted">30 derniers jours · ${fmt(rev30)} FCFA</p></header>
         <div class="chart" id="chart">
           <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenus quotidiens des 30 derniers jours, maximum ${fmt(max)} FCFA">${grid}${bars}${xt}</svg>
           <div class="ch-tip" id="tip" hidden></div>
@@ -316,6 +346,15 @@ VIEWS.vue = () => {
     </div>
 
     <aside class="ov__side">
+      <section class="ov-hero ov-hero--side" aria-labelledby="heroTitle">
+        <span class="chip2 chip2--white"><i data-lucide="${focus.icon}"></i>${focus.kicker}</span>
+        <h2 class="ov-hero__title" id="heroTitle">${focus.title}</h2>
+        <p class="ov-hero__meta">${esc(focus.meta)}</p>
+        <div class="ov-hero__acts">
+          <a class="btn btn--lime btn--sm" href="${focus.go}">${focus.cta} <i data-lucide="arrow-right"></i></a>
+          ${secondary.map(([h, t]) => `<a class="btn btn--glass btn--sm" href="${h}">${t}</a>`).join('')}
+        </div>
+      </section>
       <section class="card">
         <header class="card__head"><h2>À traiter</h2>${todo.length ? `<span class="chip2 chip2--warn">${todo.length}</span>` : ''}</header>
         ${todo.length ? `<ul class="todo2">${todo.slice(0, 7).map(t => `<li><a href="${t.go}"><span class="todo2__ico todo2__ico--${t.tone}"><i data-lucide="${t.ico}"></i></span><span class="todo2__main"><strong>${esc(t.text)}</strong><small>${esc(t.sub || '')}</small></span><span class="todo2__at">${t.at > NOW + 36e5 ? `dans ${leftTxt(t.at)}` : ago(t.at).replace('il y a ', '')}</span></a></li>`).join('')}</ul>${todo.length > 7 ? `<p class="card__more muted">+ ${todo.length - 7} autre${todo.length - 7 > 1 ? 's' : ''}</p>` : ''}` : '<p class="empty-line muted"><i data-lucide="circle-check"></i> Tout est à jour.</p>'}
@@ -339,6 +378,7 @@ VIEWS.vue = () => {
   </div>`;
 };
 VIEWS.vue.after = () => {
+  $$('[data-rp]').forEach(b => b.addEventListener('click', () => { revPeriod = b.dataset.rp; render(); }));
   $$('[data-goto-tab]').forEach(a => a.addEventListener('click', () => { annFilter = a.dataset.gotoTab; }));
   $$('[data-ch-copy]').forEach(b => b.addEventListener('click', async () => {
     const p = channelQueue().find(x => x.id === b.dataset.chCopy); if (!p) return;
@@ -582,10 +622,10 @@ VIEWS.paiements = () => {
     <button class="btn btn--ghost btn--sm" type="button" id="csvPay"><i data-lucide="file"></i> Exporter (CSV)</button>
   </div>
   <section class="card card--flush">
-    <table class="tbl tbl--rows"><thead><tr><th>Date</th><th>Référence Wave</th><th>Client</th><th>Service</th><th class="num">Montant (FCFA)</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+    <table class="tbl tbl--rows"><thead><tr><th>Date</th><th>Référence</th><th>Client</th><th>Service</th><th class="num">Montant (FCFA)</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
     ${rows.slice(0, 80).map(p => `<tr>
       <td>${dFr(p.at)}<small class="block muted">${hFr(p.at)}</small></td>
-      <td class="mono">${p.id}${p.demo ? '<small class="block muted">paiement simulé</small>' : ''}</td>
+      <td class="mono">${p.id}</td>
       <td>${esc(user(p.user).name)}<small class="block muted">${tel(user(p.user).tel)}</small></td>
       <td>${p.label}${p.listing ? `<small class="block muted">${esc(listing(p.listing)?.title || '')}</small>` : ''}</td>
       <td class="num">${fmt(p.amount)}</td>
@@ -821,13 +861,8 @@ VIEWS.reglages = () => {
     </section>
     <section class="card">
       <header class="card__head"><h2>Équipe</h2><p class="muted">${DB.admins.length} administrateur${DB.admins.length > 1 ? 's' : ''}</p></header>
-      <ul class="mini">${DB.admins.map(a => `<li><span>${esc(a.name)}<small class="block muted">${esc(a.email)}${a.email === DB.me ? ' · vous' : ''}</small></span>${a.email === DB.me ? '' : `<button class="btn btn--ghost btn--xs" type="button" data-rm-admin="${esc(a.email)}">Retirer</button>`}</li>`).join('')}</ul>
-      <div class="form-grid form-grid--1 team-add">
-        <label class="field"><span>Ajouter : e-mail</span><input id="admEmail" type="email" placeholder="prenom@cohabitt.ci"></label>
-        <label class="field"><span>Nom affiché</span><input id="admName" placeholder="Prénom N."></label>
-        <button class="btn btn--ghost btn--sm" type="button" id="admAdd"><i data-lucide="user-round-plus"></i> Ajouter à l’équipe</button>
-        <small class="muted">La personne doit aussi avoir un compte de connexion : Supabase → Authentication → Users → Add user, avec la même adresse.</small>
-      </div>
+      <p class="muted">Ajoutez ou retirez des administrateurs dans la section Équipe.</p>
+      <a class="btn btn--ghost btn--sm" href="#equipe"><i data-lucide="users"></i> Gérer l’équipe</a>
     </section>
     <section class="card">
       <header class="card__head"><h2>État des services</h2><p class="muted">Ce qui est branché en production</p></header>
@@ -835,7 +870,7 @@ VIEWS.reglages = () => {
     </section>
     <section class="card">
       <header class="card__head"><h2>Base de données</h2><p class="muted">Supabase · projet cohabitt</p></header>
-      <p class="muted">Annonces, utilisateurs, paiements, signalements, réglages et journal viennent de la base. Les paiements restent simulés tant que la clé Wave n’est pas configurée.</p>
+      <p class="muted">Annonces, utilisateurs, paiements, signalements, réglages et journal viennent de la base. Les paiements sont encaissés par SasPay et crédités après vérification.</p>
       <button class="btn btn--ghost btn--sm" type="button" id="resetDemo"><i data-lucide="rotate-ccw"></i> Recharger les données</button>
     </section>
     <div class="save-bar"><button class="btn btn--dark" type="submit"><i data-lucide="save"></i> Enregistrer les réglages</button></div>
@@ -857,15 +892,6 @@ VIEWS.reglages.after = () => {
     await load(); render(); toast('Réglages enregistrés : appliqués sur le site et aux nouveaux paiements');
   });
   $('#resetDemo').addEventListener('click', async () => { await load(); render(); toast('Données rechargées'); });
-  // Équipe
-  $('#admAdd').addEventListener('click', async () => {
-    try { await adminRpc('admin_set_admin', { p_email: $('#admEmail').value, p_name: $('#admName').value, p_add: true }); }
-    catch (e) { return toast({ bad_email: 'Adresse e-mail invalide', bad_name: 'Indiquez le nom affiché' }[e.message] || 'Ajout impossible', 'circle-alert'); }
-    await load(); render(); toast('Administrateur ajouté');
-  });
-  $$('[data-rm-admin]').forEach(b => b.addEventListener('click', () => confirmBox({ title: 'Retirer de l’équipe', danger: true, ok: 'Retirer',
-    body: `<p>${esc(b.dataset.rmAdmin)} n’aura plus accès au centre de contrôle (déconnexion sous 4 minutes).</p>`,
-    onOk: () => window.act('admin_set_admin', { p_email: b.dataset.rmAdmin, p_add: false }, 'Administrateur retiré') })));
   // État des services (les fonctions serveur indiquent seulement si elles sont configurées, jamais les clés)
   const fn = n => fetch(`${SB_URL}/functions/v1/${n}`, { headers: { apikey: SB_KEY } }).then(r => r.json()).catch(() => null);
   Promise.all([fn('send-otp'), fn('wave-checkout'), fn('saspay')]).then(([otp, wave, sp]) => {
@@ -873,14 +899,71 @@ VIEWS.reglages.after = () => {
     const mode = otp && otp.mode;
     $('#services').innerHTML = [
       row(['meta', 'bridge', 'screen', 'demo'].includes(mode), 'Code de confirmation (6 chiffres)', mode === 'meta' ? 'Envoyé par WhatsApp (API officielle Meta)' : mode === 'bridge' ? 'Envoyé par WhatsApp (pont auto-hébergé)' : mode === 'screen' || mode === 'demo' ? 'Généré par Supabase, affiché à l’écran' : 'Désactivé'),
-      row(sp && sp.live, 'Paiement SasPay (Mobile Money)', sp && sp.live ? (sp.test ? 'Clé de test : paiements fictifs SasPay' : 'Vrais paiements') : 'Clé SASPAY_API_KEY absente : voir PAIEMENT-SASPAY.md', sp && sp.test),
+      row(sp && sp.live, 'Paiement Wave via SasPay', sp && sp.live ? (sp.test ? 'Clé de test : paiements fictifs SasPay' : 'Vrais paiements') : 'Clé SASPAY_API_KEY absente : voir PAIEMENT-SASPAY.md', sp && sp.test),
       row(sp && sp.webhook, 'Confirmations SasPay (webhook)', sp && sp.webhook ? 'Secret configuré' : 'Secret SASPAY_WEBHOOK_SECRET absent', false),
-      row(wave && wave.live, 'Paiement Wave', wave && wave.live ? 'Vrais paiements' : wave && wave.demo ? 'Paiements simulés : voir PAIEMENT-WAVE.md' : 'Paiements désactivés', wave && wave.demo),
-      row(wave && wave.webhook, 'Confirmations Wave (webhook)', wave && wave.webhook ? 'Secret configuré' : 'Secret WAVE_WEBHOOK_SECRET absent', false),
+      row(!(wave && wave.demo), 'Protection contre les paiements simulés', wave && wave.demo ? 'Paiements simulés ACTIVÉS (PAYMENT_DEMO=on) : à retirer' : 'Seuls les vrais paiements créditent les comptes'),
       row(true, 'Base de données et connexion', 'Supabase · Paris'),
     ].join('');
     icons();
   });
+};
+
+/* ---- Équipe : administrateurs du centre de contrôle ---- */
+async function teamCall(body) {
+  const s = await COLOC_AUTH.refresh(false);
+  if (!s) { location.replace('connexion-admin.html?expired=1'); return { error: 'session' }; }
+  try {
+    const r = await fetch(`${SB_URL}/functions/v1/admin-team`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return await r.json().catch(() => ({ error: 'server' }));
+  } catch { return { error: 'network' }; }
+}
+const TEAM_ERR = { bad_email: 'Adresse e-mail invalide.', bad_name: 'Indiquez le nom affiché (2 caractères au moins).', weak_password: 'Mot de passe temporaire : 10 caractères au moins, avec chiffres et lettres.',
+  create_failed: 'Création de l’accès impossible. Réessayez.', self: 'Vous ne pouvez pas vous retirer vous-même.', last: 'Impossible de retirer le dernier administrateur.', forbidden: 'Compte non administrateur.', not_found: 'Administrateur introuvable.' };
+VIEWS.equipe = () => `
+  <div class="cc-grid cc-grid--team">
+    <section class="card">
+      <header class="card__head"><h2>Administrateurs</h2><p class="muted">${DB.admins.length} personne${DB.admins.length > 1 ? 's' : ''} avec accès au centre de contrôle</p></header>
+      <ul class="team">${DB.admins.map(a => `<li><span class="team__av">${esc((a.name || a.email).split(/\s+/).map(x => x.charAt(0)).join('').slice(0, 2).toUpperCase())}</span>
+        <span class="team__main"><strong>${esc(a.name)}${a.email === DB.me ? ' <em class="chip2 chip2--mute">vous</em>' : ''}</strong><small>${esc(a.email)} · depuis le ${dFr(a.since, { day: 'numeric', month: 'long', year: 'numeric' })}</small></span>
+        ${a.email === DB.me || DB.admins.length < 2 ? '' : `<button class="btn btn--ghost btn--xs" type="button" data-rm-admin="${esc(a.email)}"><i data-lucide="user-round-minus"></i> Retirer</button>`}</li>`).join('')}</ul>
+    </section>
+    <section class="card">
+      <header class="card__head"><h2>Ajouter un administrateur</h2><p class="muted">Crée son accès de connexion en une fois</p></header>
+      <form class="form-grid form-grid--1" id="teamForm" novalidate>
+        <label class="field"><span>Nom affiché</span><input name="name" maxlength="40" placeholder="Prénom Nom" autocomplete="off"></label>
+        <label class="field"><span>Adresse e-mail</span><input name="email" type="email" placeholder="prenom@cohabitt.ci" autocomplete="off"></label>
+        <label class="field"><span>Mot de passe temporaire</span><input name="password" type="text" minlength="10" placeholder="10 caractères au moins" autocomplete="new-password"><small class="muted">Transmettez-le en main propre. La personne le change avec « Mot de passe oublié » sur la page de connexion.</small></label>
+        <p class="form-msg is-error" id="teamErr" role="alert"></p>
+        <button class="btn btn--dark" type="submit"><i data-lucide="user-round-plus"></i> Ajouter à l’équipe</button>
+      </form>
+    </section>
+  </div>`;
+VIEWS.equipe.after = () => {
+  $('#teamForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.currentTarget, btn = $('button[type=submit]', f);
+    btn.disabled = true; $('#teamErr').textContent = '';
+    const r = await teamCall({ action: 'add', name: f.name.value, email: f.email.value, password: f.password.value });
+    btn.disabled = false;
+    if (!r.ok) { $('#teamErr').textContent = TEAM_ERR[r.error] || 'Ajout impossible. Réessayez.'; return; }
+    await load(); render(); toast(r.created ? 'Administrateur ajouté : il peut se connecter avec son mot de passe temporaire' : 'Accès existant : rôle d’administrateur ajouté');
+  });
+  $$('[data-rm-admin]').forEach(b => b.addEventListener('click', () => confirmBox({ title: 'Retirer de l’équipe', danger: true, ok: 'Retirer',
+    body: `<p><strong>${esc(b.dataset.rmAdmin)}</strong> n’aura plus accès au centre de contrôle et son accès de connexion sera supprimé.</p>`,
+    onOk: async () => { const r = await teamCall({ action: 'remove', email: b.dataset.rmAdmin }); if (!r.ok) return toast(TEAM_ERR[r.error] || 'Retrait impossible', 'circle-alert'); await load(); render(); toast('Administrateur retiré'); } })));
+};
+
+/* ---- Journal d'activité : toutes les actions de l'équipe ---- */
+VIEWS.journal = () => `
+  <div class="toolbar"><p class="toolbar__sum"><strong>${DB.log.length}</strong> action${DB.log.length > 1 ? 's' : ''} récente${DB.log.length > 1 ? 's' : ''} de l’équipe</p>
+    <button class="btn btn--ghost btn--sm" type="button" id="csvLog"><i data-lucide="file"></i> Exporter (CSV)</button></div>
+  <section class="card card--flush">
+    ${DB.log.length ? `<table class="tbl tbl--rows"><thead><tr><th>Date</th><th>Action</th><th>Administrateur</th></tr></thead><tbody>
+      ${DB.log.map(l => `<tr><td>${dFr(l.at)}<small class="block muted">${hFr(l.at)}</small></td><td>${esc(l.text)}</td><td class="muted">${esc(l.email || '')}</td></tr>`).join('')}
+    </tbody></table>` : '<p class="empty-line muted">Les actions de l’équipe (masquages, remboursements, réglages, ajouts d’administrateurs…) s’afficheront ici.</p>'}
+  </section>`;
+VIEWS.journal.after = () => {
+  $('#csvLog').addEventListener('click', () => csv('journal', ['Date', 'Action', 'Administrateur'], DB.log.map(l => [dIso(l.at), l.text, l.email || ''])));
 };
 
 /* ---------- Router ---------- */

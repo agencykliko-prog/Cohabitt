@@ -542,3 +542,43 @@ body.admin { background: #F2F1EA; }
   .cc-panel { border-radius: 0; }
 }
 @media (max-width: 860px) { .cc-top { flex-wrap: nowrap; align-items: flex-start; } .cc-top__text { min-width: 0; } .cc-top__right { flex: none; padding-top: .2rem; } }
+
+/* ---------- Chiffre d'affaires (en tête de la vue d'ensemble) ---------- */
+.rev { position: relative; overflow: hidden; display: grid; gap: .35rem; padding: 1.5rem 1.6rem 1.35rem; border-radius: 26px; color: #F4F7E6;
+  background: radial-gradient(120% 160% at 100% 0%, rgba(169, 198, 50, .38) 0%, rgba(169, 198, 50, 0) 55%), linear-gradient(140deg, #1D2E1B 0%, #2B4228 100%); }
+.rev__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .35rem; }
+.rev__head h2 { display: inline-flex; align-items: center; gap: .5rem; margin: 0; font-size: .9375rem; font-weight: 650; color: #DCE5B5; }
+.rev__head h2 svg { width: 18px; height: 18px; }
+.rev__tabs { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border-radius: 999px; background: rgba(255, 255, 255, .08); }
+.rev__tabs button { border: 0; background: none; color: #DCE5B5; font: inherit; font-size: .8125rem; font-weight: 600; padding: .4rem .75rem; border-radius: 999px; cursor: pointer; }
+.rev__tabs button:hover { color: #fff; }
+.rev__tabs button[aria-selected="true"] { background: var(--lime); color: var(--forest); }
+.rev__value { margin: .2rem 0 0; display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+.rev__value span { font-size: clamp(2.6rem, 1.6rem + 3.6vw, 4.25rem); font-weight: 750; letter-spacing: -0.05em; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+.rev__value small { font-size: 1.05rem; font-weight: 650; color: #C9DD6E; }
+.rev__sub { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; font-size: .875rem; color: #DCE5B5; }
+.rev__trend { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 999px; font-weight: 650; font-size: .8125rem; }
+.rev__trend svg { width: 15px; height: 15px; }
+.rev__trend.is-up { background: rgba(169, 198, 50, .22); color: #E3F09F; }
+.rev__trend.is-down { background: rgba(255, 140, 110, .18); color: #FFC2B0; }
+.rev__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 1.1rem 0 0; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, .12); }
+.rev__stats div { min-width: 0; }
+.rev__stats dt { order: 2; font-size: .75rem; color: #BFCB98; }
+.rev__stats dd { margin: 0 0 .1rem; font-size: 1.15rem; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+.rev__stats div { display: flex; flex-direction: column-reverse; }
+.rev__pending { justify-self: start; display: inline-flex; align-items: center; gap: .4rem; margin-top: .9rem; padding: .45rem .8rem; border-radius: 999px; background: rgba(229, 198, 131, .2); color: #F3E5C7; font-size: .8125rem; font-weight: 600; text-decoration: none; }
+.rev__pending svg { width: 15px; height: 15px; }
+.ov-hero--side { padding: 1.2rem 1.25rem; border-radius: 22px; }
+.ov-hero--side .ov-hero__title { font-size: 1.2rem; }
+@media (max-width: 700px) { .rev { padding: 1.2rem 1.1rem; border-radius: 22px; } .rev__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Équipe ---------- */
+.cc-grid--team { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 1000px) { .cc-grid--team { grid-template-columns: 1fr; } }
+.team { list-style: none; margin: 0; padding: 0; display: grid; }
+.team li { display: flex; align-items: center; gap: .8rem; padding: .8rem 0; border-top: 1px solid var(--line); }
+.team li:first-child { border-top: 0; }
+.team__av { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #E9F0CF; color: var(--forest); font-weight: 800; font-size: .875rem; }
+.team__main { flex: 1; min-width: 0; display: grid; }
+.team__main small { color: var(--forest-70); font-size: .8125rem; overflow-wrap: anywhere; }
+.team__main em { font-style: normal; margin-left: .35rem; vertical-align: middle; }

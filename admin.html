@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://api.fontshare.com">
   <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=128">
-  <link rel="stylesheet" href="admin.css?v=30">
+  <link rel="stylesheet" href="admin.css?v=31">
   <script src="admin-auth.js?v=30"></script>
   <script>document.documentElement.classList.add('auth-check'); var COLOC_SESSION = COLOC_AUTH.guard(); if (COLOC_SESSION) document.documentElement.classList.remove('auth-check');</script>
 </head>
@@ -33,6 +33,8 @@
       <a href="#signalements" data-view="signalements"><i data-lucide="flag"></i><span>Signalements</span><em data-count="signalements"></em></a>
       <a href="#avis" data-view="avis"><i data-lucide="star"></i><span>Avis</span><em data-count="avis"></em></a>
       <a href="#stats" data-view="stats"><i data-lucide="map-pin"></i><span>Statistiques</span></a>
+      <a href="#equipe" data-view="equipe"><i data-lucide="users-round"></i><span>Équipe</span></a>
+      <a href="#journal" data-view="journal"><i data-lucide="history"></i><span>Journal</span></a>
       <a href="#reglages" data-view="reglages"><i data-lucide="settings-2"></i><span>Réglages</span></a>
     </nav>
     <div class="cc-side__foot">
@@ -51,7 +53,6 @@
         <p class="cc-top__sub" id="sub" hidden></p>
       </div>
       <div class="cc-top__right">
-        <span class="cc-demo" title="Annonces, utilisateurs et paiements viennent de la base Supabase. Les paiements Wave sont encore simulés."><i data-lucide="flask-conical"></i> Paiements simulés</span>
         <a href="index.html" class="btn btn--ghost btn--sm cc-top__site" target="_blank" rel="noopener"><i data-lucide="external-link"></i><span>Voir le site</span></a>
         <button type="button" class="btn btn--ghost btn--sm cc-top__out" data-logout aria-label="Se déconnecter"><i data-lucide="log-out"></i><span>Déconnexion</span></button>
       </div>
@@ -89,7 +90,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/icons.js?v=6"></script>
-<script src="admin.js?v=50"></script>
+<script src="assets/icons.js?v=7"></script>
+<script src="admin.js?v=51"></script>
 </body>
 </html>
