@@ -2161,3 +2161,6 @@ html.has-gsap { scroll-behavior: auto; }
 .su-house svg { overflow: visible; }
 .burst { position: fixed; inset: 0; z-index: 400; pointer-events: none; overflow: hidden; }
 .burst i { position: absolute; left: -4px; top: -4px; width: 9px; height: 9px; border-radius: 2px; }
+
+/* Entrée des fenêtres animée par variables CSS (GSAP ne touche pas directement au <dialog>) */
+.has-gsap dialog { translate: var(--gx, 0) var(--gy, 0); scale: var(--gs, 1); rotate: var(--gr, 0deg); }

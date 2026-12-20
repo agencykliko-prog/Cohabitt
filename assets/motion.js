@@ -92,13 +92,14 @@
   };
 
   /* ---------- Fenêtres : entrée qui « pose » la carte, contenu en cascade ---------- */
-  const inner = d => d.querySelector('.modal__inner, .sheet__inner, .drawer__inner') || d;
+  const VARS = ['--gx', '--gy', '--gs', '--gr', 'opacity'];
+  const reset = d => VARS.forEach(v => d.style.removeProperty(v));
   M.dialogIn = d => {
     if (d.classList.contains('signup')) return signupIn(d);
     const isDrawer = d.classList.contains('drawer');
     g.killTweensOf(d);
-    if (isDrawer) g.fromTo(d, { x: '100%' }, { x: '0%', duration: .55, ease: 'power4.out', clearProps: 'transform' });
-    else g.fromTo(d, { opacity: 0, y: 46, scale: .95 }, { opacity: 1, y: 0, scale: 1, duration: .55, ease: 'back.out(1.5)', clearProps: 'transform,opacity' });
+    if (isDrawer) g.fromTo(d, { '--gx': '100%' }, { '--gx': '0%', duration: .55, ease: 'power4.out', onComplete: () => reset(d) });
+    else g.fromTo(d, { opacity: 0, '--gy': '46px', '--gs': .95 }, { opacity: 1, '--gy': '0px', '--gs': 1, duration: .55, ease: 'back.out(1.5)', onComplete: () => reset(d) });
     const body = d.querySelector('.modal__body, .sheet__body, .drawer__body, .otp__boxes');
     const kids = body ? [...body.children].filter(visible).slice(0, 8) : [];
     if (kids.length) g.from(kids, { opacity: 0, y: 14, duration: .45, delay: .12, stagger: .045, clearProps: 'transform,opacity' });
@@ -114,7 +115,8 @@
   function signupIn(d) {
     const house = d.querySelector('.su-house');
     const tl = g.timeline();
-    tl.fromTo(d, { opacity: 0, y: 60, scale: .9, rotation: -1.5 }, { opacity: 1, y: 0, scale: 1, rotation: 0, duration: .7, ease: 'back.out(1.6)', clearProps: 'transform,opacity' });
+    g.killTweensOf(d);
+    tl.fromTo(d, { opacity: 0, '--gy': '60px', '--gs': .9, '--gr': '-1.5deg' }, { opacity: 1, '--gy': '0px', '--gs': 1, '--gr': '0deg', duration: .7, ease: 'back.out(1.6)', onComplete: () => reset(d) });
     if (house) {
       const [body, roof, door, win, spark] = ['.h-body', '.h-roof', '.h-door', '.h-win', '.h-spark'].map(s => house.querySelector(s));
       tl.fromTo(body, { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: .4, ease: 'back.out(2)' }, .15)
