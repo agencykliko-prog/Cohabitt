@@ -1882,7 +1882,7 @@ function renderAccountBtn() {
   $('#signupBtn').hidden = !!acc;
   if (acc) $('#accountInitial').textContent = acc.prenom.charAt(0).toUpperCase();
   $('#menuSignup strong').textContent = acc ? 'Mon compte' : 'Inscription gratuite';
-  $('#menuSignup small').textContent = acc ? `${acc.prenom} · annonces, crédits, contacts` : 'Numéro + e-mail, sans mot de passe';
+  $('#menuSignup small').textContent = acc ? `${acc.prenom} · annonces, crédits, contacts` : 'Nom, numéro et e-mail, sans mot de passe';
 }
 function openAccount() {
   if (document.body.classList.contains('menu-open')) setMenu(false);
@@ -1913,7 +1913,7 @@ function openSignup(o = {}) {
   $('#suReason').textContent = o.reason || '';
   icons();
   suDlg.showModal();
-  setTimeout(() => (suForm.suTel.value ? suForm.suEmail : suForm.suTel).focus(), 60);
+  setTimeout(() => (suMode === 'new' ? suForm.suNom : suForm.suTel.value ? suForm.suEmail : suForm.suTel).focus(), 60);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-signup]');
@@ -1921,7 +1921,7 @@ document.addEventListener('click', e => {
   e.preventDefault();
   if (account()) openAccount(); else openSignup();
 });
-$('#suSwitch').addEventListener('click', () => { suSet(suMode === 'new' ? 'login' : 'new'); suForm.suTel.focus(); });
+$('#suSwitch').addEventListener('click', () => { suSet(suMode === 'new' ? 'login' : 'new'); (suMode === 'new' ? suForm.suNom : suForm.suTel).focus(); });
 suDlg.addEventListener('click', e => { if (e.target === suDlg) suDlg.close(); });
 suForm.suTel.addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 10); e.target.value = d.replace(/(\d{2})(?=\d)/g, '$1 '); });
 // Prénom d'affichage déduit de l'e-mail (aicha.kone@… → Aicha), modifiable plus tard
@@ -1947,9 +1947,11 @@ suForm.addEventListener('submit', async e => {
   if (suBusy) return;
   const tel = digits(suForm.suTel.value);
   const email = suForm.suEmail.value.trim().toLowerCase();
+  const nom = suForm.suNom.value.trim().replace(/\s+/g, ' ');
   const err = (msg, el) => { $('#suErr').textContent = msg; if (el) { (el.closest('.phone') || el).classList.add('is-invalid'); el.focus(); } };
   $$('.is-invalid', suForm).forEach(x => x.classList.remove('is-invalid'));
   $('#suErr').textContent = '';
+  if (suMode === 'new' && nom.length < 2) return err('Indiquez votre nom.', suForm.suNom);
   if (tel.length !== 10) return err('Entrez votre numéro WhatsApp à 10 chiffres.', suForm.suTel);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('Entrez une adresse e-mail valide.', suForm.suEmail);
   const mode = suMode === 'new' ? 'new' : 'login';
@@ -1958,18 +1960,18 @@ suForm.addEventListener('submit', async e => {
   suBusy = false; $('#suOk').disabled = false;
   if (!data.ok) {
     if (data.error === 'exists') { suSet('login'); return err(SU_ERR.exists); }
-    if (data.error === 'no_account') { suSet('new'); return err(SU_ERR.no_account); }
+    if (data.error === 'no_account') { suSet('new'); return err(SU_ERR.no_account, suForm.suNom); }
     const field = ['email_mismatch', 'email_taken', 'bad_email'].includes(data.error) ? suForm.suEmail : data.error === 'bad_tel' ? suForm.suTel : null;
     return err(SU_ERR[data.error] || 'Connexion impossible. Vérifiez votre réseau puis réessayez.', field);
   }
   const finish = async () => {
     let acc;
-    try { acc = await signIn(tel, mode === 'new' ? prenomFromEmail(email) : null, mode === 'new' ? 'cherche' : null, email); }
+    try { acc = await signIn(tel, mode === 'new' ? (nom || prenomFromEmail(email)) : null, mode === 'new' ? 'cherche' : null, email); }
     catch (e2) { suDlg.showModal(); return err(String(e2.message || '').includes('email_taken') ? SU_ERR.email_taken : sbError(e2), suForm.suEmail); }
     if (!acc) { suDlg.showModal(); suSet('new'); return err(SU_ERR.no_account); }
     store.set('mc_tel', suForm.suTel.value);
     suDlg.close();
-    toast(mode === 'new' ? 'Bienvenue ! Votre compte gratuit est créé.' : `Bon retour ${acc.prenom} !`, 'user-round-check');
+    toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! Votre compte gratuit est créé.` : `Bon retour ${acc.prenom} !`, 'user-round-check');
     const t = suThen; suThen = null; if (t) t();
   };
   suDlg.close();

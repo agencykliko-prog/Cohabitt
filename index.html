@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp?v=2" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=6" as="script">
-  <link rel="preload" href="script.js?v=85" as="script">
+  <link rel="preload" href="script.js?v=86" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
@@ -84,7 +84,7 @@
       </a>
       <a href="#inscription" class="menu__card" data-signup id="menuSignup">
         <i data-lucide="user-round"></i>
-        <span><strong>Inscription gratuite</strong><small>Numéro + e-mail, sans mot de passe</small></span>
+        <span><strong>Inscription gratuite</strong><small>Nom, numéro et e-mail, sans mot de passe</small></span>
         <i data-lucide="arrow-up-right"></i>
       </a>
       <div class="menu__foot">
@@ -720,6 +720,10 @@
     <div class="modal__body su-body">
       <p class="su-reason" id="suReason" hidden></p>
       <p class="su-lead" id="suLead">Gratuit et sans mot de passe : un code de confirmation à 6 chiffres s’affiche à l’écran.</p>
+      <label class="field su-new">
+        <span>Nom</span>
+        <input name="suNom" maxlength="40" autocomplete="name" autocapitalize="words" placeholder="Aïcha Koné">
+      </label>
       <label class="field">
         <span>Numéro WhatsApp</span>
         <div class="phone"><span class="phone__prefix">+225</span><input name="suTel" type="tel" inputmode="numeric" placeholder="07 00 00 00 00" autocomplete="tel-national"></div>
@@ -882,6 +886,6 @@
 </svg>
 
 <script src="assets/icons.js?v=6" defer></script>
-<script src="script.js?v=85" defer></script>
+<script src="script.js?v=86" defer></script>
 </body>
 </html>
