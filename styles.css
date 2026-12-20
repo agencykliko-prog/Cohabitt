@@ -2145,3 +2145,4 @@ body:not(.admin) .foot .btn { border-color: rgba(31, 61, 43, .25); }
 .install-steps li > span { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--lime); color: var(--forest); font-weight: 700; font-size: .875rem; }
 .install-steps p { margin: .2rem 0 0; font-size: .9688rem; line-height: 1.5; color: var(--forest); }
 .install-steps svg { width: 17px; height: 17px; vertical-align: -3px; }
+.otp__boxes input { text-transform: uppercase; }

@@ -1,7 +1,9 @@
 // Cohabitt — envoi du code de vérification WhatsApp (Supabase Edge Function « send-otp »)
 //
-// Le code est généré ici, seule son empreinte est enregistrée (table otp_codes),
-// puis il est envoyé par WhatsApp. La vérification se fait dans la base (fonction otp_check).
+// Le code (6 caractères alphanumériques, valable 5 minutes) est généré ici, côté serveur.
+// La base n'en garde qu'une empreinte HMAC-SHA256 salée (fonction otp_issue), liée à l'identifiant
+// de l'inscription en cours (flow), renvoyé au site. Vérification dans la base (otp_check) :
+// 3 essais au plus, puis code invalidé ; code supprimé dès qu'il est validé (usage unique).
 //
 // Fournisseur d'envoi, choisi automatiquement selon les secrets définis
 // (Supabase → Edge Functions → Secrets) :
@@ -10,7 +12,7 @@
 //        WHATSAPP_LANG (défaut fr)
 //   B. Pont WhatsApp auto-hébergé (dossier whatsapp-bridge/) :
 //        WA_BRIDGE_URL, WA_BRIDGE_SECRET
-//   Aucun des deux (cas actuel) : le code à 6 chiffres est généré ici et renvoyé au site,
+//   Aucun des deux (cas actuel) : le code (6 caractères) est généré ici et renvoyé au site,
 //        qui l'affiche à l'écran pour que la personne le saisisse. Pour l'interdire : OTP_DEMO=off
 //
 // Inscription / connexion : le site envoie aussi l'e-mail et le mode (« new » ou « login »).
@@ -30,16 +32,14 @@ const json = (body: unknown, status = 200) =>
 const RESEND_S = 60;        // délai entre deux envois pour un même numéro
 const PER_TEL_HOUR = 5;     // envois max par numéro et par heure
 const PER_IP_HOUR = 15;     // envois max par adresse IP et par heure
-const CODE_MINUTES = 10;    // validité du code
+const CODE_MINUTES = 5;     // validité du code
 
-async function sha256(text: string) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
-function randomCode() {
-  const n = new Uint32Array(1);
-  crypto.getRandomValues(n);
-  return String(100000 + (n[0] % 900000));
+// Alphabet sans caractères ambigus (pas de 0/O, 1/I) : 32 symboles, tirage uniforme
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function randomCode(len = 6) {
+  const b = new Uint8Array(len);
+  crypto.getRandomValues(b);
+  return [...b].map(x => ALPHABET[x & 31]).join('');
 }
 
 function provider() {
@@ -130,20 +130,23 @@ Deno.serve(async (req) => {
   }
 
   const fresh = !row || now - Date.parse(row.window_start) >= 3600e3;
+  // Compteurs d'envoi, puis empreinte du code (HMAC salé, côté base) liée à une nouvelle inscription
   await db.from('otp_codes').upsert({
     tel,
-    code_hash: await sha256(`${tel}:${code}`),
-    expires_at: new Date(now + CODE_MINUTES * 60e3).toISOString(),
+    code_hash: '',
+    expires_at: new Date(now).toISOString(),
     attempts: 0,
     sent_count: fresh ? 1 : row.sent_count + 1,
     window_start: fresh ? new Date(now).toISOString() : row.window_start,
     last_sent_at: new Date(now).toISOString(),
   });
+  const { data: flowId, error: issueErr } = await db.rpc('otp_issue', { p_tel: tel, p_code: code, p_minutes: CODE_MINUTES });
+  if (issueErr || !flowId) { console.error('enregistrement du code impossible', issueErr?.message); return json({ error: 'server' }, 500); }
   await db.from('otp_ips').upsert({
     ip,
     window_start: ipFresh ? new Date(now).toISOString() : ipRow.window_start,
     sent_count: ipFresh ? 1 : ipRow.sent_count + 1,
   });
 
-  return json({ ok: true, retry_in: RESEND_S, minutes: CODE_MINUTES, ...(mode === 'screen' ? { screen: true, demo: true, code } : {}) });
+  return json({ ok: true, flow: flowId, retry_in: RESEND_S, minutes: CODE_MINUTES, ...(mode === 'screen' ? { screen: true, demo: true, code } : {}) });
 });

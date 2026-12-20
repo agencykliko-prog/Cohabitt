@@ -1487,7 +1487,7 @@ repForm.addEventListener('submit', async e => {
   } finally { btn.disabled = false; }
 });
 
-/* ---------- Vérification du numéro WhatsApp (code à 6 chiffres) ---------- */
+/* ---------- Code de confirmation (6 caractères, valable 5 minutes, 3 essais, usage unique) ---------- */
 // À brancher : envoi réel via l'API WhatsApp Business, côté serveur (le code ne doit jamais être généré dans le navigateur).
 // Le code est généré et envoyé par le serveur (fonction Supabase « send-otp ») ; il n'apparaît à l'écran
 // qu'en mode démonstration, tant qu'aucun fournisseur WhatsApp n'est configuré côté serveur.
@@ -1495,7 +1495,7 @@ const otpDlg = $('#otp');
 const boxes = $$('#otpBoxes input');
 const isVerified = tel => { const s = session(); return !!(s && s.tel === tel && s.token); };
 let otp = null, otpDone = null, otpBack = null, otpTimerId = null;
-// Demande un code au serveur (Supabase génère les 6 chiffres) ; extra = { email, mode: 'new' | 'login' }
+// Demande un code au serveur (Supabase génère les 6 caractères) ; extra = { email, mode: 'new' | 'login' }
 async function requestCode(tel, extra = {}) {
   try {
     const r = await fetch(`${SB_URL}/functions/v1/send-otp`, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ tel, ...extra }) });
@@ -1506,7 +1506,7 @@ function showCode(data) {
   const onScreen = !!(data && data.ok && data.code);
   $('#otpDemoCode').textContent = onScreen ? data.code : '';
   $('#otpDemo').hidden = !onScreen;
-  $('#otpLeadText').textContent = onScreen ? 'Code de confirmation généré pour le' : 'Nous avons envoyé un code à 6 chiffres sur WhatsApp au';
+  $('#otpLeadText').textContent = onScreen ? 'Code de confirmation généré pour le' : 'Nous avons envoyé un code de 6 caractères sur WhatsApp au';
 }
 async function sendCode(tel, extra = {}, pre = null) {
   otp = { tel, extra, resendAt: Date.now() + 60000 };
@@ -1516,7 +1516,7 @@ async function sendCode(tel, extra = {}, pre = null) {
   const data = pre || await requestCode(tel, extra);
   if (!otp || otp.tel !== tel) return;
   if (data.retry_in) { otp.resendAt = Date.now() + data.retry_in * 1000; tickResend(); }
-  if (data.ok) { showCode(data); return; }
+  if (data.ok) { otp.flow = data.flow || null; showCode(data); return; }   // flow : identifiant de cette demande, exigé à la vérification
   otp.resendAt = data.error === 'too_soon' || data.error === 'too_many' ? otp.resendAt : Date.now();
   tickResend();
   $('#otpErr').textContent = {
@@ -1550,7 +1550,7 @@ function verifyPhone(tel, done, back, extra = {}, pre = null) {
 }
 boxes.forEach((b, i) => {
   b.addEventListener('input', () => {
-    const d = b.value.replace(/\D/g, '');
+    const d = b.value.replace(/[^0-9a-z]/gi, '').toUpperCase();
     if (d.length > 1) { d.slice(0, 6).split('').forEach((c, k) => { if (boxes[i + k]) boxes[i + k].value = c; }); boxes[Math.min(5, i + d.length - 1)].focus(); }
     else { b.value = d; if (d && boxes[i + 1]) boxes[i + 1].focus(); }
     boxes.forEach(x => x.classList.remove('is-invalid')); $('#otpErr').textContent = '';
@@ -1568,17 +1568,21 @@ $('#otpForm').addEventListener('submit', async e => {
   if (otpBusy || !otp) return;
   const typed = boxes.map(b => b.value).join('');
   const fail = msg => { $('#otpErr').textContent = msg; boxes.forEach(b => b.classList.add('is-invalid')); };
-  if (typed.length < 6) return fail('Entrez les 6 chiffres du code.');
+  if (typed.length < 6) return fail('Entrez les 6 caractères du code.');
   otpBusy = true;
   let res;
-  try { res = await rpc('otp_check', { p_tel: otp.tel, p_code: typed }); }
+  try {
+    res = await rpc('otp_check', { p_tel: otp.tel, p_code: typed, p_flow: otp.flow || null });
+    if (res && res.error) throw Object.assign(new Error(res.error), { left: res.left });   // refus renvoyé par le serveur
+  }
   catch (err) {
     otpBusy = false;
     boxes.forEach(b => b.value = ''); boxes[0].focus();
     const m = String(err.message || '');
-    if (m.startsWith('otp_wrong')) { const left = +(m.split(':')[1] || 0); return fail(left > 0 ? `Code incorrect. Il vous reste ${left} essai${left > 1 ? 's' : ''}.` : 'Trop d’erreurs. Demandez un nouveau code.'); }
-    if (m === 'otp_locked') { otp.resendAt = Date.now(); tickResend(); return fail('Trop d’erreurs. Demandez un nouveau code.'); }
-    if (m === 'otp_expired') { otp.resendAt = Date.now(); tickResend(); return fail('Ce code a expiré. Demandez-en un nouveau.'); }
+    if (m.startsWith('otp_wrong')) { const left = err.left ?? +(m.split(':')[1] || 0); return fail(left > 0 ? `Code incorrect. Il vous reste ${left} essai${left > 1 ? 's' : ''}.` : 'Trop d’erreurs. Demandez un nouveau code.'); }
+    if (m === 'otp_locked') { otp.resendAt = Date.now(); tickResend(); return fail('3 essais incorrects : ce code est annulé. Demandez un nouveau code.'); }
+    if (m === 'otp_flow') { otp.resendAt = Date.now(); tickResend(); return fail('Ce code ne correspond pas à cette demande. Demandez un nouveau code.'); }
+    if (m === 'otp_expired') { otp.resendAt = Date.now(); tickResend(); return fail('Ce code n’est plus valable (expiré après 5 minutes ou annulé). Demandez-en un nouveau.'); }
     return fail(sbError(err));
   }
   otpBusy = false;
@@ -1784,7 +1788,7 @@ document.addEventListener('click', e => {
 });
 helpDlg.addEventListener('click', e => { if (e.target === helpDlg) helpDlg.close(); });
 
-/* ---------- Compte : inscription gratuite (prénom + WhatsApp + code à 6 chiffres) ---------- */
+/* ---------- Compte : inscription gratuite (nom + WhatsApp + e-mail + code de confirmation) ---------- */
 const accDlg = $('#account');
 $('#tabHelp').appendChild(helpHTML());
 function setAccount(a) {
@@ -1824,7 +1828,7 @@ function suSet(mode) {
   suMode = mode;
   $$('.su-new', suDlg).forEach(x => x.hidden = mode !== 'new');
   $('#suTitle').textContent = mode === 'new' ? 'Créer mon compte' : 'Me connecter';
-  $('#suLead').textContent = mode === 'new' ? 'Gratuit et sans mot de passe : un code de confirmation à 6 chiffres s’affiche à l’écran.' : 'Entrez le numéro et l’e-mail de votre compte : un code de confirmation s’affiche à l’écran.';
+  $('#suLead').textContent = mode === 'new' ? 'Gratuit et sans mot de passe : un code de confirmation à 6 caractères s’affiche à l’écran.' : 'Entrez le numéro et l’e-mail de votre compte : un code de confirmation s’affiche à l’écran.';
   $('#suSwitchText').textContent = mode === 'new' ? 'Déjà un compte ?' : 'Pas encore de compte ?';
   $('#suSwitch').textContent = mode === 'new' ? 'Se connecter' : 'Créer un compte';
   $('#suErr').textContent = '';

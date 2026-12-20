@@ -41,11 +41,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp?v=2" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=9" as="script">
-  <link rel="preload" href="script.js?v=90" as="script">
+  <link rel="preload" href="script.js?v=91" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=136">
+  <link rel="stylesheet" href="styles.css?v=137">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -867,14 +867,14 @@
     </header>
     <div class="modal__body">
       <p class="otp__lead"><span id="otpLeadText">Code à 6 chiffres pour le</span> <strong id="otpTel"></strong></p>
-      <div class="otp__show" id="otpDemo" hidden aria-live="polite"><span>Votre code</span><strong id="otpDemoCode"></strong><small>Saisissez-le ci-dessous · valable 10 minutes</small></div>
-      <div class="otp__boxes" id="otpBoxes" role="group" aria-label="Code à 6 chiffres">
-        <input inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Chiffre 1">
-        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 2">
-        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 3">
-        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 4">
-        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 5">
-        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 6">
+      <div class="otp__show" id="otpDemo" hidden aria-live="polite"><span>Votre code</span><strong id="otpDemoCode"></strong><small>Saisissez-le ci-dessous · valable 5 minutes</small></div>
+      <div class="otp__boxes" id="otpBoxes" role="group" aria-label="Code de 6 caractères">
+        <input inputmode="text" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="6" aria-label="Caractère 1">
+        <input inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="1" aria-label="Caractère 2">
+        <input inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="1" aria-label="Caractère 3">
+        <input inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="1" aria-label="Caractère 4">
+        <input inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="1" aria-label="Caractère 5">
+        <input inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="1" aria-label="Caractère 6">
       </div>
       <p class="form-msg is-error" id="otpErr" role="alert"></p>
       <p class="otp__resend"><span id="otpTimer"></span> <button type="button" class="otp__link" id="otpResend" hidden>Renvoyer le code</button> · <button type="button" class="otp__link" id="otpChange">Modifier le numéro</button></p>
@@ -940,6 +940,6 @@
 </svg>
 
 <script src="assets/icons.js?v=9" defer></script>
-<script src="script.js?v=90" defer></script>
+<script src="script.js?v=91" defer></script>
 </body>
 </html>
