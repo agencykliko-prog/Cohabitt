@@ -416,9 +416,9 @@ body.menu-open .menu__foot { opacity: 1; }
   .wrap { width: min(1240px, 100% - 2.25rem); }
   .nav__inner { height: 66px; }
   .nav__logo img { height: 36px; }
-  .btn--wa.btn--sm span { display: none; }
-  .btn--wa.btn--sm { width: 48px; height: 48px; padding: 0; }
-  .btn--wa.btn--sm .wa-ico { width: 22px; height: 22px; }
+  .nav__wa.btn--sm span { display: none; }
+  .nav__wa.btn--sm { width: 48px; height: 48px; padding: 0; }
+  .nav__wa.btn--sm .wa-ico { width: 22px; height: 22px; }
   .burger { width: 48px; height: 48px; }
   .grid { grid-template-columns: 1fr; }
   .phrase__actions .btn { width: 100%; }
@@ -2039,3 +2039,8 @@ html { scrollbar-color: rgba(31, 61, 43, .38) transparent; }
 }
 .footer__base span a { color: inherit; text-decoration: underline; text-underline-offset: .2em; text-decoration-color: rgba(250, 249, 243, .35); }
 .footer__base span a:hover { text-decoration-color: currentColor; }
+/* Mobile : état vide simplifié, un seul bouton « Recevoir les annonces » pleine largeur */
+@media (max-width: 600px) {
+  #emptyPublish { display: none !important; }
+  .empty__actions .btn--wa { width: 100%; justify-content: center; }
+}
