@@ -33,9 +33,12 @@ async function saspay(path: string) {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return ok({ ok: true, endpoint: 'saspay-webhook' });
   if (req.method !== 'POST') return ok({ error: 'method' }, 405);
   const secret = env('SASPAY_WEBHOOK_SECRET');
-  if (!secret) return ok({ error: 'not_configured' }, 503);
+  // SasPay vérifie l'URL à la création du webhook, AVANT de fournir le secret de signature :
+  // sans secret, on accuse réception (200) sans rien traiter. Aucun crédit n'est possible dans ce cas.
+  if (!secret) { await req.text().catch(() => ''); return ok({ ok: true, configured: false }); }
 
   const raw = await req.text();                            // corps BRUT, jamais re-sérialisé
   const ts = req.headers.get('x-webhook-timestamp') || '';
