@@ -809,3 +809,77 @@ body.admin .ch-tip small { font-size: .75rem; opacity: .7; }
 .fin, .fin > *, .fin__head > * { min-width: 0; }
 .fin__head .rev__tabs { max-width: 100%; }
 @media (max-width: 560px) { .fin__head > div:first-child { width: 100%; } .fin__head .rev__tabs { display: flex; } }
+
+/* ==========================================================
+   Centre de contrôle v5 : palette Cohabitt au bon dosage
+   crème ≈ 50 % (fond), vert forêt ≈ 25 % (barre latérale, carte du CA, texte),
+   lime ≈ 15 % (onglet actif, montants, graphique), pastels ≈ 8 % (pêche, lagune, soleil),
+   corail ≈ 2 % (alertes uniquement)
+   ========================================================== */
+body.admin { --cc-bg: #F6F3EA; --cc-card: #FFFDF8; --cc-line: rgba(31, 61, 43, .08); --cc-ink: #1F3D2B; --cc-muted: #5B6E62;
+  --lime: #C9E07A; --lime-soft: #EEF4D3; --peach: #FFC9A8; --peach-soft: #FFE9DC; --lagoon: #BFE3DF; --lagoon-soft: #E3F2F0; --sun: #FFD66B; --sun-soft: #FFF1CC;
+  --coral: #FF7A45; --coral-soft: #FFE3D6; }
+
+/* Barre latérale en vert forêt */
+body.admin .cc-side { background: var(--cc-ink); border-color: transparent; color: #F6F3EA; box-shadow: 0 20px 40px -28px rgba(31, 61, 43, .8); }
+
+body.admin .cc-nav__group { color: rgba(201, 224, 122, .75); }
+body.admin .cc-nav a { color: rgba(246, 243, 234, .74); }
+body.admin .cc-nav a:hover { background: rgba(246, 243, 234, .07); color: #fff; }
+body.admin .cc-nav a[aria-current="page"] { background: var(--lime); color: var(--cc-ink); box-shadow: none; }
+body.admin .cc-nav a[aria-current="page"] svg { color: var(--cc-ink); }
+body.admin .cc-nav em { background: var(--coral); color: var(--cc-ink); }
+body.admin .cc-side__foot { border-top-color: rgba(246, 243, 234, .12); }
+body.admin .cc-side__site, body.admin .cc-side__out { color: rgba(246, 243, 234, .7); }
+body.admin .cc-side__site:hover, body.admin .cc-side__out:hover { color: #fff; }
+
+/* Surfaces crème claires */
+body.admin .card, body.admin .kpi2, body.admin .focus, body.admin .fin-card:not(.fin-card--main), body.admin .cc-who { background: var(--cc-card); border-color: var(--cc-line); }
+body.admin .rev__tabs, body.admin .flow__tabs, body.admin .fin-card__ico { background: #EFEBDF; }
+body.admin .rev__tabs button[aria-selected="true"], body.admin .flow__tabs button[aria-selected="true"] { background: var(--cc-ink); color: var(--lime); }
+body.admin .av--txt { background: var(--lime); }
+
+/* Chiffre d'affaires : carte vert forêt pleine largeur, montant en lime très visible */
+body.admin .fin__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.admin .fin-card--main { grid-column: 1 / -1; padding: 1.5rem 1.6rem 0; border-radius: 26px;
+  background: radial-gradient(90% 140% at 100% 0%, rgba(201, 224, 122, .22) 0%, rgba(201, 224, 122, 0) 55%), var(--cc-ink); box-shadow: 0 24px 48px -30px rgba(31, 61, 43, .9); }
+body.admin .fin-card--main .fin-card__ico { background: var(--lime); color: var(--cc-ink); }
+body.admin .fin-card--main .fin-card__name strong { font-size: 1.0625rem; }
+body.admin .fin-card--main .fin-card__value { margin-top: .9rem; gap: .6rem; }
+body.admin .fin-card--main .fin-card__value span:not(.fin-chip) { color: var(--lime); font-size: clamp(2.6rem, 1.6rem + 3.4vw, 4.4rem); font-weight: 800; letter-spacing: -0.05em; }
+body.admin .fin-card--main .fin-card__value small { color: #F6F3EA; font-size: 1rem; }
+body.admin .fin-card--main .fin-chip.is-up { background: var(--lime); color: var(--cc-ink); }
+body.admin .fin-card--main .fin-chip.is-down { background: var(--coral); color: var(--cc-ink); }
+body.admin .fin-card--main .fin-card__note { color: #C9D4C4; font-size: .875rem; }
+body.admin .fin-card--main .fin-card__foot { margin-top: 1.1rem; margin-inline: -1.6rem; padding-inline: 1.6rem; color: var(--lime); }
+/* Les deux autres cartes en pastel (pêche, lagune) */
+body.admin .fin__grid .fin-card:nth-child(2) { background: var(--peach-soft); border-color: transparent; }
+body.admin .fin__grid .fin-card:nth-child(2) .fin-card__ico { background: var(--peach); }
+body.admin .fin__grid .fin-card:nth-child(3) { background: var(--lagoon-soft); border-color: transparent; }
+body.admin .fin__grid .fin-card:nth-child(3) .fin-card__ico { background: var(--lagoon); }
+body.admin .fin__grid .fin-card:not(.fin-card--main) .fin-card__foot { border-top-color: rgba(31, 61, 43, .08); }
+
+/* Graphique : barres lime, période en cours en vert forêt */
+body.admin .flow .ch-bar { fill: var(--lime); opacity: .55; }
+body.admin .flow .ch-bar.is-today { fill: var(--cc-ink); opacity: 1; }
+body.admin .flow .ch-col.is-hover .ch-bar { fill: var(--cc-ink); opacity: 1; }
+body.admin .ch-tip { background: var(--cc-ink); }
+body.admin .ch-tip span { color: var(--lime); }
+
+/* Indicateurs : pastilles d'icône en pastel, une couleur par indicateur */
+body.admin .kpis2 .kpi2:nth-child(1) .kpi2__ico { background: var(--lime-soft); }
+body.admin .kpis2 .kpi2:nth-child(2) .kpi2__ico { background: var(--sun-soft); }
+body.admin .kpis2 .kpi2:nth-child(3) .kpi2__ico { background: var(--lagoon-soft); }
+body.admin .kpis2 .kpi2:nth-child(4) .kpi2__ico { background: var(--peach-soft); }
+body.admin .chip2 { background: var(--lime-soft); }
+
+/* Corail : seulement les alertes */
+body.admin .todo2__ico--bad { background: var(--coral-soft); color: #A4401A; }
+body.admin .todo2__ico--wait { background: var(--sun-soft); color: var(--cc-ink); }
+body.admin .btn--dark { --bg: var(--cc-ink); --fg: #F6F3EA; }
+
+@media (max-width: 860px) {
+  body.admin .cc-side { border-radius: 0; box-shadow: none; }
+  body.admin .cc-nav a[aria-current="page"] { background: var(--lime); color: var(--cc-ink); }
+}
+@media (max-width: 560px) { body.admin .fin__grid { grid-template-columns: 1fr; } body.admin .fin-card--main { padding: 1.2rem 1.2rem 0; } body.admin .fin-card--main .fin-card__foot { margin-inline: -1.2rem; padding-inline: 1.2rem; } }

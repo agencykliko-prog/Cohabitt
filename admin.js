@@ -992,7 +992,7 @@ VIEWS.equipe = () => `
         <label class="field"><span>Adresse e-mail</span><input name="email" type="email" placeholder="prenom@cohabitt.ci" autocomplete="off"></label>
         <label class="field"><span>Mot de passe temporaire</span><input name="password" type="text" minlength="10" placeholder="10 caractères au moins" autocomplete="new-password"><small class="muted">Transmettez-le en main propre. La personne le change avec « Mot de passe oublié » sur la page de connexion.</small></label>
         <p class="form-msg is-error" id="teamErr" role="alert"></p>
-        <button class="btn btn--coral" type="submit"><i data-lucide="user-round-plus"></i> Ajouter à l’équipe</button>
+        <button class="btn btn--dark" type="submit"><i data-lucide="user-round-plus"></i> Ajouter à l’équipe</button>
       </form>
     </section>
   </div>`;
