@@ -1090,3 +1090,32 @@ load().then(() => {
   if (firstId) { const [view] = location.hash.slice(1).split('/'); view === 'annonces' ? openListing(firstId) : view === 'utilisateurs' && openUser(firstId); }
 });
 setInterval(() => { if (!panel.open && !cf.open && !document.hidden) load().then(render); }, 120000);   // nouvelles annonces et paiements
+
+/* ---------- Mobile : menu « hamburger » ---------- */
+(() => {
+  const side = $('.cc-side'), btn = $('#ccBurger'), menu = $('#ccMenu');
+  if (!side || !btn || !menu) return;
+  const mq = matchMedia('(max-width: 860px)');
+  const pending = () => $$('[data-count]').some(e => !e.hidden);
+  const paint = open => {
+    btn.innerHTML = `<span class="cc-burger__dot" id="ccBurgerDot"${open || !pending() ? ' hidden' : ''}></span><i data-lucide="${open ? 'x' : 'menu'}"></i>`;
+    icons();
+  };
+  const setOpen = open => {
+    side.classList.toggle('is-open', open);
+    document.body.classList.toggle('cc-menu-open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+    paint(open);
+    if (open) { const cur = $('a[aria-current="page"]', menu) || $('a', menu); if (cur) cur.focus({ preventScroll: true }); }
+  };
+  btn.addEventListener('click', () => setOpen(!side.classList.contains('is-open')));
+  menu.addEventListener('click', e => { if (e.target.closest('a')) setOpen(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && side.classList.contains('is-open')) { setOpen(false); btn.focus(); } });
+  mq.addEventListener('change', () => { if (!mq.matches) setOpen(false); });
+  // Pastille corail sur le bouton quand quelque chose attend (vérifications, signalements…)
+  const syncDot = () => { const d = $('#ccBurgerDot'); if (d && !side.classList.contains('is-open')) d.hidden = !pending(); };
+  addEventListener('hashchange', syncDot);
+  setInterval(syncDot, 3000);
+  setTimeout(syncDot, 1500);
+})();

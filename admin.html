@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://api.fontshare.com">
   <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=133">
-  <link rel="stylesheet" href="admin.css?v=38">
+  <link rel="stylesheet" href="admin.css?v=39">
   <script src="admin-auth.js?v=30"></script>
   <script>document.documentElement.classList.add('auth-check'); var COLOC_SESSION = COLOC_AUTH.guard(); if (COLOC_SESSION) document.documentElement.classList.remove('auth-check');</script>
 </head>
@@ -23,7 +23,8 @@
   <!-- ============ BARRE LATÉRALE ============ -->
   <aside class="cc-side" aria-label="Navigation du centre de contrôle">
     <a href="index.html" class="cc-side__logo" title="Voir le site"><img src="assets/cohabitt-logo-light.png?v=2" alt="Cohabitt" width="160" height="27"></a>
-    <p class="cc-side__label">Centre de contrôle</p>
+    <button class="cc-burger" id="ccBurger" type="button" aria-expanded="false" aria-controls="ccMenu" aria-label="Ouvrir le menu"><span class="cc-burger__dot" id="ccBurgerDot" hidden></span><i data-lucide="menu"></i></button>
+    <div class="cc-menu" id="ccMenu">
     <nav class="cc-nav" id="nav">
       <p class="cc-nav__group">Pilotage</p>
       <a href="#vue" data-view="vue"><i data-lucide="layout-dashboard"></i><span>Vue d’ensemble</span></a>
@@ -43,6 +44,7 @@
     <div class="cc-side__foot">
       <a href="index.html" class="cc-side__site" target="_blank" rel="noopener"><i data-lucide="external-link"></i> Voir le site</a>
       <button type="button" class="cc-side__out" data-logout><i data-lucide="log-out"></i> Se déconnecter</button>
+    </div>
     </div>
   </aside>
 
@@ -93,6 +95,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="assets/icons.js?v=8"></script>
-<script src="admin.js?v=56"></script>
+<script src="admin.js?v=57"></script>
 </body>
 </html>
