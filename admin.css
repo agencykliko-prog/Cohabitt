@@ -925,3 +925,8 @@ body.admin .btn--dark { --bg: var(--cc-ink); --fg: #F6F3EA; }
 .chq__last { margin: .7rem 0 0; font-size: .78rem; }
 
 .has-gsap .cc-view > * { animation: none; }
+
+/* GSAP actif : il remplace les entrées en CSS du panneau et du menu mobile */
+.has-gsap .cc-panel[open] { animation: none; }
+@media (max-width: 860px) { .has-gsap body.admin .cc-side.is-open .cc-menu { animation: none; } }
+.has-gsap .ch-bar { transform-box: fill-box; }

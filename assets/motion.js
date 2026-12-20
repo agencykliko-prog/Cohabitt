@@ -123,11 +123,11 @@
   const reset = d => VARS.forEach(v => d.style.removeProperty(v));
   M.dialogIn = d => {
     if (d.classList.contains('signup')) return signupIn(d);
-    const isDrawer = d.classList.contains('drawer');
+    const isDrawer = d.classList.contains('drawer') || d.classList.contains('cc-panel');
     g.killTweensOf(d);
     if (isDrawer) g.fromTo(d, { '--gx': '100%' }, { '--gx': '0%', duration: .55, ease: 'power4.out', onComplete: () => reset(d) });
     else g.fromTo(d, { opacity: 0, '--gy': '46px', '--gs': .95 }, { opacity: 1, '--gy': '0px', '--gs': 1, duration: .55, ease: 'back.out(1.5)', onComplete: () => reset(d) });
-    const body = d.querySelector('.modal__body, .sheet__body, .drawer__body, .otp__boxes');
+    const body = d.querySelector('.modal__body, .sheet__body, .drawer__body, .cc-panel__body, .otp__boxes');
     const kids = body ? [...body.children].filter(visible).slice(0, 8) : [];
     if (kids.length) g.from(kids, { opacity: 0, y: 14, duration: .45, delay: .12, stagger: .045, clearProps: 'transform,opacity' });
     if (d.id === 'otp') otpIn(d);
@@ -212,13 +212,56 @@
   M.pop = el => el && g.fromTo(el, { scale: .6 }, { scale: 1, duration: .8, ease: 'elastic.out(1.1, .35)', clearProps: 'transform' });
 
   /* ---------- Centre de contrôle : chaque rubrique arrive en douceur ---------- */
+  // Chiffre qui défile de 0 à sa valeur (le texte final reste exactement celui affiché par le centre)
+  const countUp = (el, delay = 0) => {
+    const txt = el.textContent, n = parseInt(txt.replace(/[^\d]/g, ''), 10);
+    if (!n || /[^\d\s\u202f\u00a0]/.test(txt.trim())) return;
+    const o = { v: 0 };
+    g.to(o, { v: n, duration: Math.min(1.4, .6 + String(n).length * .08), delay, ease: 'power2.out',
+      onUpdate: () => { el.textContent = Math.round(o.v).toLocaleString('fr-FR'); }, onComplete: () => { el.textContent = txt; } });
+  };
   M.view = el => {
     if (!el) return;
     const blocks = [...el.children].filter(visible).slice(0, 10);
     g.fromTo(blocks, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .5, stagger: .06, clearProps: 'transform,opacity' });
     const title = $('#title');
     if (title) g.fromTo(title, { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: .45, clearProps: 'transform,opacity' });
+    // Chiffres clés : chiffre d'affaires, ventes, encaissé, courbe
+    $$('.fin-card__value > span:first-child, .flow__value', el).forEach((n, i) => {
+      const t = n.classList.contains('flow__value') ? n.firstChild : n;
+      if (t && t.nodeType === 3) { const span = document.createElement('span'); span.textContent = t.textContent; t.replaceWith(span); countUp(span, .15 + i * .08); }
+      else if (t) countUp(t, .15 + i * .08);
+    });
+    // Graphique : les barres poussent depuis l'axe, l'une après l'autre
+    const bars = $$('.ch-bar', el);
+    if (bars.length) g.from(bars, { scaleY: 0, transformOrigin: '50% 100%', duration: .7, ease: 'power3.out', stagger: { amount: .45 }, delay: .2, clearProps: 'transform' });
+    // Jauges et lignes des tableaux
+    const gauges = $$('.stat-bar > span', el);
+    if (gauges.length) g.from(gauges, { width: 0, duration: .8, ease: 'power3.out', stagger: .04, delay: .25 });
+    const rows = $$('tbody tr', el).filter(visible).slice(0, 14);
+    if (rows.length) g.from(rows, { opacity: 0, y: 10, duration: .4, stagger: .035, delay: .15, clearProps: 'transform,opacity' });
   };
+  // Menu du centre de contrôle sur téléphone : les rubriques tombent en cascade
+  M.ccMenu = (side, open) => {
+    if (!side || !open) return;
+    const items = $$('.cc-nav a, .cc-side__foot > *', side).filter(visible);
+    g.fromTo(items, { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: .4, ease: 'power3.out', stagger: .035, clearProps: 'transform,opacity' });
+    const btn = $('#ccBurger');
+    if (btn) g.fromTo(btn, { rotation: -90, scale: .8 }, { rotation: 0, scale: 1, duration: .5, ease: 'back.out(2)', clearProps: 'transform' });
+  };
+  // Arrivée dans le centre de contrôle : barre latérale et en-tête
+  function ccIntro() {
+    const side = $('.cc-side');
+    if (!side) return;
+    const desktop = matchMedia('(min-width: 861px)').matches;
+    if (desktop) {
+      g.from(side, { x: -24, opacity: 0, duration: .6, ease: 'power3.out', clearProps: 'transform,opacity' });
+      g.from($$('.cc-side__logo, .cc-nav > *, .cc-side__foot > *', side).filter(visible), { opacity: 0, x: -14, duration: .45, stagger: .03, delay: .15, clearProps: 'transform,opacity' });
+    } else {
+      g.from(side, { y: -16, opacity: 0, duration: .5, clearProps: 'transform,opacity' });
+    }
+    g.from($$('.cc-top__text > *, .cc-top__right > *').filter(visible), { opacity: 0, y: -10, duration: .5, stagger: .06, delay: .1, clearProps: 'transform,opacity' });
+  }
 
   /* ---------- Page : entrée de l'en-tête, puis apparition des blocs au défilement ---------- */
   function intro() {
@@ -238,5 +281,6 @@
   }
 
   window.MOTION = M;
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', intro); else intro();
+  const start = () => { intro(); ccIntro(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

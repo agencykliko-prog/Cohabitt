@@ -1131,6 +1131,7 @@ setInterval(() => { if (!panel.open && !cf.open && !document.hidden) load().then
     btn.setAttribute('aria-expanded', String(open));
     btn.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
     paint(open);
+    window.MOTION && MOTION.ccMenu && MOTION.ccMenu(side, open);
     if (open) { const cur = $('a[aria-current="page"]', menu) || $('a', menu); if (cur) cur.focus({ preventScroll: true }); }
   };
   btn.addEventListener('click', () => setOpen(!side.classList.contains('is-open')));
