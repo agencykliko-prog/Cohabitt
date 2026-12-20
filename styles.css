@@ -2009,3 +2009,33 @@ body.menu-open .bell-btn { color: var(--paper); border-color: rgba(250, 249, 243
   .phrase__text .token__btn { max-width: 100%; white-space: normal; text-align: left; }
 }
 @media (max-width: 360px) { .nav__logo img { height: 22px; } }
+
+/* ==========================================================
+   Revue UX/UI (lancement) : finitions des composants
+   ========================================================== */
+/* Étiquettes de la phrase de recherche : les jambages (g, p) ne sont plus coupés */
+.token__btn { padding: .05em .26em .15em .3em; line-height: 1.02; }
+/* Un seul état « sélectionné » pour tous les sélecteurs segmentés */
+.kinds button[aria-checked="true"] { background: var(--roast); color: var(--paper); font-weight: 600; }
+.kinds button:not([aria-checked="true"]):hover, .sort button:not([aria-checked="true"]):hover { background: rgba(31, 61, 43, .06); }
+.kinds button:focus-visible, .sort button:focus-visible { outline: 2px solid var(--lime-deep); outline-offset: 2px; }
+/* Séparateur de la liste d'annonces : discret */
+.results__bar { border-top: 1px solid var(--line-strong); }
+/* Surfaces du navigateur aux couleurs de la marque */
+input, textarea { caret-color: var(--forest); }
+::selection { background: var(--lime); color: var(--forest); }
+html { scrollbar-color: rgba(31, 61, 43, .38) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(31, 61, 43, .32); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(31, 61, 43, .55); }
+/* Mobile : titre et alerte sur une ligne, puis type d'annonce, puis tri ; segments égaux sans texte coupé */
+@media (max-width: 600px) {
+  .results__title { order: 0; flex: 1; font-size: 1.35rem; }
+  .alert-btn { order: 1; }
+  .kinds { order: 2; width: 100%; display: flex; }
+  .sort { order: 3; }
+  .kinds button { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-inline: .35rem; font-size: .875rem; }
+}
+.footer__base span a { color: inherit; text-decoration: underline; text-underline-offset: .2em; text-decoration-color: rgba(250, 249, 243, .35); }
+.footer__base span a:hover { text-decoration-color: currentColor; }
