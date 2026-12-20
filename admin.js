@@ -989,6 +989,10 @@ function render() {
   if (!loaded) { $('#view').innerHTML = `<section class="card"><p class="empty-line">${loadError ? `<i data-lucide="circle-alert"></i> ${loadError}` : '<i data-lucide="refresh-cw"></i> Chargement des données…'}</p></section>`; icons(); return id; }
   $('#view').innerHTML = VIEWS[v]();
   VIEWS[v].after && VIEWS[v].after();
+  // Mobile : chaque cellule reçoit l'intitulé de sa colonne (tableaux affichés en cartes)
+  $$('#view table.tbl').forEach(t => { const heads = $$('thead th', t).map(th => th.textContent.trim()); $$('tbody tr', t).forEach(tr => [...tr.children].forEach((td, i) => { if (!heads[i] || td.classList.contains('act')) return; td.dataset.label = heads[i]; const w = document.createElement('span'); w.className = 'td__v'; while (td.firstChild) w.appendChild(td.firstChild); td.appendChild(w); })); });
+  // Mobile : l'onglet actif reste visible dans la barre de navigation
+  const cur = $(`#nav a[data-view="${v}"]`); if (cur && matchMedia('(max-width: 860px)').matches) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
   icons();
   return id;
 }

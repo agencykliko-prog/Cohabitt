@@ -314,7 +314,8 @@ function render() {
   $('#emptyPublish').hidden = !!LISTINGS.length;
   countTo($('#count'), res.length);
   countTo($('#resCount'), res.length);
-  $('#countWord').textContent = res.length > 1 ? 'annonces' : 'annonce';
+  $('#countWord').textContent = res.length === 1 ? 'annonce' : 'annonces';
+  $('#count').hidden = res.length === 0;   // « Voir les annonces » plutôt que « Voir les 0 annonce »
   $('#resWord').textContent = res.length > 1 ? 'annonces' : 'annonce';
   icons();
 }
@@ -748,7 +749,7 @@ $('#payOffers').addEventListener('keydown', e => {
 function confetti() {
   const box = $('#confetti');
   if (reduceMotion) { box.innerHTML = ''; return; }
-  const colors = ['#A9C632', '#E5C683', '#CAD88B', '#1D2E1B', '#1DC3F4', '#E3EBBB'];
+  const colors = ['#C9E07A', '#FFD66B', '#BFE3DF', '#1F3D2B', '#FFC9A8', '#FF7A45'];
   box.innerHTML = Array.from({ length: 42 }, (_, i) => {
     const a = (i / 42) * Math.PI * 2 + Math.random() * .4;
     const d = 90 + Math.random() * 110;
