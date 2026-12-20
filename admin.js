@@ -211,7 +211,7 @@ function revWindow(k) {
   if (k === 'month') { const m = new Date(sod); m.setDate(1); const pm = new Date(m); pm.setMonth(pm.getMonth() - 1); return { from: m.getTime(), to: now, pf: pm.getTime(), pt: pm.getTime() + (now - m.getTime()), vs: 'par rapport au mois dernier à la même date' }; }
   return { from: 0, to: now };
 }
-function revHero(chart = '') {
+function finCards() {
   const w = revWindow(revPeriod);
   const inW = (p, a, b) => p.at >= a && p.at < b;
   const paid = DB.payments.filter(p => p.status === 'paid');
@@ -222,22 +222,84 @@ function revHero(chart = '') {
   const total = paid.reduce((a, p) => a + p.amount, 0);
   const pending = DB.payments.filter(p => p.status === 'pending');
   const label = (REV_P.find(x => x[0] === revPeriod) || [])[1];
-  const trend = prev == null ? '' : prev === 0 ? (ca ? '<span class="rev__trend is-up"><i data-lucide="trending-up"></i>Premières ventes</span>' : '')
-    : `<span class="rev__trend ${delta >= 0 ? 'is-up' : 'is-down'}"><i data-lucide="${delta >= 0 ? 'trending-up' : 'trending-down'}"></i>${delta >= 0 ? '+' : ''}${delta} % ${w.vs}</span>`;
-  const stat = (v, l) => `<div><dt>${l}</dt><dd>${v}</dd></div>`;
-  return `<section class="rev" aria-labelledby="revTitle">
-    <header class="rev__head"><h2 id="revTitle"><i data-lucide="wallet"></i> Chiffre d’affaires</h2>
+  const trend = prev == null ? '' : prev === 0 ? (ca ? '<span class="fin-chip is-up" title="Aucune vente sur la période précédente">Premières ventes</span>' : '')
+    : `<span class="fin-chip ${delta >= 0 ? 'is-up' : 'is-down'}" title="${esc(w.vs)}"><i data-lucide="${delta >= 0 ? 'trending-up' : 'trending-down'}"></i>${delta >= 0 ? '+' : ''}${delta} %</span>`;
+  const head = (ico, title, sub) => `<div class="fin-card__top"><span class="fin-card__ico"><i data-lucide="${ico}"></i></span><span class="fin-card__name"><strong>${title}</strong><small>${sub}</small></span></div>`;
+  return `<section class="fin" aria-labelledby="finTitle">
+    <header class="fin__head"><div><h2 id="finTitle">Finances</h2><p>Paiements confirmés par SasPay</p></div>
       <div class="rev__tabs" role="tablist" aria-label="Période">${REV_P.map(([k, t]) => `<button type="button" role="tab" data-rp="${k}" aria-selected="${k === revPeriod}">${t}</button>`).join('')}</div></header>
-    <p class="rev__value"><span>${fmt(ca)}</span> <small>FCFA</small></p>
-    <p class="rev__sub">${esc(label)}${trend}</p>
-    <dl class="rev__stats">
-      ${stat(fmt(cur.length), cur.length > 1 ? 'ventes' : 'vente')}
-      ${stat(`${fmt(cur.length ? ca / cur.length : 0)} F`, 'panier moyen')}
-      ${stat(`${fmt(refunded)} F`, 'remboursé')}
-      ${stat(`${fmt(total)} F`, 'total depuis le lancement')}
-    </dl>
-    ${chart}
-    ${pending.length ? `<a class="rev__pending" href="#paiements"><i data-lucide="clock-3"></i>${pending.length} paiement${pending.length > 1 ? 's' : ''} en attente de confirmation · ${fmt(pending.reduce((a, p) => a + p.amount, 0))} F</a>` : ''}
+    <div class="fin__grid">
+      <article class="fin-card fin-card--main">
+        ${head('wallet', 'Chiffre d’affaires', esc(label))}
+        <p class="fin-card__value"><span>${fmt(ca)}</span><small>FCFA</small>${trend}</p>
+        ${trend && delta != null ? `<p class="fin-card__note">${esc(w.vs.replace(/^par rapport /, 'Par rapport '))}</p>` : '<p class="fin-card__note">Montant encaissé sur la période choisie</p>'}
+        <a class="fin-card__foot" href="#paiements">Voir les paiements <i data-lucide="arrow-right"></i></a>
+      </article>
+      <article class="fin-card">
+        ${head('receipt', 'Ventes', esc(label))}
+        <p class="fin-card__value"><span>${fmt(cur.length)}</span><small>${cur.length > 1 ? 'ventes' : 'vente'}</small></p>
+        <p class="fin-card__note">Panier moyen : <strong>${fmt(cur.length ? ca / cur.length : 0)} F</strong>${refunded ? ` · remboursé : ${fmt(refunded)} F` : ''}</p>
+        <a class="fin-card__foot" href="#paiements">Détail des ventes <i data-lucide="arrow-right"></i></a>
+      </article>
+      <article class="fin-card">
+        ${head('landmark', 'Total encaissé', 'Depuis le lancement')}
+        <p class="fin-card__value"><span>${fmt(total)}</span><small>FCFA</small></p>
+        <p class="fin-card__note">${fmt(paid.length)} paiement${paid.length > 1 ? 's' : ''} confirmé${paid.length > 1 ? 's' : ''}</p>
+        ${pending.length ? `<a class="fin-card__foot is-alert" href="#paiements"><span><span class="dot-coral" aria-hidden="true"></span>${pending.length} en attente · ${fmt(pending.reduce((a, p) => a + p.amount, 0))} F</span><i data-lucide="arrow-right"></i></a>`
+          : '<span class="fin-card__foot is-quiet">Aucun paiement en attente</span>'}
+      </article>
+    </div>
+  </section>`;
+}
+// Graphique : 30 derniers jours ou 12 derniers mois
+let chartMode = 'd30', CH = [];
+function flowCard() {
+  const paid = DB.payments.filter(p => p.status === 'paid');
+  const now = new Date();
+  if (chartMode === 'm12') {
+    CH = Array.from({ length: 12 }, (_, i) => {
+      const from = new Date(now.getFullYear(), now.getMonth() - (11 - i), 1).getTime();
+      const to = new Date(now.getFullYear(), now.getMonth() - (10 - i), 1).getTime();
+      const ps = paid.filter(p => p.at >= from && p.at < to);
+      return { from, label: new Date(from).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }), short: new Date(from).toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''), total: ps.reduce((a, p) => a + p.amount, 0), n: ps.length };
+    });
+  } else {
+    CH = Array.from({ length: 30 }, (_, i) => {
+      const d = new Date(NOW - (29 - i) * DAY); d.setHours(0, 0, 0, 0);
+      const from = d.getTime(), ps = paid.filter(p => p.at >= from && p.at < from + DAY);
+      return { from, label: dFr(from, { weekday: 'long', day: 'numeric', month: 'long' }), short: i === 29 ? 'Auj.' : dFr(from), total: ps.reduce((a, p) => a + p.amount, 0), n: ps.length };
+    });
+  }
+  const sum = CH.reduce((a, d) => a + d.total, 0);
+  const max = Math.max(...CH.map(d => d.total), 1);
+  const step = max <= 5000 ? 1000 : max <= 20000 ? 5000 : max <= 100000 ? 20000 : 100000;
+  const top = Math.ceil(max / step) * step;
+  const W = 760, H = 240, pl = 44, pb = 28, pt = 12, n = CH.length, bw = (W - pl) / n, gap = n > 12 ? 4 : 14;
+  const y = v => pt + (H - pt - pb) * (1 - v / top);
+  const kfmt = v => v >= 1000 ? `${fmt(v / 1000)} k` : fmt(v);
+  const grid = [0, .5, 1].map(f => `<g><line x1="${pl}" x2="${W}" y1="${y(top * f)}" y2="${y(top * f)}" class="ch-grid"/><text x="${pl - 10}" y="${y(top * f) + 4}" class="ch-tick" text-anchor="end">${kfmt(top * f)}</text></g>`).join('');
+  const bars = CH.map((d, i) => {
+    const x = pl + i * bw + gap / 2, w = bw - gap, h = Math.max(d.total ? 3 : 0, y(0) - y(d.total));
+    const r = Math.min(n > 12 ? 4 : 10, w / 2, h);
+    const path = h ? `M${x},${y(0)} V${y(0) - h + r} q0,-${r} ${r},-${r} H${x + w - r} q${r},0 ${r},${r} V${y(0)} Z` : '';
+    return `<g class="ch-col" data-i="${i}"><rect x="${pl + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" class="ch-hit"/>${path ? `<path d="${path}" class="ch-bar${i === n - 1 ? ' is-today' : ''}"/>` : ''}</g>`;
+  }).join('');
+  const ticks = chartMode === 'm12' ? CH.map((_, i) => i) : [0, 7, 14, 21, 29];
+  const xt = ticks.map(i => `<text x="${pl + i * bw + bw / 2}" y="${H - 6}" class="ch-tick" text-anchor="middle">${esc(CH[i].short)}</text>`).join('');
+  const defs = `<defs><linearGradient id="barG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCE8B4"/><stop offset="1" stop-color="#F1F5E1"/></linearGradient>
+    <linearGradient id="barHi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F3D2B"/><stop offset="1" stop-color="#2E5A3D" stop-opacity=".55"/></linearGradient></defs>`;
+  return `<section class="card flow" aria-labelledby="flowTitle">
+    <header class="flow__head"><div><h2 class="flow__label" id="flowTitle">Évolution du chiffre d’affaires</h2>
+      <p class="flow__value">${fmt(sum)} <small>FCFA</small></p><p class="flow__sub">${chartMode === 'm12' ? '12 derniers mois' : '30 derniers jours'}</p></div>
+      <div class="flow__tabs" role="tablist" aria-label="Échelle du graphique"><button type="button" role="tab" data-cm="d30" aria-selected="${chartMode === 'd30'}">30 jours</button><button type="button" role="tab" data-cm="m12" aria-selected="${chartMode === 'm12'}">12 mois</button></div></header>
+    <div class="chart flow__chart" id="chart">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chiffre d’affaires, ${chartMode === 'm12' ? '12 derniers mois' : '30 derniers jours'} : ${fmt(sum)} FCFA">${defs}${grid}${bars}${xt}</svg>
+      <div class="ch-tip" id="tip" hidden></div>
+    </div>
+    <details class="rev__data"><summary>Voir les données en tableau</summary>
+      <table class="tbl tbl--compact"><thead><tr><th>${chartMode === 'm12' ? 'Mois' : 'Jour'}</th><th class="num">Paiements</th><th class="num">Montant (FCFA)</th></tr></thead>
+      <tbody>${CH.slice().reverse().map(d => `<tr><td>${esc(d.label)}</td><td class="num">${d.n}</td><td class="num">${fmt(d.total)}</td></tr>`).join('')}</tbody></table>
+    </details>
   </section>`;
 }
 VIEWS.vue = () => {
@@ -254,26 +316,6 @@ VIEWS.vue = () => {
   const rented = pub.filter(l => avail(l).s === 'loue').length;
   const cPays = paid.filter(p => ['c3', 'week'].includes(p.product) && inRange(p, 30, 0));
   const unlocks = cPays.length;
-
-  // daily revenue, last 30 days
-  const days = Array.from({ length: 30 }, (_, i) => {
-    const start = new Date(NOW - (29 - i) * DAY); start.setHours(0, 0, 0, 0);
-    const end = start.getTime() + DAY;
-    const ps = paid.filter(p => p.at >= start.getTime() && p.at < end);
-    return { date: start.getTime(), total: ps.reduce((a, p) => a + p.amount, 0), n: ps.length };
-  });
-  const max = Math.max(...days.map(d => d.total), 1);
-  const nice = Math.ceil(max / 5000) * 5000;
-  const W = 720, H = 170, pl = 0, pb = 24, pt = 8, bw = (W - pl) / days.length;
-  const y = v => pt + (H - pt - pb) * (1 - v / nice);
-  const grid = `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" class="ch-grid"/>`;
-  const bars = days.map((d, i) => {
-    const x = pl + i * bw + 2, h = Math.max(0, y(0) - y(d.total));
-    const r = Math.min(4, (bw - 4) / 2, h);
-    const path = h ? `M${x},${y(0)} V${y(0) - h + r} q0,-${r} ${r},-${r} H${x + bw - 4 - r} q${r},0 ${r},${r} V${y(0)} Z` : '';
-    return `<g class="ch-col" data-i="${i}"><rect x="${pl + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" class="ch-hit"/>${path ? `<path d="${path}" class="ch-bar${i === 29 ? ' is-today' : ''}"/>` : ''}</g>`;
-  }).join('');
-  const xt = [0, 7, 14, 21, 29].map(i => `<text x="${Math.min(W - 14, Math.max(14, pl + i * bw + bw / 2))}" y="${H - 5}" class="ch-tick" text-anchor="middle">${i === 29 ? 'Auj.' : dFr(days[i].date)}</text>`).join('');
 
   // by product
   const byProd = PRODUCTS.map(([k, , name, aud]) => [k, `${AUD[aud]} · ${name}`]).map(([k, label]) => { const ps = paid.filter(p => p.product === k && inRange(p, 30, 0)); return { label, n: ps.length, total: ps.reduce((a, p) => a + p.amount, 0) }; });
@@ -314,14 +356,8 @@ VIEWS.vue = () => {
   return `
   <div class="ov">
     <div class="ov__main">
-      ${revHero(`<div class="chart rev__chart" id="chart">
-          <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chiffre d’affaires des 30 derniers jours, maximum ${fmt(max)} FCFA">${grid}${bars}${xt}</svg>
-          <div class="ch-tip" id="tip" hidden></div>
-        </div>
-        <details class="rev__data"><summary>Voir les 30 derniers jours en tableau</summary>
-          <table class="tbl tbl--compact"><thead><tr><th>Jour</th><th class="num">Paiements</th><th class="num">Montant (FCFA)</th></tr></thead>
-          <tbody>${days.slice().reverse().map(d => `<tr><td>${dFr(d.date, { weekday: 'short', day: 'numeric', month: 'short' })}</td><td class="num">${d.n}</td><td class="num">${fmt(d.total)}</td></tr>`).join('')}</tbody></table>
-        </details>`)}
+      ${finCards()}
+      ${flowCard()}
 
       <section class="kpis2" aria-label="Indicateurs clés">
         ${kpi('receipt', fmt(paid.filter(p => inRange(p, 30, 0)).length), '', 'Ventes, 30 jours', rev7 ? `${fmt(rev7)} F / 7 j` : '', delta >= 0 ? '' : 'down')}
@@ -384,18 +420,16 @@ VIEWS.vue.after = () => {
     saveChannel(channelQueue().map(x => x.id === b.dataset.chDone ? { ...x, status: 'sent' } : x));
     logAction('Annonce diffusée sur la chaîne WhatsApp'); render(); toast('Annonce marquée comme diffusée');
   }));
+  $$('[data-cm]').forEach(b => b.addEventListener('click', () => { chartMode = b.dataset.cm; render(); }));
   const svg = $('#chart svg'), tip = $('#tip');
   if (!svg) return;
-  const paid = DB.payments.filter(p => p.status === 'paid');
   $$('.ch-col', svg).forEach(g => {
-    const i = +g.dataset.i;
+    const d = CH[+g.dataset.i]; if (!d) return;
     const show = () => {
-      const start = new Date(NOW - (29 - i) * DAY); start.setHours(0, 0, 0, 0);
-      const ps = paid.filter(p => p.at >= start.getTime() && p.at < start.getTime() + DAY);
-      tip.innerHTML = `<strong>${dFr(start, { weekday: 'long', day: 'numeric', month: 'long' })}</strong><span>${fmt(ps.reduce((a, p) => a + p.amount, 0))} FCFA</span><small>${ps.length} paiement${ps.length > 1 ? 's' : ''}</small>`;
+      tip.innerHTML = `<strong>${esc(d.label)}</strong><span>${fmt(d.total)} FCFA</span><small>${d.n} paiement${d.n > 1 ? 's' : ''}</small>`;
       tip.hidden = false;
       const r = g.getBoundingClientRect(), c = $('#chart').getBoundingClientRect();
-      tip.style.left = `${Math.min(c.width - 170, Math.max(0, r.left - c.left + r.width / 2 - 80))}px`;
+      tip.style.left = `${Math.min(c.width - 180, Math.max(0, r.left - c.left + r.width / 2 - 90))}px`;
       $$('.ch-col', svg).forEach(x => x.classList.toggle('is-hover', x === g));
     };
     g.addEventListener('mouseenter', show);
