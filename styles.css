@@ -2146,3 +2146,18 @@ body:not(.admin) .foot .btn { border-color: rgba(31, 61, 43, .25); }
 .install-steps p { margin: .2rem 0 0; font-size: .9688rem; line-height: 1.5; color: var(--forest); }
 .install-steps svg { width: 17px; height: 17px; vertical-align: -3px; }
 .otp__boxes input { text-transform: uppercase; }
+
+/* ===== Animations GSAP (assets/motion.js) : quand GSAP est actif, il remplace les entrées en CSS ===== */
+html.has-gsap { scroll-behavior: auto; }
+.has-gsap .card { animation: none; }
+.has-gsap .sheet[open], .has-gsap .modal[open], .has-gsap .drawer[open] { animation: none; }
+.kinds.has-pill, .sort.has-pill { position: relative; isolation: isolate; }
+.seg-pill { position: absolute; left: 0; top: 0; border-radius: var(--pill); background: var(--roast); z-index: -1; pointer-events: none; opacity: 0; will-change: transform; }
+.has-pill button[aria-checked="true"] { background: transparent; }
+.has-pill button { transition: color .3s var(--ease-out), background-color .2s; }
+.su-head { align-items: center; justify-content: flex-start; }
+.su-head .icon-btn { margin-left: auto; }
+.su-house { display: inline-flex; flex: none; line-height: 0; }
+.su-house svg { overflow: visible; }
+.burst { position: fixed; inset: 0; z-index: 400; pointer-events: none; overflow: hidden; }
+.burst i { position: absolute; left: -4px; top: -4px; width: 9px; height: 9px; border-radius: 2px; }

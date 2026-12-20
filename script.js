@@ -304,12 +304,21 @@ $$('.quick__chip').forEach(c => c.addEventListener('click', () => {
   sQ.value = sQ.value === c.dataset.q ? '' : c.dataset.q;
   sQ.dispatchEvent(new Event('change'));
 }));
-function render() {
+function render(animate) {
   renderLive(); syncQuick(); if (typeof syncTokens === 'function') syncTokens();
   const res = filtered();
-  grid.innerHTML = res.map(card).join('');
-  grid.removeAttribute('aria-busy');
-  $('#empty').hidden = res.length > 0;
+  const paint = () => {
+    grid.innerHTML = res.map(card).join('');
+    grid.removeAttribute('aria-busy');
+    $('#empty').hidden = res.length > 0;
+    icons();
+    // Animation seulement si la liste affichée change (évite de rejouer l'entrée à chaque mise à jour)
+    const key = res.map(l => l.id).join(',');
+    if (window.MOTION && (animate || key !== render.key)) MOTION.cardsIn(res.length ? grid : $('#empty'));
+    render.key = key;
+  };
+  if (animate && window.MOTION) MOTION.swap(grid, paint); else paint();
+  if (window.MOTION) { MOTION.pill($('.kinds')); MOTION.pill($('.sort')); }
   $('#emptyText').innerHTML = LISTINGS.length ? '<strong>Rien ici pour l’instant.</strong> Suivez la chaîne WhatsApp Cohabitt : chaque nouvelle annonce y arrive dès sa sortie.' : '<strong>Cohabitt vient d’ouvrir.</strong> Publiez la première annonce, ou suivez la chaîne WhatsApp Cohabitt pour recevoir les nouvelles dès leur sortie.';
   $('#clear').hidden = !LISTINGS.length;
   $('#emptyPublish').hidden = !!LISTINGS.length;
@@ -325,22 +334,25 @@ function render() {
   fitToken(sel);
   const t = sel.closest('.token');
   t.classList.remove('is-pulse'); void t.offsetWidth; t.classList.add('is-pulse');
-  render();
+  render(true);
 }));
 $('#search').addEventListener('submit', e => e.preventDefault());
-$('#clear').addEventListener('click', () => { sQ.value = ''; sB.value = '0'; sD.value = '9'; fitAll(); render(); });
+$('#clear').addEventListener('click', () => { sQ.value = ''; sB.value = '0'; sD.value = '9'; fitAll(); render(true); });
 $$('.kinds button').forEach(b => b.addEventListener('click', () => {
   kindF = b.dataset.kind;
   $$('.kinds button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
-  render();
+  window.MOTION && MOTION.pill($('.kinds'));
+  render(true);
 }));
-$$('.sort button').forEach(b => b.addEventListener('click', () => { setSort(b.dataset.sort); render(); }));
+$$('.sort button').forEach(b => b.addEventListener('click', () => { setSort(b.dataset.sort); render(true); }));
+if (window.MOTION) { MOTION.pill($('.kinds'), true); MOTION.pill($('.sort'), true); }
 $('#menuNew').textContent = LISTINGS.filter(l => l.age < 48).length;
 
 const locBox = $('#locate'), locBtn = $('#locBtn'), locMsg = $('#locMsg'), locTitle = $('#locTitle'), sortNear = $('#sortNear');
 function setSort(key) {
   sortBy = key;
   $$('.sort button').forEach(x => x.setAttribute('aria-checked', String(x.dataset.sort === key)));
+  window.MOTION && MOTION.pill($('.sort'));
 }
 function locState(state, msg) {
   locBox.dataset.state = state;
@@ -1567,7 +1579,7 @@ $('#otpForm').addEventListener('submit', async e => {
   e.preventDefault();
   if (otpBusy || !otp) return;
   const typed = boxes.map(b => b.value).join('');
-  const fail = msg => { $('#otpErr').textContent = msg; boxes.forEach(b => b.classList.add('is-invalid')); };
+  const fail = msg => { $('#otpErr').textContent = msg; boxes.forEach(b => b.classList.add('is-invalid')); window.MOTION && MOTION.shake($('#otpBoxes')); };
   if (typed.length < 6) return fail('Entrez les 6 caractères du code.');
   otpBusy = true;
   let res;
@@ -1853,7 +1865,11 @@ document.addEventListener('click', e => {
   e.preventDefault();
   if (account()) openAccount(); else openSignup();
 });
-$('#suSwitch').addEventListener('click', () => { suSet(suMode === 'new' ? 'login' : 'new'); (suMode === 'new' ? suForm.suNom : suForm.suTel).focus(); });
+$('#suSwitch').addEventListener('click', () => {
+  const next = suMode === 'new' ? 'login' : 'new';
+  const done = () => { suSet(next); (next === 'new' ? suForm.suNom : suForm.suTel).focus(); };
+  if (window.MOTION && MOTION.on) MOTION.flip(suDlg, done); else done();
+});
 suDlg.addEventListener('click', e => { if (e.target === suDlg) suDlg.close(); });
 suForm.suTel.addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 10); e.target.value = d.replace(/(\d{2})(?=\d)/g, '$1 '); });
 // Prénom d'affichage déduit de l'e-mail (aicha.kone@… → Aicha), modifiable plus tard
@@ -1880,7 +1896,7 @@ suForm.addEventListener('submit', async e => {
   const tel = digits(suForm.suTel.value);
   const email = suForm.suEmail.value.trim().toLowerCase();
   const nom = suForm.suNom.value.trim().replace(/\s+/g, ' ');
-  const err = (msg, el) => { $('#suErr').textContent = msg; if (el) { (el.closest('.phone') || el).classList.add('is-invalid'); el.focus(); } };
+  const err = (msg, el) => { $('#suErr').textContent = msg; if (el) { (el.closest('.phone') || el).classList.add('is-invalid'); el.focus(); window.MOTION && MOTION.shake(el.closest('.field') || el); } };
   $$('.is-invalid', suForm).forEach(x => x.classList.remove('is-invalid'));
   $('#suErr').textContent = '';
   if (suMode === 'new' && nom.length < 2) return err('Indiquez votre nom.', suForm.suNom);
@@ -1904,6 +1920,7 @@ suForm.addEventListener('submit', async e => {
     store.set('mc_tel', suForm.suTel.value);
     suDlg.close();
     toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! Votre compte gratuit est créé.` : `Bon retour ${acc.prenom} !`, 'user-round-check');
+    if (window.MOTION) { const btn = $('#accountBtn'); mode === 'new' ? MOTION.celebrate(btn) : MOTION.pop(btn); }
     const t = suThen; suThen = null; if (t) t();
   };
   suDlg.close();

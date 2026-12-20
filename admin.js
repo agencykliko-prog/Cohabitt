@@ -1094,6 +1094,7 @@ addEventListener('hashchange', () => {
   if (id) { const [view] = location.hash.slice(1).split('/'); view === 'annonces' ? openListing(id) : view === 'utilisateurs' && openUser(id); }
   $('#view').focus({ preventScroll: true });
   scrollTo(0, 0);
+  window.MOTION && MOTION.view($('#view'));
 });
 /* ---------- Session ---------- */
 if (window.COLOC_SESSION) {
@@ -1109,6 +1110,7 @@ setInterval(() => { if (!panel.open && !cf.open) render(); }, 60000);
 render();
 load().then(() => {
   const firstId = render();
+  window.MOTION && MOTION.view($('#view'));
   if (firstId) { const [view] = location.hash.slice(1).split('/'); view === 'annonces' ? openListing(firstId) : view === 'utilisateurs' && openUser(firstId); }
 });
 setInterval(() => { if (!panel.open && !cf.open && !document.hidden) load().then(render); }, 120000);   // nouvelles annonces et paiements

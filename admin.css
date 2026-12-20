@@ -923,3 +923,5 @@ body.admin .btn--dark { --bg: var(--cc-ink); --fg: #F6F3EA; }
 .chq small { font-size: .78rem; color: var(--cc-muted, #5B6E62); }
 .chq__more { margin: -.4rem 0 .8rem; font-size: .8125rem; }
 .chq__last { margin: .7rem 0 0; font-size: .78rem; }
+
+.has-gsap .cc-view > * { animation: none; }
