@@ -94,7 +94,8 @@ const newToken = () => (crypto.randomUUID ? crypto.randomUUID() + crypto.randomU
 const toastEl = $('#toast');
 let toastT;
 function toast(msg, icon = 'circle-check') {
-  toastEl.innerHTML = `<i data-lucide="${icon}"></i><span>${msg}</span>`;
+  toastEl.innerHTML = `<i data-lucide="${icon}"></i><span></span>`;
+  toastEl.querySelector('span').textContent = msg;   // texte seul : jamais de HTML venant d'un utilisateur
   icons();
   toastEl.classList.add('is-on');
   clearTimeout(toastT);
@@ -354,6 +355,7 @@ function locOn(pos) {
   setSort('pres');
   locState('on', 'Annonces classées de la plus proche à la plus éloignée');
   render();
+  setTimeout(() => locPop(false), 2200);
   try { sessionStorage.setItem('mc_geo', '1'); } catch {}
 }
 function locOff() {
@@ -374,6 +376,27 @@ function locAsk() {
   }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60 * 1000 });
 }
 locBtn.addEventListener('click', () => (userPos ? locOff() : locAsk()));
+// Pop-up de localisation : glisse depuis le haut, au plus une fois par heure, jamais si déjà activée
+const LOC_EVERY = 60 * 60 * 1000;
+function locPop(show) {
+  if (show) {
+    locBox.hidden = false;
+    void locBox.offsetWidth;                 // position de départ appliquée, puis glissement vers le bas
+    locBox.classList.add('is-in');
+    try { localStorage.setItem('mc_locpop_at', String(Date.now())); } catch {}
+  } else {
+    locBox.classList.remove('is-in');
+    setTimeout(() => { if (!locBox.classList.contains('is-in')) locBox.hidden = true; }, 450);
+  }
+}
+$('#locClose').addEventListener('click', () => locPop(false));
+setTimeout(() => {
+  if (userPos || document.querySelector('dialog[open]')) return;
+  let last = 0; try { last = +localStorage.getItem('mc_locpop_at') || 0; } catch {}
+  if (Date.now() - last < LOC_EVERY) return;
+  const go = () => locPop(true);
+  if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state !== 'granted') go(); }).catch(go); else go();
+}, 4000);
 // Déjà autorisée pendant cette visite : on réactive sans redemander
 try { if (sessionStorage.getItem('mc_geo') && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locAsk(); }).catch(() => {}); } catch {}
 
@@ -1359,7 +1382,6 @@ async function publishNow(fresh = false) {
   pubPhotos = [];
   pubDirty = false;
   LISTINGS.unshift(l);
-  announceToChannel(l);               // nouvelle annonce → chaîne WhatsApp
   unlocked.add(l.id);            // l'annonceur voit son propre contact
   pubDlg.close();
   sQ.value = ''; sB.value = '0'; sD.value = '9'; fitAll();
@@ -1733,39 +1755,7 @@ setInterval(() => { if (!document.hidden) { loadResa(); if (sheet.open && cur &&
 /* ---------- Chaîne WhatsApp : nouvelles annonces ---------- */
 // Lien public de la chaîne (bouton « Recevoir les annonces », centre de contrôle).
 const WHATSAPP_CHANNEL = 'https://whatsapp.com/channel/0029VbEzXPEJ93wYmmn2ML3m';
-/* Publication automatique : chaque annonce est envoyée à la fonction serveur /api/channel
-   (dossier api/, hébergée sur Vercel), qui la publie dans la chaîne via Whapi.Cloud.
-   Sur un hébergement sans serveur (GitHub Pages, test local), l'annonce reste dans la file
-   « Chaîne WhatsApp » du centre de contrôle, prête à copier. */
-const CHANNEL_ENDPOINT = /\.vercel\.app$|(^|\.)cohabitt\.ci$/.test(location.hostname) ? '/api/channel' : '';
-const RETRY_MS = 60 * 1000;          // nouvelle tentative chaque minute : publié en 5 minutes au plus
-function channelText(l) {
-  const prix = isSeek(l) ? `budget ${fmt(l.budget)} F / pers.` : isRent(l) ? `${fmt(l.loyer)} F / mois` : `${fmt(per(l))} F / pers. / mois`;
-  const what = isSeek(l) ? `🤝 Cherche ${l.besoin} colocataire${l.besoin > 1 ? 's' : ''}` : isRent(l) ? `🏠 ${typeTxt(l)} à louer` : '🏠 Place en colocation';
-  return `${what}\n*${l.title}*\n📍 ${lieu(l)} · ${prix}\n👉 ${location.origin}${location.pathname}#${l.id}`;
-}
-const channelPayload = l => ({ id: l.id, kind: l.kind, title: l.title, type: l.type, typeTxt: isRent(l) ? typeTxt(l) : '',
-  ville: l.ville, commune: l.commune, quartier: l.quartier, loyer: l.loyer, per: per(l), budget: l.budget, besoin: l.besoin });
-const channelQueue = () => store.get('mc_channel_queue', []) || [];
-const markChannel = (id, patch) => store.set('mc_channel_queue', channelQueue().map(p => p.id === id ? { ...p, ...patch } : p));
-function sendToChannel(post) {
-  if (!CHANNEL_ENDPOINT) return;
-  markChannel(post.id, { status: 'sending', tries: (post.tries || 0) + 1, last: Date.now() });
-  fetch(CHANNEL_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listing: post.payload }) })
-    .then(r => r.json().catch(() => ({})).then(j => markChannel(post.id, { status: r.ok && j.ok !== false ? 'sent' : 'pending', error: j.error || '' })))
-    .catch(() => markChannel(post.id, { status: 'pending', error: 'réseau' }));
-}
-function announceToChannel(l) {
-  const post = { id: l.id, title: l.title, text: channelText(l), payload: channelPayload(l), at: Date.now(), status: 'pending', tries: 0 };
-  store.set('mc_channel_queue', [post, ...channelQueue().filter(p => p.id !== l.id)].slice(0, 100));
-  sendToChannel(post);
-}
-// Nouvelles tentatives pour les annonces pas encore diffusées (coupure réseau, serveur indisponible…)
-function retryChannel() {
-  if (!CHANNEL_ENDPOINT) return;
-  channelQueue().filter(p => p.status !== 'sent' && p.payload && (p.tries || 0) < 10 && Date.now() - (p.last || 0) > RETRY_MS - 5000).forEach(sendToChannel);
-}
-if (CHANNEL_ENDPOINT) { retryChannel(); setInterval(retryChannel, RETRY_MS); }
+/* Diffusion dans la chaîne WhatsApp : depuis le centre de contrôle, en 1 clic (fonction channel-broadcast). */
 const followBtn = $('#followChannel');
 if (followBtn) followBtn.href = WHATSAPP_CHANNEL;
 const WA_TEXT = {
@@ -2490,7 +2480,7 @@ async function saveAlert() {
   loadNotifs();
 }
 $('#bellBtn').addEventListener('click', openNotifs);
-$('#alertBtn').addEventListener('click', saveAlert);
+$('#alertBtn')?.addEventListener('click', saveAlert);
 $('#alAdd').addEventListener('click', () => { ntDlg.close(); saveAlert(); });
 $('#ntAll').addEventListener('click', async () => {
   try { await rpc('notif_read', { p_session: sid() }); } catch {}
@@ -2590,3 +2580,25 @@ $('#sVisit').addEventListener('submit', async e => {
   catch (x) { btn.disabled = false; err.textContent = VISIT_ERR[String(x.message || '').split(':')[0]] || sbError(x); return; }
   toast('Demande de visite envoyée à l’annonceur', 'calendar-check'); renderVisit();
 });
+
+
+/* ---------- Application installable (PWA Android et iOS) ---------- */
+if ('serviceWorker' in navigator && window.isSecureContext && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+(() => {
+  const btn = $('#installBtn'), dlg = $('#installDlg');
+  if (!btn) return;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let deferred = null;
+  if (standalone) return;
+  if (ios) btn.hidden = false;                                     // iPhone / iPad : instructions « Sur l'écran d'accueil »
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; btn.hidden = false; });   // Android, Chrome, Edge
+  addEventListener('appinstalled', () => { btn.hidden = true; deferred = null; toast('Cohabitt est installée sur votre appareil', 'circle-check'); });
+  btn.addEventListener('click', async () => {
+    if (document.body.classList.contains('menu-open') && typeof setMenu === 'function') setMenu(false);
+    if (deferred) { deferred.prompt(); const r = await deferred.userChoice.catch(() => null); deferred = null; if (r && r.outcome === 'accepted') btn.hidden = true; return; }
+    if (dlg) { icons(); dlg.showModal(); }
+  });
+})();

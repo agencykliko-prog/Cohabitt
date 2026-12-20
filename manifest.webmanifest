@@ -1,0 +1,23 @@
+{
+  "name": "Cohabitt — Colocation en Côte d’Ivoire",
+  "short_name": "Cohabitt",
+  "description": "Trouvez une chambre, une colocation ou un appartement en Côte d’Ivoire. Annonceurs vérifiés, contact direct sur WhatsApp.",
+  "lang": "fr",
+  "dir": "ltr",
+  "id": "/",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF9F3",
+  "theme_color": "#1F3D2B",
+  "categories": ["lifestyle", "shopping"],
+  "icons": [
+    { "src": "/assets/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/pwa-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Voir les annonces", "url": "/?source=app#annonces", "icons": [{ "src": "/assets/pwa-192.png", "sizes": "192x192" }] }
+  ]
+}

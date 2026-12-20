@@ -1,5 +1,6 @@
-# Le pont WhatsApp est hébergé à part (serveur toujours allumé) : ne pas le publier avec le site
-whatsapp-bridge/
 
 # Documentation interne (guide d’équipe, mises en service) : reste dans le dépôt, pas sur le site
 *.md
+
+# Éléments obsolètes : rangés, jamais publiés
+DELETE PF/

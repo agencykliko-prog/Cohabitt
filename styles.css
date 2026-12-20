@@ -34,7 +34,7 @@
   --line: rgba(31, 61, 43, .12);
   --line-strong: rgba(31, 61, 43, .24);
 
-  --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r-sm: 12px;
   --r: 20px;
   --r-lg: 28px;
@@ -2099,3 +2099,49 @@ body:not(.admin) .btn { border-color: rgba(31, 61, 43, .16); }
 body:not(.admin) .btn--dark, body:not(.admin) .btn:not(.btn--ghost):not(.btn--light)[class*="btn--"] { border-color: rgba(31, 61, 43, .22); }
 body:not(.admin) .btn--ghost { border-color: rgba(31, 61, 43, .2); }
 body:not(.admin) .foot .btn { border-color: rgba(31, 61, 43, .25); }
+
+/* ==========================================================
+   Pop-up de localisation : glisse depuis le haut, discrète
+   ========================================================== */
+.locpop { position: fixed; z-index: 90; top: max(12px, env(safe-area-inset-top)); left: 50%; width: min(460px, calc(100% - 24px));
+  display: flex; align-items: center; gap: .85rem; padding: .7rem .7rem .7rem .8rem; border-radius: 20px;
+  background: #fff; border: 1px solid rgba(31, 61, 43, .1); box-shadow: 0 18px 40px -22px rgba(31, 61, 43, .45);
+  transform: translate(-50%, calc(-100% - 24px)); opacity: 0; transition: transform .55s cubic-bezier(.16, 1, .3, 1), opacity .35s ease; }
+.locpop.is-in { transform: translate(-50%, 0); opacity: 1; }
+.locpop .locate__ico { width: 40px; height: 40px; }
+.locpop .locate__txt strong { font-size: .9375rem; }
+.locpop .locate__txt span { font-size: .8125rem; }
+.locpop[data-state="on"] .locate__ico { background: var(--lime); color: var(--forest); }
+.locpop__close { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--forest-70); cursor: pointer; }
+.locpop__close:hover { background: rgba(31, 61, 43, .06); color: var(--forest); }
+.locpop__close svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { .locpop { transition: opacity .2s; transform: translate(-50%, 0); } }
+@media (max-width: 420px) { .locpop { gap: .6rem; } .locpop .locate__btn { padding-inline: .85rem; } }
+
+/* ==========================================================
+   Pied de page : version mobile minimaliste
+   ========================================================== */
+@media (max-width: 600px) {
+  .foot__card { padding: 1.5rem 1.25rem 1.1rem; }
+  .foot__brand p { display: none; }
+  .foot__brand { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .foot__brand img { height: 26px; }
+  .foot__social { gap: .45rem; }
+  .foot__soc { width: 38px; height: 38px; border-radius: 11px; }
+  .foot__top { gap: 1.25rem; }
+  .foot__cols { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+  .foot__cols > div:last-child { grid-column: auto; }
+  .foot__cols h2 { margin-bottom: .4rem; font-size: .8125rem; }
+  .foot__cols a { min-height: 32px; font-size: .8125rem; line-height: 1.3; }
+  .foot__mid, .foot__legal { display: none; }
+  .foot__bottom { flex-direction: row; justify-content: space-between; margin-top: 1rem; padding-top: .9rem; border-top: 1px solid rgba(246, 243, 234, .1); font-size: .75rem; }
+  .foot__up { font-size: .75rem; }
+}
+
+/* Installer l'application */
+.menu__card--install { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+.install-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
+.install-steps li { display: flex; align-items: flex-start; gap: .8rem; }
+.install-steps li > span { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--lime); color: var(--forest); font-weight: 700; font-size: .875rem; }
+.install-steps p { margin: .2rem 0 0; font-size: .9688rem; line-height: 1.5; color: var(--forest); }
+.install-steps svg { width: 17px; height: 17px; vertical-align: -3px; }

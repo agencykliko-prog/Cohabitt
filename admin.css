@@ -914,3 +914,12 @@ body.admin .btn--dark { --bg: var(--cc-ink); --fg: #F6F3EA; }
 }
 @keyframes ccMenuIn { from { opacity: 0; transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { body.admin .cc-side.is-open .cc-menu { animation: none; } }
+
+/* Chaîne WhatsApp : file des annonces à diffuser */
+.chq { list-style: none; margin: 0 0 .9rem; padding: 0; display: grid; }
+.chq li { display: grid; gap: .1rem; padding: .6rem 0; border-top: 1px solid var(--cc-line, rgba(31, 61, 43, .08)); }
+.chq li:first-child { border-top: 0; padding-top: 0; }
+.chq strong { font-size: .9063rem; font-weight: 650; }
+.chq small { font-size: .78rem; color: var(--cc-muted, #5B6E62); }
+.chq__more { margin: -.4rem 0 .8rem; font-size: .8125rem; }
+.chq__last { margin: .7rem 0 0; font-size: .78rem; }

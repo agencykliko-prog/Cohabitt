@@ -32,15 +32,20 @@
   <link rel="icon" href="assets/favicon.ico?v=2" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Cohabitt">
   <link rel="preconnect" href="https://api.fontshare.com">
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp?v=2" as="image" type="image/webp">
-  <link rel="preload" href="assets/icons.js?v=8" as="script">
-  <link rel="preload" href="script.js?v=88" as="script">
+  <link rel="preload" href="assets/icons.js?v=9" as="script">
+  <link rel="preload" href="script.js?v=90" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
-  <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=134">
+  <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=136">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -54,7 +59,6 @@
       <img src="assets/cohabitt-logo.webp?v=2" alt="Cohabitt" width="201" height="34" fetchpriority="high">
     </a>
     <div class="nav__actions">
-      <a href="#nouveautes" class="nav__link hide-sm">Nouvelles annonces</a>
       <button class="btn btn--blue btn--sm nav__publish" type="button" data-publish><i data-lucide="plus"></i><span>Publier<span class="hide-sm"> une annonce</span></span></button>
       <a href="https://whatsapp.com/channel/0029VbEzXPEJ93wYmmn2ML3m" target="_blank" rel="noopener" class="btn btn--wa btn--sm nav__wa" aria-label="Recevoir les annonces sur la chaîne WhatsApp Cohabitt"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z"/></svg><span class="nav__wa-label">Recevoir les annonces</span></a>
       <button class="btn btn--ghost btn--sm nav__signup" type="button" id="signupBtn" data-signup aria-label="Inscription gratuite"><i data-lucide="user-round"></i><span>Inscription<span class="hide-sm"> gratuite</span></span></button>
@@ -87,6 +91,11 @@
         <span><strong>Inscription gratuite</strong><small>Nom, numéro et e-mail, sans mot de passe</small></span>
         <i data-lucide="arrow-up-right"></i>
       </a>
+      <button type="button" class="menu__card menu__card--install" id="installBtn" hidden>
+        <i data-lucide="smartphone"></i>
+        <span><strong>Installer l’application</strong><small>Cohabitt sur l’écran d’accueil, comme une vraie app</small></span>
+        <i data-lucide="arrow-up-right"></i>
+      </button>
       <div class="menu__foot">
         <p>Inscription gratuite.<br>Contact direct entre utilisateurs.</p>
         <a href="#" class="menu__help" data-help><i data-lucide="headset"></i> Service client</a>
@@ -182,11 +191,6 @@
           <a href="#annonces" class="btn btn--dark btn--lg" id="seeBtn"><span>Voir les <strong id="count">6</strong> <span id="countWord">annonces</span></span><i data-lucide="arrow-down"></i></a>
           <button class="btn btn--ghost btn--lg" type="button" data-publish><i data-lucide="plus"></i> Publier une annonce</button>
         </div>
-        <ul class="trust" aria-label="Pourquoi Cohabitt">
-          <li><i data-lucide="user-round-check"></i> Inscription gratuite</li>
-          <li><i data-lucide="message-circle"></i> Contact direct sur WhatsApp</li>
-          <li><i data-lucide="badge-check"></i> Numéros vérifiés</li>
-        </ul>
         <p class="hero__guide"><a href="guide.html">Comment ça marche&nbsp;?</a></p>
       </form>
 
@@ -208,12 +212,6 @@
           <button role="radio" aria-checked="false" data-sort="prix">Moins chères</button>
           <button role="radio" aria-checked="false" data-sort="pres" id="sortNear" hidden>Plus proches</button>
         </div>
-        <button class="alert-btn" id="alertBtn" type="button"><i data-lucide="bell-plus"></i><span>Être alerté</span></button>
-      </div>
-      <div class="locate" id="locate">
-        <span class="locate__ico"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></span>
-        <p class="locate__txt"><strong id="locTitle">Activer la localisation</strong><span id="locMsg">Pour voir les annonces près de chez toi</span></p>
-        <button class="btn btn--dark btn--sm locate__btn" id="locBtn" type="button">Activer</button>
       </div>
       <div class="grid" id="grid" aria-busy="true"><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article><article class="card card--skel" aria-hidden="true"><span class="card__media"></span><div class="card__body"><span class="skel skel--sm"></span><span class="skel"></span><span class="skel skel--md"></span></div></article></div>
       <div class="empty" id="empty" hidden>
@@ -247,7 +245,6 @@
         </div>
         <nav class="foot__cols" aria-label="Plan du site">
           <div><h2>Cohabitt</h2><ul>
-            <li><a href="#nouveautes">Nouvelles annonces</a></li>
             <li><a href="#" data-publish>Publier une annonce</a></li>
             <li><a href="guide.html">Comment ça marche</a></li>
           </ul></div>
@@ -282,6 +279,31 @@
     </div>
   </div>
 </footer>
+
+<!-- Installer l'application sur iPhone / iPad (Safari n'a pas de bouton d'installation automatique) -->
+<dialog class="modal modal--sm" id="installDlg" aria-labelledby="installTitle">
+  <div class="modal__inner">
+    <header class="modal__head">
+      <h2 class="modal__title" id="installTitle">Installer Cohabitt</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+    </header>
+    <div class="modal__body">
+      <ol class="install-steps">
+        <li><span>1</span><p>Dans Safari, touchez le bouton <strong>Partager</strong> <i data-lucide="share"></i> en bas de l’écran.</p></li>
+        <li><span>2</span><p>Choisissez <strong>Sur l’écran d’accueil</strong> <i data-lucide="square-plus"></i>.</p></li>
+        <li><span>3</span><p>Touchez <strong>Ajouter</strong> : Cohabitt s’ouvre ensuite comme une application.</p></li>
+      </ol>
+    </div>
+  </div>
+</dialog>
+
+<!-- Pop-up de localisation : glisse depuis le haut, au plus une fois par heure -->
+<div class="locpop" id="locate" role="dialog" aria-labelledby="locTitle" aria-describedby="locMsg" hidden>
+  <span class="locate__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></span>
+  <p class="locate__txt"><strong id="locTitle">Activer la localisation</strong><span id="locMsg">Pour voir les annonces près de chez toi</span></p>
+  <button class="btn btn--dark btn--sm locate__btn" id="locBtn" type="button">Activer</button>
+  <button class="locpop__close" id="locClose" type="button" aria-label="Plus tard"><i data-lucide="x"></i></button>
+</div>
 
 <!-- ============ FICHE APPARTEMENT + VISITE PHOTOS ============ -->
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">
@@ -917,7 +939,7 @@
   <symbol id="wa" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z"/></symbol>
 </svg>
 
-<script src="assets/icons.js?v=8" defer></script>
-<script src="script.js?v=88" defer></script>
+<script src="assets/icons.js?v=9" defer></script>
+<script src="script.js?v=90" defer></script>
 </body>
 </html>

@@ -23,8 +23,6 @@ const PRODUCTS = [
 ];
 /* Chaîne WhatsApp : annonces publiées sur le site, en attente de diffusion (même navigateur que le site) */
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEzXPEJ93wYmmn2ML3m';
-const channelQueue = () => { try { return JSON.parse(localStorage.getItem('mc_channel_queue')) || []; } catch { return []; } };
-const saveChannel = q => localStorage.setItem('mc_channel_queue', JSON.stringify(q));
 const AUD = { own: 'Propriétaires', sk: 'Colocataires', contact: 'Recherche de logement' };
 
 /* ---------- Données : base Supabase ---------- */
@@ -54,7 +52,7 @@ function mapListing(r) {
     total, colocs, per: kind === 'recherche' ? d.budget || 0 : total / colocs, status: r.status, kind, demo: r.demo,
     owner: r.owner_tel || r.owner_key, created: ms(r.created_at), until: ms(r.until),
     photo: ph ? ph.thumb || ph.src || ph.id : null, photos: (d.photos || []).length, paidWith: r.paid_with,
-    reason: r.reason, creditBack: r.credit_back, trust: r.trust || {}, housing: r.housing_verified, role: r.role, views: 0, unlocks: r.unlocks || 0, siteId: r.id, avail: { s: 'dispo' },
+    reason: r.reason, creditBack: r.credit_back, channelAt: ms(r.channel_at), data: r.data || {}, trust: r.trust || {}, housing: r.housing_verified, role: r.role, views: 0, unlocks: r.unlocks || 0, siteId: r.id, avail: { s: 'dispo' },
   };
 }
 try { localStorage.removeItem(KEY); } catch {}   // ancien stockage local (réglages, journal)
@@ -154,7 +152,7 @@ const steps = a => {
 /* ---------- UI helpers ---------- */
 const toastEl = $('#toast'); let toastT;
 function toast(msg, icon = 'circle-check') {
-  toastEl.innerHTML = `<i data-lucide="${icon}"></i><span>${msg}</span>`; icons();
+  toastEl.innerHTML = `<i data-lucide="${icon}"></i><span></span>`; toastEl.querySelector('span').textContent = msg; icons();
   toastEl.classList.add('is-on'); clearTimeout(toastT);
   toastT = setTimeout(() => toastEl.classList.remove('is-on'), 3000);
 }
@@ -199,6 +197,47 @@ function counts() {
    ========================================================== */
 const VIEWS = {};
 const TITLES = { equipe: 'Équipe', journal: 'Journal d’activité', avis: 'Avis des locataires', verifications: 'Vérifications', vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', stats: 'Statistiques', reglages: 'Réglages' };
+
+/* ---- Chaîne WhatsApp : diffusion des nouvelles annonces en 1 clic (fonction channel-broadcast) ---- */
+const toChannel = () => DB.listings.filter(l => l.status === 'published' && !l.demo && !l.channelAt && !isExpired(l)).sort((a, b) => a.created - b.created);
+function channelMsg(l) {
+  const d = l.data || {}, money = n => fmt(Math.max(0, Number(n) || 0));
+  const head = l.kind === 'recherche' ? `🤝 Cherche ${Math.max(1, Number(d.besoin) || 1)} colocataire${Number(d.besoin) > 1 ? 's' : ''}` : l.kind === 'location' ? `🏠 ${d.type || 'Logement'} à louer` : '🏠 Place en colocation';
+  const prix = l.kind === 'recherche' ? `budget ${money(d.budget)} F / pers.` : l.kind === 'location' && !d.coloc ? `${money(d.loyer)} F / mois` : `${money(l.per)} F / pers. / mois`;
+  return `${head}\n*${l.title}*\n📍 ${l.lieu} · ${prix}\n👉 ${location.origin}/#${l.id}`;
+}
+function channelCard() {
+  const list = toChannel(), sent = DB.listings.filter(l => l.channelAt).sort((a, b) => b.channelAt - a.channelAt);
+  return `<section class="card channel" aria-labelledby="chTitle">
+    <header class="card__head"><h2 id="chTitle">Chaîne WhatsApp</h2><span class="chip2${list.length ? '' : ' chip2--mute'}">${list.length ? `${list.length} à diffuser` : 'Tout est diffusé'}</span>
+      <a class="card__link" href="${CHANNEL_URL}" target="_blank" rel="noopener">Ouvrir la chaîne <i data-lucide="arrow-up-right"></i></a></header>
+    ${list.length ? `<ul class="chq">${list.slice(0, 5).map(l => `<li><strong>${esc(l.title)}</strong><small>${esc(l.lieu)} · publiée ${ago(l.created)}</small></li>`).join('')}</ul>
+      ${list.length > 5 ? `<p class="muted chq__more">+ ${list.length - 5} autre${list.length - 5 > 1 ? 's' : ''} (10 par diffusion)</p>` : ''}
+      <button class="btn btn--dark btn--block" type="button" id="chSend"><i data-lucide="send"></i> Diffuser ${Math.min(10, list.length)} annonce${Math.min(10, list.length) > 1 ? 's' : ''} dans la chaîne</button>`
+      : `<p class="empty-line muted">Les nouvelles annonces apparaissent ici. Un clic les publie dans la chaîne.</p>`}
+    ${sent.length ? `<p class="muted chq__last">Dernière diffusion ${ago(sent[0].channelAt)}</p>` : ''}
+  </section>`;
+}
+async function channelSend(btn) {
+  const list = toChannel().slice(0, 10);
+  if (!list.length) return;
+  btn.disabled = true; btn.innerHTML = '<i data-lucide="loader"></i> Diffusion en cours…'; icons();
+  const s = await COLOC_AUTH.refresh(false);
+  if (!s) return location.replace('connexion-admin.html?expired=1');
+  let r, d;
+  try { r = await fetch(`${SB_URL}/functions/v1/channel-broadcast`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'broadcast', ids: list.map(l => l.id) }) }); d = await r.json().catch(() => ({})); }
+  catch { d = { error: 'network' }; }
+  if (d.ok) { await load(); render(); return toast(d.failed ? `${d.sent} diffusée${d.sent > 1 ? 's' : ''}, ${d.failed} en échec : réessayez` : `${d.sent} annonce${d.sent > 1 ? 's' : ''} diffusée${d.sent > 1 ? 's' : ''} dans la chaîne`, d.failed ? 'triangle-alert' : 'circle-check'); }
+  if (d.error === 'not_configured') {
+    // Publication automatique pas encore branchée : message prêt à coller, chaîne ouverte
+    try { await navigator.clipboard.writeText(list.map(channelMsg).join('\n\n— — —\n\n')); } catch {}
+    window.open(CHANNEL_URL, '_blank', 'noopener');
+    render();
+    return toast('Messages copiés : collez-les dans la chaîne (publication automatique non configurée)', 'clipboard-copy');
+  }
+  render();
+  toast(d.error === 'forbidden' ? 'Compte non administrateur' : 'Diffusion impossible pour le moment, réessayez', 'circle-alert');
+}
 
 /* ---- Vue d’ensemble ---- */
 // Chiffre d'affaires : période affichée en tête de la vue d'ensemble
@@ -352,7 +391,6 @@ VIEWS.vue = () => {
     repOpen.length && focus.go !== '#signalements' ? ['#signalements', `Signalements · ${repOpen.length}`] : null].filter(Boolean);
 
   const kpi = (icon, value, unit, label, chip, tone = '') => `<article class="kpi2"><header><span class="kpi2__ico"><i data-lucide="${icon}"></i></span>${chip ? `<span class="chip2${tone ? ` chip2--${tone}` : ''}">${chip}</span>` : ''}</header><p class="kpi2__value">${value}${unit ? ` <small>${unit}</small>` : ''}</p><p class="kpi2__label">${label}</p></article>`;
-  const q = channelQueue(), qTodo = q.filter(p => p.status !== 'sent');
   return `
   <div class="ov">
     <div class="ov__main">
@@ -367,15 +405,7 @@ VIEWS.vue = () => {
       </section>
 
 
-      <section class="card channel" aria-labelledby="chTitle">
-        <header class="card__head"><h2 id="chTitle">Chaîne WhatsApp</h2><span class="chip2${qTodo.length ? '' : ' chip2--mute'}">${qTodo.length ? `${qTodo.length} à diffuser` : 'Tout est diffusé'}</span>
-          <a class="card__link" href="${CHANNEL_URL}" target="_blank" rel="noopener">Ouvrir la chaîne <i data-lucide="arrow-up-right"></i></a></header>
-        ${q.length ? `<ul class="channel__list">${q.slice(0, 6).map(p => `<li class="${p.status === 'sent' ? 'is-sent' : ''}">
-          <pre class="channel__text">${esc(p.text)}</pre>
-          <span class="channel__meta">${p.status === 'sent' ? 'Diffusée' : p.status === 'sending' ? 'Envoi en cours…' : 'À diffuser'} · ${ago(p.at)}</span>
-          <span class="channel__acts">${p.status !== 'sent' ? `<button class="btn btn--ghost btn--xs" type="button" data-ch-copy="${p.id}"><i data-lucide="file"></i> Copier</button><button class="btn btn--dark btn--xs" type="button" data-ch-done="${p.id}"><i data-lucide="check"></i> Diffusée</button>` : ''}</span>
-        </li>`).join('')}</ul>` : '<p class="empty-line muted">Les nouvelles annonces apparaîtront ici, avec leur message prêt à copier.</p>'}
-      </section>
+      ${channelCard()}
     </div>
 
     <aside class="ov__side">
@@ -412,14 +442,7 @@ VIEWS.vue = () => {
 VIEWS.vue.after = () => {
   $$('[data-rp]').forEach(b => b.addEventListener('click', () => { revPeriod = b.dataset.rp; render(); }));
   $$('[data-goto-tab]').forEach(a => a.addEventListener('click', () => { annFilter = a.dataset.gotoTab; }));
-  $$('[data-ch-copy]').forEach(b => b.addEventListener('click', async () => {
-    const p = channelQueue().find(x => x.id === b.dataset.chCopy); if (!p) return;
-    try { await navigator.clipboard.writeText(p.text); toast('Message copié : collez-le dans la chaîne'); } catch { toast('Copie impossible : sélectionnez le texte', 'circle-alert'); }
-  }));
-  $$('[data-ch-done]').forEach(b => b.addEventListener('click', () => {
-    saveChannel(channelQueue().map(x => x.id === b.dataset.chDone ? { ...x, status: 'sent' } : x));
-    logAction('Annonce diffusée sur la chaîne WhatsApp'); render(); toast('Annonce marquée comme diffusée');
-  }));
+  $('#chSend')?.addEventListener('click', e => channelSend(e.currentTarget));
   $$('[data-cm]').forEach(b => b.addEventListener('click', () => { chartMode = b.dataset.cm; render(); }));
   const svg = $('#chart svg'), tip = $('#tip');
   if (!svg) return;
@@ -1082,7 +1105,6 @@ setInterval(() => { if (!COLOC_AUTH.session()) location.replace('connexion-admin
 
 // Mise à jour automatique : compte à rebours, expirations, changements faits sur le site
 setInterval(() => { if (!panel.open && !cf.open) render(); }, 60000);
-addEventListener('storage', e => { if (e.key === 'mc_channel_queue' && !panel.open && !cf.open) render(); });
 
 render();
 load().then(() => {
