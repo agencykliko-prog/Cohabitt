@@ -1138,7 +1138,9 @@ fieldset.pub__sec { display: block; }
 .pay__fine a { color: var(--roast-90); }
 .pay__wait { padding: 1.5rem 1.75rem 2.25rem; }
 .pay__ok { padding: 1.75rem 1.75rem 2.25rem; }
-.pay .btn--wave { font-size: 1.0625rem; }
+.pay #payBtn { font-size: 1.0625rem; }
+.phone-anim__body:has(> svg) { display: grid; place-items: center; background: var(--forest, #1D2E1B); color: #fff; }
+.phone-anim__body > svg { width: 30px; height: 30px; }
 
 /* Crédits dans le compte */
 .credits { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }

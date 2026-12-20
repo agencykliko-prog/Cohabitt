@@ -766,7 +766,7 @@ $('#visitBtn').addEventListener('click', () => {
   });
 });
 
-/* ---------- Paiement Wave (minimaliste) : choix de l'offre, numéro, payer ---------- */
+/* ---------- Paiement Mobile Money via SasPay (minimaliste) : choix de l'offre, numéro, payer ---------- */
 const payDlg = $('#pay');
 let payCtx = null, payOffer = null;
 const payView = v => $$('.pay__view', payDlg).forEach(x => x.hidden = x.dataset.pay !== v);
@@ -824,7 +824,8 @@ const WAVE_FN = `${SB_URL}/functions/v1/wave-checkout`;
 const SASPAY_FN = `${SB_URL}/functions/v1/saspay`;
 // Prestataire : SasPay (Wave, Orange Money, MTN, Moov…) dès que sa clé est configurée côté serveur,
 // sinon Wave direct, sinon paiement simulé.
-let PAY_LIVE = false, PAY_FN = WAVE_FN, PAY_PROVIDER = 'wave';
+// Habillage SasPay par défaut (y compris en démo) ; Wave seulement si Wave direct est le seul prestataire actif.
+let PAY_LIVE = false, PAY_FN = WAVE_FN, PAY_PROVIDER = 'saspay';
 function brandPay() {
   const sp = PAY_PROVIDER === 'saspay';
   $('#payKicker').textContent = sp ? 'Paiement Mobile Money' : 'Paiement Wave';
@@ -832,12 +833,16 @@ function brandPay() {
   $('#payTelLabel').textContent = sp ? 'Votre numéro de téléphone' : 'Votre numéro Wave';
   $('#payWaitTitle').textContent = sp ? 'Finalisez le paiement' : 'Validez dans Wave';
   $('#payFineText').textContent = sp ? 'Wave, Orange Money, MTN ou Moov, sur la page sécurisée SasPay' : 'Validation dans l’application Wave';
+  $('#payBtn').className = `btn ${sp ? 'btn--dark' : 'btn--wave'} btn--block btn--lg`;
+  $('#payAnim').innerHTML = sp ? '<i data-lucide="smartphone"></i>' : '<img src="assets/wave.png" alt="">';
+  $('#payHelpText').textContent = `La page de paiement ${sp ? 'SasPay' : 'Wave'} s’est ouverte. Payez, puis revenez ici : la suite se fait toute seule.`;
+  icons();
   if (payOffer) pickOffer(payOffer.key);
 }
 fetch(SASPAY_FN, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(d => {
   if (d.live) { PAY_FN = SASPAY_FN; PAY_PROVIDER = 'saspay'; PAY_LIVE = true; brandPay(); return; }
-  return fetch(WAVE_FN, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(w => { PAY_LIVE = !!w.live; });
-}).catch(() => fetch(WAVE_FN, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(w => { PAY_LIVE = !!w.live; }).catch(() => {}));
+  return fetch(WAVE_FN, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(w => { PAY_LIVE = !!w.live; if (PAY_LIVE) { PAY_PROVIDER = 'wave'; brandPay(); } });
+}).catch(() => fetch(WAVE_FN, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(w => { PAY_LIVE = !!w.live; if (PAY_LIVE) { PAY_PROVIDER = 'wave'; brandPay(); } }).catch(() => {}));
 async function waveFn(body) {
   let r, d;
   try { r = await fetch(PAY_FN, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); d = await r.json().catch(() => ({})); }
@@ -868,7 +873,7 @@ $('#payForm').addEventListener('submit', e => {
   e.preventDefault();
   const tel = $('#payTel');
   if (tel.value.replace(/\D/g, '').length !== 10) {
-    $('#payErr').textContent = 'Entrez votre numéro Wave à 10 chiffres.';
+    $('#payErr').textContent = PAY_PROVIDER === 'saspay' ? 'Entrez votre numéro à 10 chiffres.' : 'Entrez votre numéro Wave à 10 chiffres.';
     tel.closest('.phone').classList.add('is-error');
     tel.focus();
     return;
