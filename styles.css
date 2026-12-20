@@ -840,6 +840,10 @@ a.live__stat:hover { color: var(--roast); text-decoration: underline; text-decor
 
 /* code WhatsApp */
 .otp__lead { color: var(--roast-90); }
+.otp__show { display: grid; justify-items: center; gap: .3rem; margin: .25rem 0 1rem; padding: 1rem; border-radius: 16px; background: var(--bamboo-soft, #F3E5C7); text-align: center; }
+.otp__show span { font-size: .8125rem; font-weight: 600; color: var(--forest-70, #4D5A48); }
+.otp__show strong { font-size: 2rem; font-weight: 800; letter-spacing: .3em; padding-left: .3em; color: var(--forest, #1D2E1B); font-variant-numeric: tabular-nums; }
+.otp__show small { font-size: .75rem; color: var(--forest-70, #4D5A48); }
 .otp__boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; }
 .otp__boxes input { width: 100%; aspect-ratio: 1 / 1.15; text-align: center; font-size: 1.6rem; font-weight: 800; border: 1.5px solid var(--line-strong); border-radius: 14px; background: var(--white); outline: none; font-variant-numeric: tabular-nums; transition: border-color .2s, box-shadow .2s; }
 .otp__boxes input:focus { border-color: var(--roast); box-shadow: 0 0 0 4px rgba(29, 46, 27,.12); }

@@ -1533,22 +1533,28 @@ const otpDlg = $('#otp');
 const boxes = $$('#otpBoxes input');
 const isVerified = tel => { const s = session(); return !!(s && s.tel === tel && s.token); };
 let otp = null, otpDone = null, otpBack = null, otpTimerId = null;
-async function sendCode(tel) {
-  otp = { tel, resendAt: Date.now() + 60000 };
+// Demande un code au serveur (Supabase génère les 6 chiffres) ; extra = { email, mode: 'new' | 'login' }
+async function requestCode(tel, extra = {}) {
+  try {
+    const r = await fetch(`${SB_URL}/functions/v1/send-otp`, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ tel, ...extra }) });
+    return await r.json().catch(() => ({ error: 'server' }));
+  } catch { return { error: 'network' }; }
+}
+function showCode(data) {
+  const onScreen = !!(data && data.ok && data.code);
+  $('#otpDemoCode').textContent = onScreen ? data.code : '';
+  $('#otpDemo').hidden = !onScreen;
+  $('#otpLeadText').textContent = onScreen ? 'Code de confirmation généré pour le' : 'Nous avons envoyé un code à 6 chiffres sur WhatsApp au';
+}
+async function sendCode(tel, extra = {}, pre = null) {
+  otp = { tel, extra, resendAt: Date.now() + 60000 };
   $('#otpDemo').hidden = true;
   $('#otpErr').textContent = '';
   tickResend();
-  let r, data;
-  try {
-    r = await fetch(`${SB_URL}/functions/v1/send-otp`, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ tel }) });
-    data = await r.json().catch(() => ({}));
-  } catch { data = { error: 'network' }; }
+  const data = pre || await requestCode(tel, extra);
   if (!otp || otp.tel !== tel) return;
   if (data.retry_in) { otp.resendAt = Date.now() + data.retry_in * 1000; tickResend(); }
-  if (data.ok) {
-    if (data.demo) { $('#otpDemoCode').textContent = data.code; $('#otpDemo').hidden = false; }
-    return;
-  }
+  if (data.ok) { showCode(data); return; }
   otp.resendAt = data.error === 'too_soon' || data.error === 'too_many' ? otp.resendAt : Date.now();
   tickResend();
   $('#otpErr').textContent = {
@@ -1569,13 +1575,13 @@ function tickResend() {
   };
   run(); otpTimerId = setInterval(run, 1000);
 }
-function verifyPhone(tel, done, back) {
+function verifyPhone(tel, done, back, extra = {}, pre = null) {
   otpDone = done;
   otpBack = back || null;
   $('#otpTel').textContent = '+225 ' + tel.replace(/(\d{2})(?=\d)/g, '$1 ');
   boxes.forEach(b => { b.value = ''; b.classList.remove('is-invalid'); });
   $('#otpErr').textContent = '';
-  sendCode(tel);
+  sendCode(tel, extra, pre);
   icons();
   otpDlg.showModal();
   setTimeout(() => boxes[0].focus(), 50);
@@ -1618,10 +1624,10 @@ $('#otpForm').addEventListener('submit', async e => {
   if (res.account && (!account() || account().tel === res.tel)) setAccount(res.account);
   clearInterval(otpTimerId);
   otpDlg.close();
-  toast('Numéro WhatsApp vérifié', 'badge-check');
+  toast('Code confirmé', 'badge-check');
   const done = otpDone; otpDone = null; done && done();
 });
-$('#otpResend').addEventListener('click', () => { sendCode(otp.tel); boxes.forEach(b => { b.value = ''; b.classList.remove('is-invalid'); }); $('#otpErr').textContent = ''; boxes[0].focus(); toast('Nouveau code envoyé sur WhatsApp', 'message-circle'); });
+$('#otpResend').addEventListener('click', () => { sendCode(otp.tel, otp.extra); boxes.forEach(b => { b.value = ''; b.classList.remove('is-invalid'); }); $('#otpErr').textContent = ''; boxes[0].focus(); toast('Nouveau code généré', 'message-circle'); });
 $('#otpChange').addEventListener('click', () => { otpDlg.close(); otpBack && otpBack(); });
 otpDlg.addEventListener('close', () => clearInterval(otpTimerId));
 
@@ -1862,8 +1868,8 @@ function setAccount(a) {
   renderAccountBtn();
 }
 // Crée le compte (prénom fourni) ou retrouve celui du numéro ; renvoie null si aucun compte
-async function signIn(tel, prenom, role) {
-  const a = await rpc('account_upsert', { p_session: sid(), p_prenom: prenom || null, p_role: role || null });
+async function signIn(tel, prenom, role, email) {
+  const a = await rpc('account_upsert', { p_session: sid(), p_prenom: prenom || null, p_role: role || null, p_email: email || null });
   if (!a) return null;
   setAccount(a);
   rpc('my_unlocks', { p_session: sid() }).then(applyUnlocks).catch(() => {});
@@ -1876,7 +1882,7 @@ function renderAccountBtn() {
   $('#signupBtn').hidden = !!acc;
   if (acc) $('#accountInitial').textContent = acc.prenom.charAt(0).toUpperCase();
   $('#menuSignup strong').textContent = acc ? 'Mon compte' : 'Inscription gratuite';
-  $('#menuSignup small').textContent = acc ? `${acc.prenom} · annonces, crédits, contacts` : 'Prénom + WhatsApp, sans mot de passe';
+  $('#menuSignup small').textContent = acc ? `${acc.prenom} · annonces, crédits, contacts` : 'Numéro + e-mail, sans mot de passe';
 }
 function openAccount() {
   if (document.body.classList.contains('menu-open')) setMenu(false);
@@ -1890,7 +1896,7 @@ function suSet(mode) {
   suMode = mode;
   $$('.su-new', suDlg).forEach(x => x.hidden = mode !== 'new');
   $('#suTitle').textContent = mode === 'new' ? 'Créer mon compte' : 'Me connecter';
-  $('#suLead').textContent = mode === 'new' ? 'Gratuit et sans mot de passe : vous recevez un code sur WhatsApp.' : 'Entrez votre numéro : nous vous envoyons un code sur WhatsApp.';
+  $('#suLead').textContent = mode === 'new' ? 'Gratuit et sans mot de passe : un code de confirmation à 6 chiffres s’affiche à l’écran.' : 'Entrez le numéro et l’e-mail de votre compte : un code de confirmation s’affiche à l’écran.';
   $('#suSwitchText').textContent = mode === 'new' ? 'Déjà un compte ?' : 'Pas encore de compte ?';
   $('#suSwitch').textContent = mode === 'new' ? 'Se connecter' : 'Créer un compte';
   $('#suErr').textContent = '';
@@ -1907,7 +1913,7 @@ function openSignup(o = {}) {
   $('#suReason').textContent = o.reason || '';
   icons();
   suDlg.showModal();
-  setTimeout(() => (suMode === 'new' ? suForm.suPrenom : suForm.suTel).focus(), 60);
+  setTimeout(() => (suForm.suTel.value ? suForm.suEmail : suForm.suTel).focus(), 60);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-signup]');
@@ -1915,28 +1921,59 @@ document.addEventListener('click', e => {
   e.preventDefault();
   if (account()) openAccount(); else openSignup();
 });
-$('#suSwitch').addEventListener('click', () => { suSet(suMode === 'new' ? 'login' : 'new'); (suMode === 'new' ? suForm.suPrenom : suForm.suTel).focus(); });
+$('#suSwitch').addEventListener('click', () => { suSet(suMode === 'new' ? 'login' : 'new'); suForm.suTel.focus(); });
 suDlg.addEventListener('click', e => { if (e.target === suDlg) suDlg.close(); });
 suForm.suTel.addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 10); e.target.value = d.replace(/(\d{2})(?=\d)/g, '$1 '); });
-suForm.addEventListener('submit', e => {
+// Prénom d'affichage déduit de l'e-mail (aicha.kone@… → Aicha), modifiable plus tard
+const prenomFromEmail = email => {
+  const part = (email.split('@')[0].split(/[._\-+0-9]+/).find(x => x.length >= 2) || '').toLowerCase();
+  return part ? part.charAt(0).toUpperCase() + part.slice(1, 30) : 'Membre';
+};
+const SU_ERR = {
+  exists: 'Ce numéro a déjà un compte : connectez-vous.',
+  no_account: 'Aucun compte avec ce numéro. Créez-le, c’est gratuit.',
+  email_mismatch: 'Cet e-mail ne correspond pas au compte de ce numéro.',
+  email_taken: 'Cet e-mail est déjà utilisé par un autre compte.',
+  bad_email: 'Cette adresse e-mail n’est pas valide.',
+  bad_tel: 'Ce numéro n’est pas valide.',
+  too_soon: 'Un code vient d’être généré : patientez une minute avant d’en demander un autre.',
+  too_many: 'Trop de demandes de code. Réessayez dans une heure.',
+  not_configured: 'La confirmation par code est momentanément indisponible.',
+  send_failed: 'Envoi du code impossible pour le moment. Réessayez dans un instant.',
+};
+let suBusy = false;
+suForm.addEventListener('submit', async e => {
   e.preventDefault();
+  if (suBusy) return;
   const tel = digits(suForm.suTel.value);
-  const prenom = suForm.suPrenom.value.trim();
-  const err = (msg, el) => { $('#suErr').textContent = msg; (el.closest('.phone') || el).classList.add('is-invalid'); el.focus(); };
+  const email = suForm.suEmail.value.trim().toLowerCase();
+  const err = (msg, el) => { $('#suErr').textContent = msg; if (el) { (el.closest('.phone') || el).classList.add('is-invalid'); el.focus(); } };
   $$('.is-invalid', suForm).forEach(x => x.classList.remove('is-invalid'));
-  if (suMode === 'new' && prenom.length < 2) return err('Indiquez votre prénom.', suForm.suPrenom);
+  $('#suErr').textContent = '';
   if (tel.length !== 10) return err('Entrez votre numéro WhatsApp à 10 chiffres.', suForm.suTel);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('Entrez une adresse e-mail valide.', suForm.suEmail);
+  const mode = suMode === 'new' ? 'new' : 'login';
+  suBusy = true; $('#suOk').disabled = true;
+  const data = await requestCode(tel, { email, mode });
+  suBusy = false; $('#suOk').disabled = false;
+  if (!data.ok) {
+    if (data.error === 'exists') { suSet('login'); return err(SU_ERR.exists); }
+    if (data.error === 'no_account') { suSet('new'); return err(SU_ERR.no_account); }
+    const field = ['email_mismatch', 'email_taken', 'bad_email'].includes(data.error) ? suForm.suEmail : data.error === 'bad_tel' ? suForm.suTel : null;
+    return err(SU_ERR[data.error] || 'Connexion impossible. Vérifiez votre réseau puis réessayez.', field);
+  }
   const finish = async () => {
     let acc;
-    try { acc = await signIn(tel, suMode === 'new' ? prenom : null, suMode === 'new' ? suForm.suRole.value : null); }
-    catch (e) { $('#suErr').textContent = sbError(e); return; }
-    if (!acc) { suSet('new'); $('#suErr').textContent = 'Aucun compte avec ce numéro. Créez-le, c’est gratuit.'; suForm.suPrenom.focus(); return; }
+    try { acc = await signIn(tel, mode === 'new' ? prenomFromEmail(email) : null, mode === 'new' ? 'cherche' : null, email); }
+    catch (e2) { suDlg.showModal(); return err(String(e2.message || '').includes('email_taken') ? SU_ERR.email_taken : sbError(e2), suForm.suEmail); }
+    if (!acc) { suDlg.showModal(); suSet('new'); return err(SU_ERR.no_account); }
     store.set('mc_tel', suForm.suTel.value);
     suDlg.close();
-    toast(suMode === 'new' ? `Bienvenue ${acc.prenom} ! Votre compte gratuit est créé.` : `Bon retour ${acc.prenom} !`, 'user-round-check');
+    toast(mode === 'new' ? 'Bienvenue ! Votre compte gratuit est créé.' : `Bon retour ${acc.prenom} !`, 'user-round-check');
     const t = suThen; suThen = null; if (t) t();
   };
-  if (isVerified(tel)) finish(); else verifyPhone(tel, finish, () => { suForm.suTel.focus(); suForm.suTel.select(); });
+  suDlg.close();
+  verifyPhone(tel, finish, () => { suDlg.showModal(); suForm.suTel.focus(); }, { email, mode }, data);
 });
 
 function selectTab(id) {

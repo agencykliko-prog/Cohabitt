@@ -18,8 +18,8 @@
 //   SASPAY_API_BASE         facultatif ; par défaut https://api.saspay.me/api/v1
 //   SASPAY_FEE_MODE         facultatif ; DEDUCTED (par défaut : le client paie le prix affiché)
 //                           ou ADD_ON (les frais s'ajoutent au prix pour le client)
-//   SASPAY_CUSTOMER_EMAIL   facultatif ; e-mail transmis à SasPay (champ obligatoire, nos clients
-//                           s'inscrivent par WhatsApp) ; par défaut support@cohabitt.ci
+//   SASPAY_CUSTOMER_EMAIL   facultatif ; e-mail de secours transmis à SasPay si le compte n'en a pas
+//                           (l'e-mail du compte est utilisé en priorité) ; par défaut support@cohabitt.ci
 //   SITE_URLS               adresses du site autorisées pour le retour, séparées par des virgules
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
     if (!SITES().includes(origin)) origin = SITES()[0];
     const payer = String(b.payer || '').replace(/\D/g, '');
     const { data: acc } = await db.from('payments').select('tel, label').eq('id', p.payment).maybeSingle();
-    const { data: who } = acc ? await db.from('accounts').select('prenom').eq('tel', acc.tel).maybeSingle() : { data: null };
+    const { data: who } = acc ? await db.from('accounts').select('prenom, email').eq('tel', acc.tel).maybeSingle() : { data: null };
     const fee = env('SASPAY_FEE_MODE') === 'ADD_ON' ? 'ADD_ON' : 'DEDUCTED';
     try {
       const s = await saspay('POST', '/checkout-sessions/', {
@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
         country: 'CI',
         description: `Cohabitt · ${acc?.label || 'achat'}`.slice(0, 120),
         customer_name: who?.prenom || 'Client Cohabitt',
-        customer_email: env('SASPAY_CUSTOMER_EMAIL') || 'support@cohabitt.ci',
+        customer_email: who?.email || env('SASPAY_CUSTOMER_EMAIL') || 'support@cohabitt.ci',
         ...(/^0\d{9}$/.test(payer) ? { customer_phone: '+225' + payer } : {}),
         return_url: `${origin}/?pay=ok&p=${p.payment}`,
         metadata: { payment: p.payment },

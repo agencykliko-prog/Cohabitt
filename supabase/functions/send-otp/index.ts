@@ -10,8 +10,12 @@
 //        WHATSAPP_LANG (défaut fr)
 //   B. Pont WhatsApp auto-hébergé (dossier whatsapp-bridge/) :
 //        WA_BRIDGE_URL, WA_BRIDGE_SECRET
-//   Aucun des deux : mode démonstration, le code est renvoyé au site et affiché à l'écran.
-//        Pour interdire ce mode en production : OTP_DEMO=off
+//   Aucun des deux (cas actuel) : le code à 6 chiffres est généré ici et renvoyé au site,
+//        qui l'affiche à l'écran pour que la personne le saisisse. Pour l'interdire : OTP_DEMO=off
+//
+// Inscription / connexion : le site envoie aussi l'e-mail et le mode (« new » ou « login »).
+//   new   : refusé si le numéro a déjà un compte (exists) ou si l'e-mail est pris (email_taken)
+//   login : refusé si aucun compte (no_account) ou si l'e-mail ne correspond pas (email_mismatch)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const env = (k: string) => Deno.env.get(k) || '';
@@ -41,7 +45,7 @@ function randomCode() {
 function provider() {
   if (env('WHATSAPP_TOKEN') && env('WHATSAPP_PHONE_ID') && env('WHATSAPP_TEMPLATE')) return 'meta';
   if (env('WA_BRIDGE_URL') && env('WA_BRIDGE_SECRET')) return 'bridge';
-  return env('OTP_DEMO') === 'off' ? 'none' : 'demo';
+  return env('OTP_DEMO') === 'off' ? 'none' : 'screen';
 }
 
 async function sendMeta(tel: string, code: string) {
@@ -81,14 +85,26 @@ Deno.serve(async (req) => {
   if (req.method === 'GET') return json({ mode: provider() });   // état du service (centre de contrôle), sans secret
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
 
-  const { tel } = await req.json().catch(() => ({ tel: '' }));
+  const { tel, email: rawEmail, mode: flow } = await req.json().catch(() => ({ tel: '' }));
   if (!/^0[0-9]{9}$/.test(String(tel || ''))) return json({ error: 'bad_tel' }, 400);
+  const email = String(rawEmail || '').trim().toLowerCase();
+  if ((flow === 'new' || flow === 'login') && (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) return json({ error: 'bad_email' }, 400);
 
   const mode = provider();
   if (mode === 'none') return json({ error: 'not_configured' }, 503);
 
   const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
   const now = Date.now();
+
+  // Inscription : numéro libre et e-mail libre · Connexion : compte existant et e-mail correspondant
+  if (flow === 'new' || flow === 'login') {
+    const { data: acc } = await db.from('accounts').select('tel, email').eq('tel', tel).maybeSingle();
+    if (flow === 'new' && acc) return json({ error: 'exists' }, 409);
+    if (flow === 'login' && !acc) return json({ error: 'no_account' }, 404);
+    if (flow === 'login' && acc.email && acc.email.toLowerCase() !== email) return json({ error: 'email_mismatch' }, 403);
+    const { data: other } = await db.from('accounts').select('tel').eq('email', email).neq('tel', tel).limit(1);
+    if (other && other.length) return json({ error: 'email_taken' }, 409);
+  }
 
   // Limite par adresse IP
   const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'inconnue';
@@ -129,5 +145,5 @@ Deno.serve(async (req) => {
     sent_count: ipFresh ? 1 : ipRow.sent_count + 1,
   });
 
-  return json({ ok: true, retry_in: RESEND_S, minutes: CODE_MINUTES, ...(mode === 'demo' ? { demo: true, code } : {}) });
+  return json({ ok: true, retry_in: RESEND_S, minutes: CODE_MINUTES, ...(mode === 'screen' ? { screen: true, demo: true, code } : {}) });
 });

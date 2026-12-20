@@ -36,11 +36,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp?v=2" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=6" as="script">
-  <link rel="preload" href="script.js?v=84" as="script">
+  <link rel="preload" href="script.js?v=85" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=127">
+  <link rel="stylesheet" href="styles.css?v=128">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -84,7 +84,7 @@
       </a>
       <a href="#inscription" class="menu__card" data-signup id="menuSignup">
         <i data-lucide="user-round"></i>
-        <span><strong>Inscription gratuite</strong><small>Prénom + WhatsApp, sans mot de passe</small></span>
+        <span><strong>Inscription gratuite</strong><small>Numéro + e-mail, sans mot de passe</small></span>
         <i data-lucide="arrow-up-right"></i>
       </a>
       <div class="menu__foot">
@@ -719,27 +719,19 @@
     </header>
     <div class="modal__body su-body">
       <p class="su-reason" id="suReason" hidden></p>
-      <p class="su-lead" id="suLead">Gratuit et sans mot de passe : vous recevez un code sur WhatsApp.</p>
-      <label class="field su-new">
-        <span>Prénom</span>
-        <input name="suPrenom" maxlength="30" autocomplete="given-name" placeholder="Aïcha">
-      </label>
+      <p class="su-lead" id="suLead">Gratuit et sans mot de passe : un code de confirmation à 6 chiffres s’affiche à l’écran.</p>
       <label class="field">
         <span>Numéro WhatsApp</span>
         <div class="phone"><span class="phone__prefix">+225</span><input name="suTel" type="tel" inputmode="numeric" placeholder="07 00 00 00 00" autocomplete="tel-national"></div>
       </label>
-      <fieldset class="field su-new">
-        <legend>Vous êtes</legend>
-        <div class="su-roles">
-          <label><input type="radio" name="suRole" value="cherche" checked><span>Je cherche un logement</span></label>
-          <label><input type="radio" name="suRole" value="locataire"><span>Je cherche des colocataires</span></label>
-          <label><input type="radio" name="suRole" value="proprietaire"><span>Je suis propriétaire</span></label>
-        </div>
-      </fieldset>
+      <label class="field">
+        <span>Adresse e-mail</span>
+        <input name="suEmail" type="email" inputmode="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="aicha@exemple.com">
+      </label>
       <p class="form-msg is-error" id="suErr" role="alert"></p>
     </div>
     <footer class="modal__foot su-foot">
-      <button class="btn btn--dark btn--block" type="submit" id="suOk">Recevoir mon code <i data-lucide="arrow-right"></i></button>
+      <button class="btn btn--dark btn--block" type="submit" id="suOk">Obtenir mon code <i data-lucide="arrow-right"></i></button>
       <p class="su-switch"><span id="suSwitchText">Déjà un compte ?</span> <button type="button" class="su-switch__btn" id="suSwitch">Se connecter</button></p>
       <p class="consent su-new">En continuant, vous acceptez les <a href="conditions.html" target="_blank">conditions</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
     </footer>
@@ -812,11 +804,12 @@
 <dialog class="modal modal--sm" id="otp" aria-labelledby="otpTitle">
   <form class="modal__inner" id="otpForm" novalidate>
     <header class="modal__head">
-      <h2 class="modal__title" id="otpTitle">Entrez le code reçu</h2>
+      <h2 class="modal__title" id="otpTitle">Code de confirmation</h2>
       <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
     </header>
     <div class="modal__body">
-      <p class="otp__lead">Nous avons envoyé un code à 6 chiffres sur WhatsApp au <strong id="otpTel"></strong>.</p>
+      <p class="otp__lead"><span id="otpLeadText">Code à 6 chiffres pour le</span> <strong id="otpTel"></strong></p>
+      <div class="otp__show" id="otpDemo" hidden aria-live="polite"><span>Votre code</span><strong id="otpDemoCode"></strong><small>Saisissez-le ci-dessous · valable 10 minutes</small></div>
       <div class="otp__boxes" id="otpBoxes" role="group" aria-label="Code à 6 chiffres">
         <input inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Chiffre 1">
         <input inputmode="numeric" maxlength="1" aria-label="Chiffre 2">
@@ -827,10 +820,9 @@
       </div>
       <p class="form-msg is-error" id="otpErr" role="alert"></p>
       <p class="otp__resend"><span id="otpTimer"></span> <button type="button" class="otp__link" id="otpResend" hidden>Renvoyer le code</button> · <button type="button" class="otp__link" id="otpChange">Modifier le numéro</button></p>
-      <p class="pay__demo" id="otpDemo"><i data-lucide="flask-conical"></i> <span>Mode démonstration : aucun message n’est envoyé. Votre code est <strong id="otpDemoCode"></strong>.</span></p>
     </div>
     <footer class="modal__foot">
-      <button class="btn btn--dark btn--block" type="submit" id="otpOk">Vérifier le numéro</button>
+      <button class="btn btn--dark btn--block" type="submit" id="otpOk">Confirmer</button>
     </footer>
   </form>
 </dialog>
@@ -890,6 +882,6 @@
 </svg>
 
 <script src="assets/icons.js?v=6" defer></script>
-<script src="script.js?v=84" defer></script>
+<script src="script.js?v=85" defer></script>
 </body>
 </html>

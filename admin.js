@@ -872,7 +872,7 @@ VIEWS.reglages.after = () => {
     const row = (ok, label, detail, warn) => `<li><span>${label}<small class="block muted">${detail}</small></span>${badge(ok ? 'paid' : warn ? 'pending' : 'failed', ok ? 'Actif' : warn ? 'Démo' : 'Non branché')}</li>`;
     const mode = otp && otp.mode;
     $('#services').innerHTML = [
-      row(mode === 'meta' || mode === 'bridge', 'Code de vérification WhatsApp', mode === 'meta' ? 'API officielle Meta' : mode === 'bridge' ? 'Pont WhatsApp auto-hébergé' : mode === 'demo' ? 'Code affiché à l’écran : voir CODE-WHATSAPP.md' : 'Désactivé', mode === 'demo'),
+      row(['meta', 'bridge', 'screen', 'demo'].includes(mode), 'Code de confirmation (6 chiffres)', mode === 'meta' ? 'Envoyé par WhatsApp (API officielle Meta)' : mode === 'bridge' ? 'Envoyé par WhatsApp (pont auto-hébergé)' : mode === 'screen' || mode === 'demo' ? 'Généré par Supabase, affiché à l’écran' : 'Désactivé'),
       row(sp && sp.live, 'Paiement SasPay (Mobile Money)', sp && sp.live ? (sp.test ? 'Clé de test : paiements fictifs SasPay' : 'Vrais paiements') : 'Clé SASPAY_API_KEY absente : voir PAIEMENT-SASPAY.md', sp && sp.test),
       row(sp && sp.webhook, 'Confirmations SasPay (webhook)', sp && sp.webhook ? 'Secret configuré' : 'Secret SASPAY_WEBHOOK_SECRET absent', false),
       row(wave && wave.live, 'Paiement Wave', wave && wave.live ? 'Vrais paiements' : wave && wave.demo ? 'Paiements simulés : voir PAIEMENT-WAVE.md' : 'Paiements désactivés', wave && wave.demo),
