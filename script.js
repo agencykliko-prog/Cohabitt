@@ -773,7 +773,7 @@ const payView = v => $$('.pay__view', payDlg).forEach(x => x.hidden = x.dataset.
 function pickOffer(key) {
   payOffer = payCtx.offers.find(o => o.key === key) || payCtx.offers[0];
   $$('.offer', payDlg).forEach(x => x.setAttribute('aria-checked', String(x.dataset.key === payOffer.key)));
-  $('#payBtnLabel').textContent = `Payer ${fmt(payOffer.amount)} F avec Wave`;
+  $('#payBtnLabel').textContent = PAY_PROVIDER === 'saspay' ? `Payer ${fmt(payOffer.amount)} F` : `Payer ${fmt(payOffer.amount)} F avec Wave`;
 }
 function pay(ctx) {
   payCtx = ctx;
@@ -821,16 +821,31 @@ function confetti() {
 /* Paiement Wave : le serveur crée la session de paiement ; les crédits ne sont ajoutés qu'à la
    confirmation de Wave (webhook ou vérification serveur). Sans clé Wave côté serveur : paiement simulé. */
 const WAVE_FN = `${SB_URL}/functions/v1/wave-checkout`;
-let PAY_LIVE = false;
-fetch(WAVE_FN, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(d => { PAY_LIVE = !!d.live; }).catch(() => {});
+const SASPAY_FN = `${SB_URL}/functions/v1/saspay`;
+// Prestataire : SasPay (Wave, Orange Money, MTN, Moov…) dès que sa clé est configurée côté serveur,
+// sinon Wave direct, sinon paiement simulé.
+let PAY_LIVE = false, PAY_FN = WAVE_FN, PAY_PROVIDER = 'wave';
+function brandPay() {
+  const sp = PAY_PROVIDER === 'saspay';
+  $('#payKicker').textContent = sp ? 'Paiement Mobile Money' : 'Paiement Wave';
+  $('#payKickerImg').hidden = sp;
+  $('#payTelLabel').textContent = sp ? 'Votre numéro de téléphone' : 'Votre numéro Wave';
+  $('#payWaitTitle').textContent = sp ? 'Finalisez le paiement' : 'Validez dans Wave';
+  $('#payFineText').textContent = sp ? 'Wave, Orange Money, MTN ou Moov, sur la page sécurisée SasPay' : 'Validation dans l’application Wave';
+  if (payOffer) pickOffer(payOffer.key);
+}
+fetch(SASPAY_FN, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(d => {
+  if (d.live) { PAY_FN = SASPAY_FN; PAY_PROVIDER = 'saspay'; PAY_LIVE = true; brandPay(); return; }
+  return fetch(WAVE_FN, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(w => { PAY_LIVE = !!w.live; });
+}).catch(() => fetch(WAVE_FN, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(w => { PAY_LIVE = !!w.live; }).catch(() => {}));
 async function waveFn(body) {
   let r, d;
-  try { r = await fetch(WAVE_FN, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); d = await r.json().catch(() => ({})); }
+  try { r = await fetch(PAY_FN, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); d = await r.json().catch(() => ({})); }
   catch { throw Object.assign(new Error('network'), { code: 'network' }); }
   if (!r.ok) throw Object.assign(new Error(d.error || 'server'), { code: d.error || 'server' });
   return d;
 }
-const PAY_ERR = { wave_unavailable: 'Wave ne répond pas pour le moment. Réessayez dans un instant.', expired: 'Le délai de paiement est dépassé.', failed: 'Le paiement n’a pas abouti.',
+const PAY_ERR = { wave_unavailable: 'Wave ne répond pas pour le moment. Réessayez dans un instant.', saspay_unavailable: 'Le service de paiement ne répond pas pour le moment. Réessayez dans un instant.', busy: 'Trop de demandes en même temps : réessayez dans une minute.', expired: 'Le délai de paiement est dépassé.', failed: 'Le paiement n’a pas abouti.',
   insufficient_funds: 'Solde Wave insuffisant.', 'insufficient-funds': 'Solde Wave insuffisant.', 'payer-mobile-mismatch': 'Payez avec le numéro Wave indiqué.', timeout: 'Paiement non confirmé pour l’instant.' };
 // Attend la confirmation (toutes les 3 s, jusqu'à 20 min) ; s'arrête si la fenêtre est fermée
 function waitPayment(payment, stillWaiting = () => true) {
@@ -908,7 +923,7 @@ $('#payForm').addEventListener('submit', e => {
 /* Retour depuis Wave (?wave=ok|err&p=…) : onglet ouvert par Wave, ou page quittée pour payer */
 (async () => {
   const q = new URLSearchParams(location.search);
-  const w = q.get('wave'), pid = q.get('p');
+  const w = q.get('wave') || q.get('pay'), pid = q.get('p');
   if (!w) return;
   history.replaceState(null, '', location.pathname + location.hash);
   if (window.opener && !window.opener.closed) {       // l'onglet d'origine attend déjà la confirmation
@@ -918,7 +933,7 @@ $('#payForm').addEventListener('submit', e => {
   }
   const pend = store.get('mc_pending_pay', null);
   if (w !== 'ok' || !pid) { store.set('mc_pending_pay', null); return toast('Paiement annulé ou refusé. Aucun montant n’a été débité.', 'circle-x'); }
-  toast('Confirmation du paiement Wave…', 'refresh-cw');
+  toast('Confirmation du paiement…', 'refresh-cw');
   let st;
   try { st = await waitPayment(pid); } catch (e) { return toast(PAY_ERR[e.code] || 'Paiement non confirmé. S’il a été débité, il sera crédité automatiquement.', 'triangle-alert'); }
   store.set('mc_pending_pay', null);

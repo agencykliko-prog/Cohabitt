@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp?v=2" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=5" as="script">
-  <link rel="preload" href="script.js?v=81" as="script">
+  <link rel="preload" href="script.js?v=82" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
@@ -816,7 +816,7 @@
 <dialog class="modal modal--sm pay" id="pay" aria-labelledby="payTitle">
   <form class="modal__inner" id="payForm" novalidate>
     <header class="pay__top">
-      <p class="pay__kicker"><img src="assets/wave.png" alt="" width="20" height="20" loading="lazy"> Paiement Wave</p>
+      <p class="pay__kicker"><img id="payKickerImg" src="assets/wave.png" alt="" width="20" height="20" loading="lazy"> <span id="payKicker">Paiement Wave</span></p>
       <button class="icon-btn" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
     </header>
 
@@ -825,12 +825,12 @@
       <p class="pay__lead" id="payLead"></p>
       <div class="offers" id="payOffers" role="radiogroup" aria-labelledby="payTitle"></div>
       <label class="field pay__field">
-        <span>Votre numéro Wave</span>
+        <span id="payTelLabel">Votre numéro Wave</span>
         <div class="phone"><span class="phone__prefix">+225</span><input id="payTel" type="tel" inputmode="numeric" placeholder="07 00 00 00 00" autocomplete="tel-national" required></div>
       </label>
       <p class="form-msg is-error" id="payErr" role="alert"></p>
       <button class="btn btn--wave btn--block btn--lg" type="submit" id="payBtn"><span id="payBtnLabel">Payer 1 000 F</span></button>
-      <p class="pay__fine"><i data-lucide="lock"></i> Validation dans l’application Wave<span id="payDemo" hidden> · démo, aucun débit</span> · <a href="conditions.html#tarifs" target="_blank">Conditions</a></p>
+      <p class="pay__fine"><i data-lucide="lock"></i> <span id="payFineText">Validation dans l’application Wave</span><span id="payDemo" hidden> · démo, aucun débit</span> · <a href="conditions.html#tarifs" target="_blank">Conditions</a></p>
     </div>
 
     <div class="pay__view pay__wait" data-pay="wait" hidden>
@@ -838,7 +838,7 @@
         <span class="phone-anim__ring"></span><span class="phone-anim__ring"></span>
         <span class="phone-anim__body"><img src="assets/wave.png" alt="" loading="lazy"></span>
       </div>
-      <p class="pay__wait-title" role="status">Validez dans Wave</p>
+      <p class="pay__wait-title" role="status" id="payWaitTitle">Validez dans Wave</p>
       <p class="muted" id="payWaitText"><strong id="payWaitAmount">1 000 F</strong> demandés au <strong id="payWaitTel"></strong></p>
       <p class="pay__wait-help" id="payWaitHelp" hidden>La page de paiement Wave s’est ouverte. Payez, puis revenez ici : la suite se fait toute seule. <a href="#" id="payReopen">Rouvrir Wave</a></p>
       <div class="pay__bar" aria-hidden="true"><span></span></div>
@@ -867,6 +867,6 @@
 </svg>
 
 <script src="assets/icons.js?v=5" defer></script>
-<script src="script.js?v=81" defer></script>
+<script src="script.js?v=82" defer></script>
 </body>
 </html>

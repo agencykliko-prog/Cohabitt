@@ -606,19 +606,33 @@ function refund(pid, then) {
   const p = DB.payments.find(x => x.id === pid); if (!p) return;
   confirmBox({
     title: 'Rembourser le paiement', ok: `Rembourser ${fmt(p.amount)} FCFA`, danger: true,
-    body: `<p><strong>${fmt(p.amount)} FCFA</strong> seront renvoyés sur le compte Wave de ${esc(user(p.user).name)} (${tel(user(p.user).tel)}).</p><p class="muted">Référence ${p.id} · ${p.label} du ${dFr(p.at, { day: 'numeric', month: 'long' })}.</p>`,
+    body: `<p><strong>${fmt(p.amount)} FCFA</strong> seront renvoyés au client ${esc(user(p.user).name)} (${tel(user(p.user).tel)}).</p><p class="muted">Référence ${p.id} · ${p.label} du ${dFr(p.at, { day: 'numeric', month: 'long' })}.</p>`,
     onOk: async () => {
       // Remboursement réel par Wave (fonction serveur wave-checkout, réservée aux admins)
       const s = await COLOC_AUTH.refresh(false);
       if (!s) return location.replace('connexion-admin.html?expired=1');
-      let r, d;
-      try {
-        r = await fetch(`${SB_URL}/functions/v1/wave-checkout`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'refund', payment: p.id }) });
-        d = await r.json().catch(() => ({}));
-      } catch { d = { error: 'network' }; }
+      const call = async (fn, extra = {}) => {
+        try {
+          const res = await fetch(`${SB_URL}/functions/v1/${fn}`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'refund', payment: p.id, ...extra }) });
+          return [res, await res.json().catch(() => ({}))];
+        } catch { return [null, { error: 'network' }]; }
+      };
+      // Paiement SasPay : pas de remboursement par API, il se fait dans le tableau de bord SasPay puis se confirme ici
+      let [r, d] = await call('saspay');
+      if (d.error === 'manual_refund') {
+        return confirmBox({ title: 'Remboursement SasPay', ok: 'C’est remboursé', danger: true,
+          body: `<p>Remboursez <strong>${fmt(p.amount)} FCFA</strong> à ${esc(user(p.user).name)} (${tel(user(p.user).tel)}) depuis le tableau de bord SasPay (app.saspay.me).</p><p class="muted">Transaction SasPay : ${esc(d.transaction || 'voir le tableau de bord')}. Confirmez seulement une fois le remboursement effectué : le paiement sera marqué remboursé.</p>`,
+          onOk: async () => {
+            const [r2, d2] = await call('saspay', { manual_done: true });
+            if (!r2 || !r2.ok) return toast('Remboursement non enregistré : réessayez', 'circle-alert');
+            logAction(`Remboursement SasPay ${fmt(p.amount)} FCFA : ${user(p.user).name} (${p.id})`);
+            await load(); render(); toast(`${fmt(p.amount)} FCFA marqués remboursés`); then && then();
+          } });
+      }
+      if (d.error === 'other_provider' || d.error === 'not_found' || (r && r.status === 404)) [r, d] = await call('wave-checkout');
       if (!r || !r.ok) return toast({ forbidden: 'Remboursement refusé : compte non administrateur', wave_refund_failed: 'Wave a refusé le remboursement : réessayez ou passez par Wave Business', not_configured: 'Clé Wave non configurée', not_refundable: 'Ce paiement n’est plus remboursable' }[d.error] || 'Remboursement impossible pour le moment', 'circle-alert');
       logAction(`Remboursement ${fmt(p.amount)} FCFA : ${user(p.user).name} (${p.id})${d.real ? '' : ' · simulé'}`);
-      await load(); render(); toast(d.real ? `${fmt(p.amount)} FCFA remboursés sur le compte Wave du client` : `${fmt(p.amount)} FCFA marqués remboursés (paiement simulé)`);
+      await load(); render(); toast(d.real ? `${fmt(p.amount)} FCFA remboursés au client` : `${fmt(p.amount)} FCFA marqués remboursés (paiement simulé)`);
       then && then();
     },
   });
@@ -854,11 +868,13 @@ VIEWS.reglages.after = () => {
     onOk: () => window.act('admin_set_admin', { p_email: b.dataset.rmAdmin, p_add: false }, 'Administrateur retiré') })));
   // État des services (les fonctions serveur indiquent seulement si elles sont configurées, jamais les clés)
   const fn = n => fetch(`${SB_URL}/functions/v1/${n}`, { headers: { apikey: SB_KEY } }).then(r => r.json()).catch(() => null);
-  Promise.all([fn('send-otp'), fn('wave-checkout')]).then(([otp, wave]) => {
+  Promise.all([fn('send-otp'), fn('wave-checkout'), fn('saspay')]).then(([otp, wave, sp]) => {
     const row = (ok, label, detail, warn) => `<li><span>${label}<small class="block muted">${detail}</small></span>${badge(ok ? 'paid' : warn ? 'pending' : 'failed', ok ? 'Actif' : warn ? 'Démo' : 'Non branché')}</li>`;
     const mode = otp && otp.mode;
     $('#services').innerHTML = [
       row(mode === 'meta' || mode === 'bridge', 'Code de vérification WhatsApp', mode === 'meta' ? 'API officielle Meta' : mode === 'bridge' ? 'Pont WhatsApp auto-hébergé' : mode === 'demo' ? 'Code affiché à l’écran : voir CODE-WHATSAPP.md' : 'Désactivé', mode === 'demo'),
+      row(sp && sp.live, 'Paiement SasPay (Mobile Money)', sp && sp.live ? (sp.test ? 'Clé de test : paiements fictifs SasPay' : 'Vrais paiements') : 'Clé SASPAY_API_KEY absente : voir PAIEMENT-SASPAY.md', sp && sp.test),
+      row(sp && sp.webhook, 'Confirmations SasPay (webhook)', sp && sp.webhook ? 'Secret configuré' : 'Secret SASPAY_WEBHOOK_SECRET absent', false),
       row(wave && wave.live, 'Paiement Wave', wave && wave.live ? 'Vrais paiements' : wave && wave.demo ? 'Paiements simulés : voir PAIEMENT-WAVE.md' : 'Paiements désactivés', wave && wave.demo),
       row(wave && wave.webhook, 'Confirmations Wave (webhook)', wave && wave.webhook ? 'Secret configuré' : 'Secret WAVE_WEBHOOK_SECRET absent', false),
       row(true, 'Base de données et connexion', 'Supabase · Paris'),
