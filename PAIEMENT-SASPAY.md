@@ -1,7 +1,7 @@
-# Paiement Mobile Money avec SasPay — mise en service
+# Paiement Wave via SasPay — mise en service
 
-SasPay remplace l'intégration Wave directe : le client choisit **Wave, Orange Money, MTN ou Moov**
-(selon votre compte marchand) sur une page de paiement sécurisée SasPay.
+SasPay remplace l'intégration Wave directe : le client paie **avec Wave**
+sur une page de paiement sécurisée SasPay. Le site garde l’habillage Wave (logo, bouton bleu, animation).
 
 ## Comment ça marche
 1. Le client choisit un pack → le site appelle la fonction Supabase **`saspay`** (`action: create`).

@@ -3,7 +3,7 @@
 //   GET                         → { live, webhook }  (live = clé SasPay configurée)
 //   POST { action: 'create', session, offer, listing?, payer?, return_url }
 //        → { payment, url }       ouvrir url : page de paiement hébergée SasPay
-//                                 (Wave, Orange Money, MTN, Moov, carte selon le compte marchand)
+//                                 (le site présente le paiement comme un paiement Wave)
 //   POST { action: 'check', session, payment }
 //        → { status, wallet, ... } ; interroge SasPay si le paiement est encore en attente
 //   POST { action: 'refund', payment }  (administrateurs) → SasPay n'expose pas de remboursement
