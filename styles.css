@@ -818,7 +818,7 @@ a.live__stat:hover { color: var(--roast); text-decoration: underline; text-decor
 
 .resa { margin-top: 1.25rem; padding: 1.1rem 1.2rem; border-radius: var(--r); background: var(--white); border: 1px solid var(--line); display: grid; gap: .8rem; }
 .resa__head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-.resa__head .info__h { margin: 0; }
+.resa__head .info__h, .sheet .resa__head .info__h { margin: 0; }
 .resa__text { font-size: .9375rem; color: var(--roast-90); }
 .resa__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
 .resa__steps li { display: flex; align-items: center; gap: .55rem; font-size: .9375rem; color: var(--roast-70); }
@@ -827,7 +827,10 @@ a.live__stat:hover { color: var(--roast); text-decoration: underline; text-decor
 .resa__steps li.is-done svg { color: #17633A; }
 .resa__wait { display: flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 600; color: #8F3A00; }
 .resa__note { font-size: .8125rem; color: var(--roast-70); }
-.resa .btn { justify-self: start; }
+.resa { grid-template-columns: minmax(0, 1fr); }
+.resa > * { min-width: 0; }
+.resa .btn { justify-self: start; max-width: 100%; white-space: normal; text-align: left; line-height: 1.25; }
+@media (max-width: 600px) { .resa .btn { justify-self: stretch; justify-content: center; text-align: center; } }
 .resa__cancel, .resa__demo { justify-self: start; border: 0; background: none; padding: 0; font-size: .8125rem; color: var(--roast-70); text-decoration: underline; text-underline-offset: .25em; cursor: pointer; display: inline-flex; align-items: center; gap: .35rem; }
 .resa__demo svg { width: 14px; height: 14px; }
 .btn--orange { --bg: #FFE2CC; --fg: #5c2500; border-color: #CDD99C; }
