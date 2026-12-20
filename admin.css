@@ -604,3 +604,128 @@ body.admin { background: #F2F1EA; }
   .tbl:not(.tbl--compact) tfoot tr { display: block; padding: .85rem 1rem; }
   .tbl:not(.tbl--compact) tfoot td { display: flex; justify-content: space-between; border: 0; padding: .2rem 0; }
 }
+
+/* ==========================================================
+   Centre de contrôle v3 : minimaliste, cartes blanches sur crème,
+   lime pour l'état actif, corail réservé aux pastilles et aux actions essentielles
+   ========================================================== */
+body.admin { --cc-bg: #F2F1EA; --cc-card: #FFFFFF; --cc-line: rgba(31, 61, 43, .07); --cc-ink: #1F3D2B; --cc-muted: #5F7266;
+  --coral: #FF7A45; --coral-soft: #FFE6DB; --lime-soft: #EEF5D6; background: var(--cc-bg); }
+body.admin .cc { grid-template-columns: 252px minmax(0, 1fr); gap: 0; }
+
+/* Barre latérale : panneau blanc flottant */
+body.admin .cc-side { position: sticky; top: 16px; height: calc(100vh - 32px); margin: 16px 0 16px 16px; padding: 1.4rem .85rem 1.1rem; border-radius: 26px;
+  background: var(--cc-card); color: var(--cc-ink); border: 1px solid var(--cc-line); box-shadow: 0 1px 2px rgba(31, 61, 43, .03); overflow-y: auto; scrollbar-width: none; }
+body.admin .cc-side::-webkit-scrollbar { display: none; }
+body.admin .cc-side__logo { padding: 0 .65rem; }
+body.admin .cc-side__logo img { height: 25px; }
+body.admin .cc-side__label { margin: .55rem .65rem 1.4rem; font-size: .75rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--cc-muted); }
+body.admin .cc-nav { gap: 2px; }
+body.admin .cc-nav a { gap: .7rem; padding: .62rem .75rem; border-radius: 14px; font-size: .9063rem; font-weight: 500; color: var(--cc-muted); background: none; }
+body.admin .cc-nav a svg { width: 18px; height: 18px; stroke-width: 1.9; }
+body.admin .cc-nav a:hover { background: rgba(31, 61, 43, .045); color: var(--cc-ink); }
+body.admin .cc-nav a[aria-current="page"] { background: var(--lime); color: var(--cc-ink); font-weight: 650; }
+body.admin .cc-nav em { min-width: 1.35rem; height: 1.35rem; display: inline-grid; place-items: center; padding: 0 .35rem; font-size: .6875rem; font-weight: 700;
+  border-radius: 999px; background: var(--coral); color: var(--cc-ink); }
+body.admin .cc-side__foot { gap: .55rem; padding: 1rem .65rem 0; border-top: 1px solid var(--cc-line); }
+body.admin .cc-side__site, body.admin .cc-side__out { color: var(--cc-muted); font-size: .8438rem; }
+body.admin .cc-side__site:hover, body.admin .cc-side__out:hover { color: var(--cc-ink); }
+
+/* En-tête : salutation à gauche, admin connecté à droite */
+body.admin .cc-main { padding: 0 clamp(1rem, 2.6vw, 2.25rem) 3rem; }
+body.admin .cc-top { align-items: center; padding: 1.9rem 0 1.4rem; }
+body.admin .cc-top__crumb { font-size: .8125rem; font-weight: 500; color: var(--cc-muted); }
+body.admin .cc-top__crumb::first-letter { text-transform: uppercase; }
+body.admin .cc-top__title { margin-top: .15rem; font-size: clamp(1.55rem, 1.1rem + 1.2vw, 2.1rem); font-weight: 750; letter-spacing: -0.035em; color: var(--cc-ink); }
+body.admin .cc-top__sub { margin-top: .3rem; font-size: .9063rem; color: var(--cc-muted); }
+.cc-who { display: inline-flex; align-items: center; gap: .65rem; padding: .35rem .9rem .35rem .35rem; border-radius: 999px; background: var(--cc-card);
+  border: 1px solid var(--cc-line); text-decoration: none; color: var(--cc-ink); transition: border-color .2s, box-shadow .2s; }
+.cc-who:hover { border-color: rgba(31, 61, 43, .18); box-shadow: 0 6px 18px -12px rgba(31, 61, 43, .35); }
+.cc-who__txt { display: grid; line-height: 1.2; }
+.cc-who__txt strong { font-size: .875rem; font-weight: 650; }
+.cc-who__txt small { font-size: .75rem; color: var(--cc-muted); }
+
+/* Avatars (photo ou initiales) */
+.av { width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; }
+.av--txt { background: var(--lime-soft); color: var(--cc-ink); font-weight: 750; font-size: .8125rem; letter-spacing: .02em; }
+.av--lg { width: 56px; height: 56px; font-size: 1rem; }
+body.admin .team__av { width: 44px; height: 44px; }
+.team__acts { display: inline-flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+.team__acts label { cursor: pointer; }
+
+/* Cartes */
+body.admin .card, body.admin .kpi2 { background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: 24px; box-shadow: 0 1px 2px rgba(31, 61, 43, .03); }
+body.admin .card { padding: 1.3rem 1.4rem; }
+body.admin .card__head h2 { font-size: 1rem; font-weight: 700; color: var(--cc-ink); }
+body.admin .kpi2__ico { border: 0; background: var(--cc-bg); color: var(--cc-ink); }
+body.admin .kpi2__value { font-weight: 700; }
+body.admin .chip2 { background: var(--lime-soft); color: var(--cc-ink); }
+body.admin .chip2--down, body.admin .chip2--warn { background: var(--coral-soft); color: #8A3412; }
+body.admin .chip2--mute { background: var(--cc-bg); color: var(--cc-muted); }
+
+/* Boutons : corail pour l'essentiel, sinon sobre */
+.btn--coral { --bg: var(--coral); --fg: var(--cc-ink, #1F3D2B); font-weight: 700; }
+.btn--coral:hover { --bg: #FF8F61; }
+body.admin .btn--ghost { --bg: var(--cc-card); border-color: rgba(31, 61, 43, .12); }
+body.admin .btn--ghost:hover { --bg: var(--cc-bg); }
+
+/* Chiffre d'affaires : grande carte blanche avec graphique intégré */
+body.admin .rev { color: var(--cc-ink); background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: 26px; padding: 1.5rem 1.6rem 1.25rem;
+  box-shadow: 0 1px 2px rgba(31, 61, 43, .03); }
+body.admin .rev__head h2 { color: var(--cc-ink); font-size: .9375rem; font-weight: 650; }
+body.admin .rev__head h2 svg { color: var(--cc-muted); }
+body.admin .rev__tabs { background: var(--cc-bg); }
+body.admin .rev__tabs button { color: var(--cc-muted); }
+body.admin .rev__tabs button:hover { color: var(--cc-ink); }
+body.admin .rev__tabs button[aria-selected="true"] { background: var(--cc-ink); color: #fff; }
+body.admin .rev__value span { color: var(--cc-ink); font-weight: 750; }
+body.admin .rev__value small { color: var(--cc-muted); }
+body.admin .rev__sub { color: var(--cc-muted); }
+body.admin .rev__trend.is-up { background: var(--lime-soft); color: #3E5A12; }
+body.admin .rev__trend.is-down { background: var(--coral-soft); color: #8A3412; }
+body.admin .rev__stats { border-top: 1px solid var(--cc-line); }
+body.admin .rev__stats dt { color: var(--cc-muted); }
+body.admin .rev__stats dd { color: var(--cc-ink); }
+body.admin .rev__pending { background: var(--coral-soft); color: #8A3412; }
+body.admin .rev__pending::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--coral); }
+body.admin .rev__pending svg { display: none; }
+.rev__chart { margin-top: 1.25rem; }
+.rev__chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+body.admin .ch-bar { fill: #E7E8DE; transition: fill .2s; }
+body.admin .ch-bar.is-today { fill: var(--lime); }
+body.admin .ch-col.is-hover .ch-bar { fill: var(--cc-ink); }
+body.admin .ch-grid { stroke: var(--cc-line); }
+body.admin .ch-tick { fill: var(--cc-muted); font-size: 11px; }
+body.admin .ch-tip { background: var(--cc-ink); color: #fff; border: 0; border-radius: 12px; box-shadow: 0 10px 24px -12px rgba(31, 61, 43, .6); }
+body.admin .ch-tip small, body.admin .ch-tip strong { color: inherit; }
+.rev__data { margin-top: .75rem; font-size: .8438rem; }
+.rev__data summary { cursor: pointer; color: var(--cc-muted); width: max-content; }
+.rev__data summary:hover { color: var(--cc-ink); }
+.rev__data .tbl { margin-top: .6rem; }
+
+/* Priorité du jour : carte blanche, pastille corail, une seule action en couleur */
+.focus { display: grid; gap: .45rem; padding: 1.25rem 1.3rem; border-radius: 24px; background: var(--cc-card); border: 1px solid var(--cc-line); }
+.focus__title { display: flex; align-items: flex-start; gap: .55rem; margin: 0; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; color: var(--cc-ink); }
+.focus__dot { width: 9px; height: 9px; flex: none; margin-top: .45em; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 4px var(--coral-soft); }
+.focus.is-calm .focus__dot { background: var(--lime); box-shadow: 0 0 0 4px var(--lime-soft); }
+.focus__meta { margin: 0; font-size: .8438rem; color: var(--cc-muted); }
+.focus__acts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .45rem; }
+
+/* Tableaux et listes : lignes fines */
+body.admin .tbl th { color: var(--cc-muted); border-bottom-color: var(--cc-line); background: transparent; }
+body.admin .tbl td { border-bottom-color: var(--cc-line); }
+body.admin .seg-tabs, body.admin .rev__tabs { border: 0; }
+
+/* Mobile */
+@media (max-width: 860px) {
+  body.admin .cc { grid-template-columns: minmax(0, 1fr); }
+  body.admin .cc-side { position: sticky; top: 0; height: auto; margin: 0; padding: .65rem 1rem; border-radius: 0; border-width: 0 0 1px; box-shadow: none; overflow-x: auto; }
+  body.admin .cc-nav a[aria-current="page"] { background: var(--lime); }
+  body.admin .cc-top { padding: 1.25rem 0 1rem; }
+  .cc-who { padding: .25rem; }
+  .cc-who__txt { display: none; }
+  .cc-who .av { width: 36px; height: 36px; }
+  body.admin .rev { padding: 1.2rem 1.1rem 1rem; border-radius: 22px; }
+  .team__acts { justify-content: flex-start; width: 100%; padding-left: calc(44px + .8rem); }
+  body.admin .team li { flex-wrap: wrap; }
+}

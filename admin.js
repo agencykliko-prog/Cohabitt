@@ -80,7 +80,7 @@ async function load() {
     DB.scores = await adminRpc('trust_scores').catch(() => ({})) || {};
     DB.reviews = (await adminRpc('admin_reviews').catch(() => []) || []).map(r => ({ ...r, at: ms(r.at) }));
     DB.wallets = d.wallets || {};
-    DB.admins = (d.admins || []).map(a => ({ email: a.email, name: a.name, role: a.role, since: ms(a.created_at) }));
+    DB.admins = (d.admins || []).map(a => ({ email: a.email, name: a.name, role: a.role, since: ms(a.created_at), photo: a.photo || '' }));
     DB.me = d.me || '';
     DB.log = (d.log || []).map(x => ({ at: ms(x.at), text: x.text, email: x.email }));
     loaded = true; loadError = '';
@@ -211,7 +211,7 @@ function revWindow(k) {
   if (k === 'month') { const m = new Date(sod); m.setDate(1); const pm = new Date(m); pm.setMonth(pm.getMonth() - 1); return { from: m.getTime(), to: now, pf: pm.getTime(), pt: pm.getTime() + (now - m.getTime()), vs: 'par rapport au mois dernier à la même date' }; }
   return { from: 0, to: now };
 }
-function revHero() {
+function revHero(chart = '') {
   const w = revWindow(revPeriod);
   const inW = (p, a, b) => p.at >= a && p.at < b;
   const paid = DB.payments.filter(p => p.status === 'paid');
@@ -236,6 +236,7 @@ function revHero() {
       ${stat(`${fmt(refunded)} F`, 'remboursé')}
       ${stat(`${fmt(total)} F`, 'total depuis le lancement')}
     </dl>
+    ${chart}
     ${pending.length ? `<a class="rev__pending" href="#paiements"><i data-lucide="clock-3"></i>${pending.length} paiement${pending.length > 1 ? 's' : ''} en attente de confirmation · ${fmt(pending.reduce((a, p) => a + p.amount, 0))} F</a>` : ''}
   </section>`;
 }
@@ -263,16 +264,16 @@ VIEWS.vue = () => {
   });
   const max = Math.max(...days.map(d => d.total), 1);
   const nice = Math.ceil(max / 5000) * 5000;
-  const W = 720, H = 220, pl = 52, pb = 26, pt = 10, bw = (W - pl) / days.length;
+  const W = 720, H = 170, pl = 0, pb = 24, pt = 8, bw = (W - pl) / days.length;
   const y = v => pt + (H - pt - pb) * (1 - v / nice);
-  const grid = [0, .5, 1].map(f => `<g><line x1="${pl}" x2="${W}" y1="${y(nice * f)}" y2="${y(nice * f)}" class="ch-grid"/><text x="${pl - 8}" y="${y(nice * f) + 4}" class="ch-tick" text-anchor="end">${fmt(nice * f / 1000)} k</text></g>`).join('');
+  const grid = `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" class="ch-grid"/>`;
   const bars = days.map((d, i) => {
     const x = pl + i * bw + 2, h = Math.max(0, y(0) - y(d.total));
     const r = Math.min(4, (bw - 4) / 2, h);
     const path = h ? `M${x},${y(0)} V${y(0) - h + r} q0,-${r} ${r},-${r} H${x + bw - 4 - r} q${r},0 ${r},${r} V${y(0)} Z` : '';
     return `<g class="ch-col" data-i="${i}"><rect x="${pl + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" class="ch-hit"/>${path ? `<path d="${path}" class="ch-bar${i === 29 ? ' is-today' : ''}"/>` : ''}</g>`;
   }).join('');
-  const xt = [0, 7, 14, 21, 29].map(i => `<text x="${pl + i * bw + bw / 2}" y="${H - 6}" class="ch-tick" text-anchor="middle">${i === 29 ? 'Auj.' : dFr(days[i].date)}</text>`).join('');
+  const xt = [0, 7, 14, 21, 29].map(i => `<text x="${Math.min(W - 14, Math.max(14, pl + i * bw + bw / 2))}" y="${H - 5}" class="ch-tick" text-anchor="middle">${i === 29 ? 'Auj.' : dFr(days[i].date)}</text>`).join('');
 
   // by product
   const byProd = PRODUCTS.map(([k, , name, aud]) => [k, `${AUD[aud]} · ${name}`]).map(([k, label]) => { const ps = paid.filter(p => p.product === k && inRange(p, 30, 0)); return { label, n: ps.length, total: ps.reduce((a, p) => a + p.amount, 0) }; });
@@ -313,7 +314,14 @@ VIEWS.vue = () => {
   return `
   <div class="ov">
     <div class="ov__main">
-      ${revHero()}
+      ${revHero(`<div class="chart rev__chart" id="chart">
+          <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chiffre d’affaires des 30 derniers jours, maximum ${fmt(max)} FCFA">${grid}${bars}${xt}</svg>
+          <div class="ch-tip" id="tip" hidden></div>
+        </div>
+        <details class="rev__data"><summary>Voir les 30 derniers jours en tableau</summary>
+          <table class="tbl tbl--compact"><thead><tr><th>Jour</th><th class="num">Paiements</th><th class="num">Montant (FCFA)</th></tr></thead>
+          <tbody>${days.slice().reverse().map(d => `<tr><td>${dFr(d.date, { weekday: 'short', day: 'numeric', month: 'short' })}</td><td class="num">${d.n}</td><td class="num">${fmt(d.total)}</td></tr>`).join('')}</tbody></table>
+        </details>`)}
 
       <section class="kpis2" aria-label="Indicateurs clés">
         ${kpi('receipt', fmt(paid.filter(p => inRange(p, 30, 0)).length), '', 'Ventes, 30 jours', rev7 ? `${fmt(rev7)} F / 7 j` : '', delta >= 0 ? '' : 'down')}
@@ -322,17 +330,6 @@ VIEWS.vue = () => {
         ${kpi('key-round', unlocks30, '', 'Contacts débloqués, 30 jours', rentedMonth ? `${rentedMonth} loué${rentedMonth > 1 ? 's' : ''}` : '', 'mute')}
       </section>
 
-      <section class="card card--chart">
-        <header class="card__head"><h2>Chiffre d’affaires par jour</h2><p class="muted">30 derniers jours · ${fmt(rev30)} FCFA</p></header>
-        <div class="chart" id="chart">
-          <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenus quotidiens des 30 derniers jours, maximum ${fmt(max)} FCFA">${grid}${bars}${xt}</svg>
-          <div class="ch-tip" id="tip" hidden></div>
-        </div>
-        <details class="card__table"><summary>Voir les données</summary>
-          <table class="tbl tbl--compact"><thead><tr><th>Jour</th><th class="num">Paiements</th><th class="num">Revenus (FCFA)</th></tr></thead>
-          <tbody>${days.slice().reverse().map(d => `<tr><td>${dFr(d.date, { weekday: 'short', day: 'numeric', month: 'short' })}</td><td class="num">${d.n}</td><td class="num">${fmt(d.total)}</td></tr>`).join('')}</tbody></table>
-        </details>
-      </section>
 
       <section class="card channel" aria-labelledby="chTitle">
         <header class="card__head"><h2 id="chTitle">Chaîne WhatsApp</h2><span class="chip2${qTodo.length ? '' : ' chip2--mute'}">${qTodo.length ? `${qTodo.length} à diffuser` : 'Tout est diffusé'}</span>
@@ -346,13 +343,12 @@ VIEWS.vue = () => {
     </div>
 
     <aside class="ov__side">
-      <section class="ov-hero ov-hero--side" aria-labelledby="heroTitle">
-        <span class="chip2 chip2--white"><i data-lucide="${focus.icon}"></i>${focus.kicker}</span>
-        <h2 class="ov-hero__title" id="heroTitle">${focus.title}</h2>
-        <p class="ov-hero__meta">${esc(focus.meta)}</p>
-        <div class="ov-hero__acts">
-          <a class="btn btn--lime btn--sm" href="${focus.go}">${focus.cta} <i data-lucide="arrow-right"></i></a>
-          ${secondary.map(([h, t]) => `<a class="btn btn--glass btn--sm" href="${h}">${t}</a>`).join('')}
+      <section class="focus${focus.go === '#annonces' ? ' is-calm' : ''}" aria-labelledby="heroTitle">
+        <h2 class="focus__title" id="heroTitle"><span class="focus__dot" aria-hidden="true"></span>${focus.title}</h2>
+        <p class="focus__meta">${esc(focus.meta)}</p>
+        <div class="focus__acts">
+          <a class="btn ${focus.go === '#annonces' ? 'btn--ghost' : 'btn--coral'} btn--sm" href="${focus.go}">${focus.cta} <i data-lucide="arrow-right"></i></a>
+          ${secondary.map(([h, t]) => `<a class="btn btn--ghost btn--sm" href="${h}">${t}</a>`).join('')}
         </div>
       </section>
       <section class="card">
@@ -908,6 +904,33 @@ VIEWS.reglages.after = () => {
   });
 };
 
+/* ---- Photos des administrateurs ---- */
+const initialsOf = n => String(n || '').trim().split(/\s+/).map(x => x.charAt(0)).join('').slice(0, 2).toUpperCase() || 'A';
+const avatar = (a, cls = '') => a && a.photo
+  ? `<img class="av ${cls}" src="${a.photo}" alt="" width="40" height="40">`
+  : `<span class="av av--txt ${cls}" aria-hidden="true">${esc(initialsOf(a ? a.name || a.email : ''))}</span>`;
+const meAdmin = () => DB.admins.find(a => a.email === DB.me) || { name: (window.COLOC_SESSION || {}).name, email: DB.me };
+function paintMe() {
+  const me = meAdmin();
+  $$('[data-me-av]').forEach(el => { el.outerHTML = avatar(me, el.dataset.meAv === 'lg' ? 'av--lg' : '').replace('class="av', 'data-me-av="' + (el.dataset.meAv || '') + '" class="av'); });
+  $$('[data-me-name]').forEach(el => { el.textContent = me.name || 'Administrateur'; });
+}
+// Image choisie → carré de 256 px en JPEG (≈ 15 à 40 Ko), enregistré dans la base
+function photoToDataUrl(file) {
+  return new Promise((ok, ko) => {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return ko(new Error('type'));
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('read')); };
+    img.src = url;
+  });
+}
+
 /* ---- Équipe : administrateurs du centre de contrôle ---- */
 async function teamCall(body) {
   const s = await COLOC_AUTH.refresh(false);
@@ -923,9 +946,10 @@ VIEWS.equipe = () => `
   <div class="cc-grid cc-grid--team">
     <section class="card">
       <header class="card__head"><h2>Administrateurs</h2><p class="muted">${DB.admins.length} personne${DB.admins.length > 1 ? 's' : ''} avec accès au centre de contrôle</p></header>
-      <ul class="team">${DB.admins.map(a => `<li><span class="team__av">${esc((a.name || a.email).split(/\s+/).map(x => x.charAt(0)).join('').slice(0, 2).toUpperCase())}</span>
+      <ul class="team">${DB.admins.map(a => `<li>${avatar(a, 'team__av')}
         <span class="team__main"><strong>${esc(a.name)}${a.email === DB.me ? ' <em class="chip2 chip2--mute">vous</em>' : ''}</strong><small>${esc(a.email)} · depuis le ${dFr(a.since, { day: 'numeric', month: 'long', year: 'numeric' })}</small></span>
-        ${a.email === DB.me || DB.admins.length < 2 ? '' : `<button class="btn btn--ghost btn--xs" type="button" data-rm-admin="${esc(a.email)}"><i data-lucide="user-round-minus"></i> Retirer</button>`}</li>`).join('')}</ul>
+        ${a.email === DB.me ? `<span class="team__acts"><label class="btn btn--ghost btn--xs"><i data-lucide="camera"></i> ${a.photo ? 'Changer la photo' : 'Ajouter une photo'}<input type="file" accept="image/jpeg,image/png,image/webp" data-photo hidden></label>${a.photo ? '<button class="btn btn--ghost btn--xs" type="button" data-photo-rm>Retirer</button>' : ''}</span>`
+          : DB.admins.length < 2 ? '' : `<button class="btn btn--ghost btn--xs" type="button" data-rm-admin="${esc(a.email)}"><i data-lucide="user-round-minus"></i> Retirer</button>`}</li>`).join('')}</ul>
     </section>
     <section class="card">
       <header class="card__head"><h2>Ajouter un administrateur</h2><p class="muted">Crée son accès de connexion en une fois</p></header>
@@ -934,11 +958,22 @@ VIEWS.equipe = () => `
         <label class="field"><span>Adresse e-mail</span><input name="email" type="email" placeholder="prenom@cohabitt.ci" autocomplete="off"></label>
         <label class="field"><span>Mot de passe temporaire</span><input name="password" type="text" minlength="10" placeholder="10 caractères au moins" autocomplete="new-password"><small class="muted">Transmettez-le en main propre. La personne le change avec « Mot de passe oublié » sur la page de connexion.</small></label>
         <p class="form-msg is-error" id="teamErr" role="alert"></p>
-        <button class="btn btn--dark" type="submit"><i data-lucide="user-round-plus"></i> Ajouter à l’équipe</button>
+        <button class="btn btn--coral" type="submit"><i data-lucide="user-round-plus"></i> Ajouter à l’équipe</button>
       </form>
     </section>
   </div>`;
 VIEWS.equipe.after = () => {
+  const savePhoto = async (photo, ok) => {
+    try { await adminRpc('admin_set_photo', { p_photo: photo }); }
+    catch (e) { return toast(e.message === 'bad_photo' ? 'Image trop lourde ou format non pris en charge' : 'Enregistrement impossible, réessayez', 'circle-alert'); }
+    await load(); render(); toast(ok);
+  };
+  $$('[data-photo]').forEach(inp => inp.addEventListener('change', async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    let url; try { url = await photoToDataUrl(f); } catch { return toast('Choisissez une image JPEG, PNG ou WebP', 'circle-alert'); }
+    savePhoto(url, 'Photo mise à jour');
+  }));
+  $$('[data-photo-rm]').forEach(b => b.addEventListener('click', () => savePhoto(null, 'Photo retirée')));
   $('#teamForm').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.currentTarget, btn = $('button[type=submit]', f);
@@ -992,7 +1027,8 @@ function render() {
   // Mobile : chaque cellule reçoit l'intitulé de sa colonne (tableaux affichés en cartes)
   $$('#view table.tbl').forEach(t => { const heads = $$('thead th', t).map(th => th.textContent.trim()); $$('tbody tr', t).forEach(tr => [...tr.children].forEach((td, i) => { if (!heads[i] || td.classList.contains('act')) return; td.dataset.label = heads[i]; const w = document.createElement('span'); w.className = 'td__v'; while (td.firstChild) w.appendChild(td.firstChild); td.appendChild(w); })); });
   // Mobile : l'onglet actif reste visible dans la barre de navigation
-  const cur = $(`#nav a[data-view="${v}"]`); if (cur && matchMedia('(max-width: 860px)').matches) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const cur = $(`#nav a[data-view="${v}"]`); if (cur && matchMedia('(max-width: 860px)').matches) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  paintMe();
   icons();
   return id;
 }
@@ -1004,8 +1040,6 @@ addEventListener('hashchange', () => {
 });
 /* ---------- Session ---------- */
 if (window.COLOC_SESSION) {
-  $('#meAv').textContent = COLOC_SESSION.initials;
-  $('#meName').textContent = COLOC_SESSION.name;
   $('#meRole').textContent = COLOC_SESSION.role;
 }
 $$('[data-logout]').forEach(b => b.addEventListener('click', () => COLOC_AUTH.logout()));

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://api.fontshare.com">
   <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=131">
-  <link rel="stylesheet" href="admin.css?v=33">
+  <link rel="stylesheet" href="admin.css?v=34">
   <script src="admin-auth.js?v=30"></script>
   <script>document.documentElement.classList.add('auth-check'); var COLOC_SESSION = COLOC_AUTH.guard(); if (COLOC_SESSION) document.documentElement.classList.remove('auth-check');</script>
 </head>
@@ -38,8 +38,7 @@
       <a href="#reglages" data-view="reglages"><i data-lucide="settings-2"></i><span>Réglages</span></a>
     </nav>
     <div class="cc-side__foot">
-      <span class="cc-me"><span class="cc-me__av" id="meAv">KD</span><span><strong id="meName">Kouadio D.</strong><small id="meRole">Administrateur</small></span></span>
-      <a href="index.html" class="cc-side__site"><i data-lucide="external-link"></i> Voir le site</a>
+      <a href="index.html" class="cc-side__site" target="_blank" rel="noopener"><i data-lucide="external-link"></i> Voir le site</a>
       <button type="button" class="cc-side__out" data-logout><i data-lucide="log-out"></i> Se déconnecter</button>
     </div>
   </aside>
@@ -53,7 +52,7 @@
         <p class="cc-top__sub" id="sub" hidden></p>
       </div>
       <div class="cc-top__right">
-        <a href="index.html" class="btn btn--ghost btn--sm cc-top__site" target="_blank" rel="noopener"><i data-lucide="external-link"></i><span>Voir le site</span></a>
+        <a href="#equipe" class="cc-who" title="Mon profil et l’équipe"><span data-me-av="" class="av av--txt" aria-hidden="true"></span><span class="cc-who__txt"><strong data-me-name>Administrateur</strong><small id="meRole">Administrateur</small></span></a>
         <button type="button" class="btn btn--ghost btn--sm cc-top__out" data-logout aria-label="Se déconnecter"><i data-lucide="log-out"></i><span>Déconnexion</span></button>
       </div>
     </header>
@@ -91,6 +90,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="assets/icons.js?v=7"></script>
-<script src="admin.js?v=53"></script>
+<script src="admin.js?v=54"></script>
 </body>
 </html>
