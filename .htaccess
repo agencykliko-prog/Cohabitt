@@ -20,6 +20,10 @@ AddDefaultCharset utf-8
   RewriteRule \.(md|ts|tgz|zip|sql|docx?|pdf|log|sh|yml|yaml|lock)$ - [R=404,L,NC]
   RewriteRule ^(vercel\.json|package(-lock)?\.json|tsconfig\.json)$ - [R=404,L,NC]
 
+  # Pages publiques des annonces (référencement) et plan du site des annonces
+  RewriteRule ^annonce/([A-Za-z0-9_-]{1,60})(/[a-z0-9-]*)?/?$ annonce.php?id=$1 [L,QSA]
+  RewriteRule ^sitemap-annonces\.xml$ sitemap-annonces.php [L]
+
   # Adresses sans extension : /guide → guide.html
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d

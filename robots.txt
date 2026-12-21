@@ -4,3 +4,4 @@ Disallow: /admin.html
 Disallow: /connexion-admin.html
 
 Sitemap: https://cohabitt.com/sitemap.xml
+Sitemap: https://cohabitt.com/sitemap-annonces.xml

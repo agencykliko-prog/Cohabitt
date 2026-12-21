@@ -569,8 +569,12 @@ const endDrag = e => {
 stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
 // Message de partage : tout ce qu'il faut savoir sur l'annonce + son lien (jamais le numéro de l'annonceur)
+// Adresse publique d'une annonce (page servie toute prête : Google et aperçus WhatsApp avec photo et prix)
+const slugify = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae')
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') || 'annonce';
+const listingUrl = l => l.user ? `https://cohabitt.com/annonce/${encodeURIComponent(l.id)}/${slugify(l.title)}` : `${location.origin}${location.pathname}#${l.id}`;
 function shareText(l) {
-  const url = `${location.origin}${location.pathname}#${l.id}`;
+  const url = listingUrl(l);
   const F = n => `${fmt(n)} FCFA`;
   const lines = [];
   if (isSeek(l)) {
@@ -696,7 +700,7 @@ function renderContact() {
 function contactMessage(l) {
   const me = (account() || {}).prenom;
   const hello = `Bonjour${(l.contact || '').split(' · ')[0] && l.tel ? ` ${(l.contact || '').split(' · ')[0]}` : ''},`;
-  const url = `${location.origin}${location.pathname}#${l.id}`;
+  const url = listingUrl(l);
   const F = n => `${fmt(n)} FCFA`;
   if (isSeek(l)) return [
     `Bonjour ${l.prenom || ''},`.replace(' ,', ','),
