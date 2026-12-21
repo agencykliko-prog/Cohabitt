@@ -258,7 +258,7 @@ const seekAvatar = (l, cls, w) => l.photos.length
   ? `<img class="${cls} is-photo" src="${src(l.photos[0], w, w)}" alt="Photo de ${esc(l.prenom || 'l’annonceur')}" loading="lazy" decoding="async" width="${w}" height="${w}">`
   : `<span class="${cls}">${esc((l.prenom || '?').charAt(0))}</span>`;
 const cardMedia = l => isSeek(l)
-  ? `<span class="card__seek">${seekInitial(l, 'card__seek-av')}<span class="card__seek-txt">Cherche ${l.besoin} colocataire${l.besoin > 1 ? 's' : ''}</span><span class="card__seek-sub">${esc(l.prenom)}, ${l.years} ans · ${esc(l.activite)}</span></span>`
+  ? `<span class="card__seek">${seekInitial(l, `card__seek-av${certified(l) ? ' is-certified' : ''}`)}<span class="card__seek-txt">Cherche ${l.besoin} colocataire${l.besoin > 1 ? 's' : ''}</span><span class="card__seek-sub">${esc(l.prenom)}, ${l.years} ans · ${esc(l.activite)}</span></span>`
   : `<img ${imgAttrs(l.photos[0])} alt="" loading="lazy" decoding="async" width="800" height="600">
       ${l.photos[1] && CAN_HOVER ? `<img ${imgAttrs(l.photos[1])} alt="" loading="lazy" decoding="async" width="800" height="600">` : ''}
       <span class="card__count"><i data-lucide="images"></i>${l.photos.length}</span>`;
@@ -280,7 +280,7 @@ const card = (l, i) => `
       <span class="card__flag">${KIND_LABEL(l)}</span>
     </button>
     <div class="card__body">
-      <p class="card__place"><span>${isSeek(l) ? 'Recherche à ' : ''}${esc(lieuCourt(l))}${l.user && !isSeek(l) && scoreOf(l) != null ? `<b class="card__trust${vBadge(l) ? ' is-verified' : ''}" title="${vBadge(l) ? `${vBadge(l)} · ` : ''}score de confiance ${scoreOf(l)} / 100"><i data-lucide="${vBadge(l) ? 'badge-check' : 'shield-check'}"></i>${scoreOf(l)}</b>` : ''}</span>${userPos && distTxt(l) ? `<span class="card__dist">${distTxt(l)}</span>` : `<span class="card__ago${l.age < 48 ? ' is-new' : ''}">`}${userPos && distTxt(l) ? '' : `${l.age < 48 ? 'Nouveau · ' : ''}${ago(l.age)}</span>`}</p>
+      <p class="card__place"><span>${certified(l) ? cBadge() : ''}${isSeek(l) ? 'Recherche à ' : ''}${esc(lieuCourt(l))}${l.user && !isSeek(l) && scoreOf(l) != null ? `<b class="card__trust${vBadge(l) ? ' is-verified' : ''}" title="${vBadge(l) ? `${vBadge(l)} · ` : ''}score de confiance ${scoreOf(l)} / 100"><i data-lucide="${vBadge(l) ? 'badge-check' : 'shield-check'}"></i>${scoreOf(l)}</b>` : ''}</span>${userPos && distTxt(l) ? `<span class="card__dist">${distTxt(l)}</span>` : `<span class="card__ago${l.age < 48 ? ' is-new' : ''}">`}${userPos && distTxt(l) ? '' : `${l.age < 48 ? 'Nouveau · ' : ''}${ago(l.age)}</span>`}</p>
       <h3 class="card__title">${esc(l.title)}</h3>
       <p class="card__meta">${cardMeta(l).map(m => `<span>${esc(m)}</span>`).join('')}</p>
       <div class="card__foot">
@@ -456,7 +456,7 @@ function openSheet(id) {
   sheet.classList.toggle('sheet--seek', noPh);
   if (noPh) {
     $('#skAvatar').outerHTML = seekAvatar(l, 'seeker__avatar', 256).replace('class="seeker__avatar', 'id="skAvatar" class="seeker__avatar');
-    $('#skName').textContent = `${l.prenom}, ${l.years} ans`;
+    $('#skName').innerHTML = `${esc(l.prenom)}, ${l.years} ans${certified(l) ? ` ${cBadge()}` : ''}`;
     $('#skWant').textContent = `Cherche ${l.besoin} colocataire${l.besoin > 1 ? 's' : ''} pour louer ensemble`;
     $('#skChips').innerHTML = [['briefcase', l.activite], ['wallet', `${fmt(l.budget)} F / mois max`], ['calendar-days', WHEN[l.dispo]], ['map-pin', lieuCourt(l)]]
       .map(([ic, t]) => `<li><i data-lucide="${ic}"></i>${esc(t)}</li>`).join('');
@@ -469,7 +469,7 @@ function openSheet(id) {
   $('#sheetTitle').textContent = l.title;
   const who = seek ? 'Cherche des colocataires' : isRent(l) || l.role === 'proprietaire' ? 'Propriétaire' : 'Colocation';
   const vb = !seek && vBadge(l);
-  $('#sVerified').innerHTML = seek ? `Publiée ${ago(l.age)}` : vb ? `<b class="vbadge"><i data-lucide="badge-check"></i>${vb}</b> · publiée ${ago(l.age)}` : `${who} · publiée ${ago(l.age)}`;
+  $('#sVerified').innerHTML = (certified(l) ? `${cBadge('Compte certifié')} ` : '') + (seek ? `Publiée ${ago(l.age)}` : vb ? `<b class="vbadge"><i data-lucide="badge-check"></i>${vb}</b> · publiée ${ago(l.age)}` : `${who} · publiée ${ago(l.age)}`);
   $('#sPer').textContent = fmt(seek ? l.budget : isRent(l) ? l.loyer : per(l));
   $('#sUnit').textContent = seek ? 'FCFA / pers. / mois max' : isRent(l) ? 'FCFA / mois' : 'FCFA / pers. / mois';
   $('#sSplit').innerHTML = seek
@@ -651,7 +651,7 @@ async function syncAccount() {
     if (!session() || session().tel !== acc.tel) throw Object.assign(new Error('no_session'), { code: 'no_session' });
     const [a, list] = await Promise.all([rpc('account_upsert', { p_session: sid() }), rpc('my_unlocks', { p_session: sid() })]);
     if (!a) { store.set('mc_account', null); renderAccountBtn(); return; }
-    setWallet(acc.tel, a.wallet);
+    setAccount(a);   // met à jour le portefeuille et le badge « Compte certifié »
     applyUnlocks(list);
     if (sheet.open && cur) renderContact();
   } catch (e) {
@@ -954,6 +954,10 @@ const fromRow = r => {
 let SCORES = {};
 async function loadScores() { try { SCORES = (await rpc('trust_scores')) || {}; } catch { SCORES = {}; } }
 const scoreOf = l => (SCORES[l.id] || {}).score ?? null;
+// Badge orange : compte dont la pièce d'identité a été vérifiée par l'équipe (compte certifié)
+const certified = l => !!(l && l.user && l.trust && l.trust.identity === true);
+const CBADGE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.8l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3.1 1 3-2.6 1.9-1 3.1-3.2-.1L12 22.2l-2.6-1.9-3.2.1-1-3.1-2.6-1.9 1-3-1-3.1 2.6-1.9 1-3 3.2.1z"/><path d="M8.2 12.3l2.5 2.5 5.1-5.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const cBadge = (txt = '') => `<span class="cbadge${txt ? ' cbadge--txt' : ''}" title="Compte vérifié et certifié par Cohabitt">${CBADGE_SVG}${txt ? `<span>${txt}</span>` : '<span class="sr-only">Compte certifié</span>'}</span>`;
 // « Propriétaire vérifié » / « Agence vérifiée » / « Occupant vérifié » : identité + titre, mandat ou droit d'accueillir validés
 function vBadge(l) {
   const t = l.trust || {};
@@ -1839,6 +1843,7 @@ function renderAccountBtn() {
   if (typeof loadNotifs === 'function') { if (acc) loadNotifs(); else $('#bellBtn').hidden = true; }
   $('#signupBtn').hidden = !!acc;
   if (acc) $('#accountInitial').textContent = acc.prenom.charAt(0).toUpperCase();
+  $('#accountBtn').classList.toggle('is-certified', !!(acc && acc.verified));
   $('#menuSignup strong').textContent = acc ? 'Mon compte' : 'Inscription gratuite';
   $('#menuSignup small').textContent = acc ? `${acc.prenom} · annonces, crédits, contacts` : 'Nom, numéro et e-mail, sans mot de passe';
 }
@@ -1957,7 +1962,8 @@ function renderAccount() {
   const mine = store.get('mc_my', []);
   const contacts = [...unlocked].map(id => LISTINGS.find(l => l.id === id)).filter(l => l && !l.user);
   $('#accAvatar').textContent = acc.prenom.charAt(0).toUpperCase();
-  $('#accTitle').textContent = acc.prenom;
+  $('#accTitle').innerHTML = `${esc(acc.prenom)}${acc.verified ? ` ${cBadge('Compte certifié')}` : ''}`;
+  $('#accAvatar').classList.toggle('is-certified', !!acc.verified);
   $('#accTel').textContent = `+225 ${acc.tel.replace(/(\d{2})(?=\d)/g, '$1 ')}`;
   $('#accSince').textContent = `Membre gratuit depuis le ${dateFr(acc.since)}`;
   const row = (ic, label, val) => `<li><i data-lucide="${ic}"></i><span>${label}</span><strong>${val}</strong></li>`;

@@ -2221,3 +2221,19 @@ details[open] > summary .vf-chip--todo, details[open] > summary .vf-chip--bad { 
 .vf-form .form-msg:empty { display: none; }
 .vf-note { display: flex; gap: .45rem; font-size: .78rem; color: var(--forest-70); margin: 0; }
 .vf-note svg { width: 15px; height: 15px; flex: none; color: var(--lime-deep, #9DB84A); }
+
+/* ===== Badge orange « Compte vérifié et certifié » ===== */
+.cbadge { display: inline-flex; align-items: center; gap: .3rem; color: var(--coral, #FF7A45); vertical-align: -.15em; line-height: 1; }
+.cbadge svg { width: 1.05em; height: 1.05em; flex: none; }
+.cbadge--txt { font-size: .75rem; font-weight: 700; padding: .25rem .55rem .25rem .4rem; border-radius: 99px; background: rgba(255, 122, 69, .12); color: #C2501F; vertical-align: middle; }
+.cbadge--txt svg { width: 15px; height: 15px; color: var(--coral, #FF7A45); }
+.card__place .cbadge { margin-right: .3rem; }
+.profile__name .cbadge--txt { margin-left: .35rem; }
+.profile__avatar.is-certified, .avatar-btn.is-certified, .card__seek-av.is-certified { position: relative; }
+.profile__avatar.is-certified::after, .avatar-btn.is-certified::after, .card__seek-av.is-certified::after {
+  content: ""; position: absolute; right: -2px; bottom: -2px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--coral, #FF7A45) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5l3.5 3.5 7.5-8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px no-repeat;
+  border: 2px solid var(--paper, #FAF9F3);
+}
+.avatar-btn.is-certified::after { width: 15px; height: 15px; background-size: 9px; right: -3px; bottom: -3px; }
+.card__seek-av.is-certified::after { width: 22px; height: 22px; background-size: 13px; right: -1px; bottom: -1px; }
