@@ -88,7 +88,7 @@ Le centre de contrôle n’a encore aucun administrateur : le premier se crée d
 2. Supabase → **SQL Editor**, exécuter (en remplaçant l’adresse et le nom) :
    ```sql
    insert into public.admins (email, name, initials)
-   values ('prenom@cohabitt.ci', 'Prénom Nom', 'PN');
+   values ('prenom@cohabitt.com', 'Prénom Nom', 'PN');
    ```
 3. Se connecter sur `connexion-admin.html` avec cette adresse et ce mot de passe.
 

@@ -19,7 +19,7 @@
 //   SASPAY_FEE_MODE         facultatif ; DEDUCTED (par défaut : le client paie le prix affiché)
 //                           ou ADD_ON (les frais s'ajoutent au prix pour le client)
 //   SASPAY_CUSTOMER_EMAIL   facultatif ; e-mail de secours transmis à SasPay si le compte n'en a pas
-//                           (l'e-mail du compte est utilisé en priorité) ; par défaut support@cohabitt.ci
+//                           (l'e-mail du compte est utilisé en priorité) ; par défaut support@cohabitt.com
 //   SITE_URLS               adresses du site autorisées pour le retour, séparées par des virgules
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
         country: 'CI',
         description: `Cohabitt · ${acc?.label || 'achat'}`.slice(0, 120),
         customer_name: who?.prenom || 'Client Cohabitt',
-        customer_email: who?.email || env('SASPAY_CUSTOMER_EMAIL') || 'support@cohabitt.ci',
+        customer_email: who?.email || env('SASPAY_CUSTOMER_EMAIL') || 'support@cohabitt.com',
         ...(/^0\d{9}$/.test(payer) ? { customer_phone: '+225' + payer } : {}),
         return_url: `${origin}/?pay=ok&p=${p.payment}`,
         metadata: { payment: p.payment },

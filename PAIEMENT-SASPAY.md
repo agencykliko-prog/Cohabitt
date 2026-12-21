@@ -34,7 +34,7 @@ Tant que la clé SasPay n'est pas configurée, le site continue d'utiliser l'anc
 | `SASPAY_API_KEY` | `sk_test_...` puis `sk_live_...` |
 | `SASPAY_WEBHOOK_SECRET` | le signing_secret du webhook |
 | `SASPAY_FEE_MODE` *(facultatif)* | `DEDUCTED` (défaut : le client paie le prix affiché, les frais sont déduits de votre encaissement) ou `ADD_ON` (les frais s'ajoutent au prix pour le client) |
-| `SASPAY_CUSTOMER_EMAIL` *(facultatif)* | e-mail transmis à SasPay (champ obligatoire ; nos clients s'inscrivent par WhatsApp). Défaut : `support@cohabitt.ci` |
+| `SASPAY_CUSTOMER_EMAIL` *(facultatif)* | e-mail transmis à SasPay (champ obligatoire ; nos clients s'inscrivent par WhatsApp). Défaut : `support@cohabitt.com` |
 | `SASPAY_API_BASE` *(facultatif)* | `https://sandbox-api.saspay.me/api/v1` si votre clé de test l'exige ; sinon laisser vide |
 
 Aucun redéploiement n'est nécessaire. Le centre de contrôle (Réglages → Services) affiche l'état.

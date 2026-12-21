@@ -54,7 +54,7 @@ inconnus. À réserver au lancement, avec un **numéro dédié**, jamais un num�
 2. **Secrets Supabase** :
    | Nom | Valeur |
    |---|---|
-   | `WA_BRIDGE_URL` | adresse du pont, ex. `https://wa.cohabitt.ci` |
+   | `WA_BRIDGE_URL` | adresse du pont, ex. `https://wa.cohabitt.com` |
    | `WA_BRIDGE_SECRET` | la valeur `WEBHOOK_SECRET` du pont |
    | `OTP_DEMO` | `off` |
 

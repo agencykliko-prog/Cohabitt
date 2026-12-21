@@ -58,7 +58,7 @@ function mapListing(r) {
 try { localStorage.removeItem(KEY); } catch {}   // ancien stockage local (réglages, journal)
 let DB = {
   users: [], listings: [], payments: [], reports: [], resa: [], unlocks: [], wallets: {}, admins: [], me: '', verifs: [],
-  settings: { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.ci', hours: '7j/7, de 8 h à 20 h' },
+  settings: { own3: 1000, own10: 2000, ownPro: 5000, sk2: 1000, sk5: 2000, c3: 1000, week: 2500, whatsapp: '', email: 'support@cohabitt.com', hours: '7j/7, de 8 h à 20 h' },
   log: [],
 };
 let loaded = false, loadError = '';
@@ -1049,7 +1049,7 @@ VIEWS.equipe = () => `
       <header class="card__head"><h2>Ajouter un administrateur</h2><p class="muted">Crée son accès de connexion en une fois</p></header>
       <form class="form-grid form-grid--1" id="teamForm" novalidate>
         <label class="field"><span>Nom affiché</span><input name="name" maxlength="40" placeholder="Prénom Nom" autocomplete="off"></label>
-        <label class="field"><span>Adresse e-mail</span><input name="email" type="email" placeholder="prenom@cohabitt.ci" autocomplete="off"></label>
+        <label class="field"><span>Adresse e-mail</span><input name="email" type="email" placeholder="prenom@cohabitt.com" autocomplete="off"></label>
         <label class="field"><span>Mot de passe temporaire</span><input name="password" type="text" minlength="10" placeholder="10 caractères au moins" autocomplete="new-password"><small class="muted">Transmettez-le en main propre. La personne le change avec « Mot de passe oublié » sur la page de connexion.</small></label>
         <p class="form-msg is-error" id="teamErr" role="alert"></p>
         <button class="btn btn--dark" type="submit"><i data-lucide="user-round-plus"></i> Ajouter à l’équipe</button>
