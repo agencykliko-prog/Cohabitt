@@ -930,3 +930,14 @@ body.admin .btn--dark { --bg: var(--cc-ink); --fg: #F6F3EA; }
 .has-gsap .cc-panel[open] { animation: none; }
 @media (max-width: 860px) { .has-gsap body.admin .cc-side.is-open .cc-menu { animation: none; } }
 .has-gsap .ch-bar { transform-box: fill-box; }
+
+/* Chaîne WhatsApp : publication guidée */
+.chq__mode { display: flex; gap: .45rem; align-items: flex-start; margin-top: .6rem; font-size: .8125rem; }
+.chq__mode svg, .chm__note svg { width: 16px; height: 16px; flex: none; margin-top: .1rem; }
+.chm__steps { margin: 0 0 1rem; padding-left: 1.2rem; display: grid; gap: .35rem; font-size: .9375rem; }
+.chm { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.chm__item { display: grid; gap: .5rem; padding: .85rem; border-radius: 14px; background: var(--white); border: 1px solid var(--line); }
+.chm__text { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; font-size: .875rem; line-height: 1.45; }
+.chm__item .btn { justify-self: start; }
+.chm__item .btn.is-done { color: var(--forest, #1F3D2B); border-color: var(--lime, #C9E07A); background: rgba(201, 224, 122, .25); }
+.chm__note { display: flex; gap: .45rem; margin-top: 1rem; font-size: .8125rem; }

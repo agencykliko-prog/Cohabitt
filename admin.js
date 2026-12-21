@@ -213,11 +213,54 @@ function channelCard() {
       <a class="card__link" href="${CHANNEL_URL}" target="_blank" rel="noopener">Ouvrir la chaîne <i data-lucide="arrow-up-right"></i></a></header>
     ${list.length ? `<ul class="chq">${list.slice(0, 5).map(l => `<li><strong>${esc(l.title)}</strong><small>${esc(l.lieu)} · publiée ${ago(l.created)}</small></li>`).join('')}</ul>
       ${list.length > 5 ? `<p class="muted chq__more">+ ${list.length - 5} autre${list.length - 5 > 1 ? 's' : ''} (10 par diffusion)</p>` : ''}
-      <button class="btn btn--dark btn--block" type="button" id="chSend"><i data-lucide="send"></i> Diffuser ${Math.min(10, list.length)} annonce${Math.min(10, list.length) > 1 ? 's' : ''} dans la chaîne</button>`
+      <button class="btn btn--dark btn--block" type="button" id="chSend"><i data-lucide="send"></i> Diffuser ${Math.min(10, list.length)} annonce${Math.min(10, list.length) > 1 ? 's' : ''} dans la chaîne</button>
+      ${CH_AUTO === false ? '<p class="muted chq__mode"><i data-lucide="info"></i> Publication automatique pas encore branchée : le bouton prépare les messages, vous les collez dans la chaîne.</p>' : ''}`
       : `<p class="empty-line muted">Les nouvelles annonces apparaissent ici. Un clic les publie dans la chaîne.</p>`}
     ${sent.length ? `<p class="muted chq__last">Dernière diffusion ${ago(sent[0].channelAt)}</p>` : ''}
   </section>`;
 }
+// Publication automatique (Whapi) branchée ? Lu une fois au chargement, sans secret
+let CH_AUTO = null;
+fetch(`${SB_URL}/functions/v1/channel-broadcast`, { headers: { apikey: SB_KEY } }).then(r => r.json()).then(d => { CH_AUTO = !!d.configured; if (location.hash.slice(1).split('/')[0] === 'vue' || !location.hash) render(); }).catch(() => {});
+
+// Publication guidée : les messages (rédigés par le serveur) à copier un par un dans la chaîne,
+// puis « C'est publié » enregistre la diffusion pour qu'elles quittent la file d'attente
+async function channelManual(list, s) {
+  const call = body => fetch(`${SB_URL}/functions/v1/channel-broadcast`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+  let d;
+  try { d = await call({ action: 'preview', ids: list.map(l => l.id) }); } catch { d = {}; }
+  const items = d.items && d.items.length ? d.items : list.map(l => ({ id: l.id, title: l.title, text: channelMsg(l) }));
+  openPanel('Publier dans la chaîne', `
+    <ol class="chm__steps">
+      <li><strong>Copiez</strong> un message (bouton « Copier »).</li>
+      <li><strong>Ouvrez la chaîne</strong> Cohabitt dans WhatsApp et collez-le comme nouvelle publication.</li>
+      <li>Quand tout est publié, touchez <strong>« C’est publié »</strong>.</li>
+    </ol>
+    <ul class="chm">${items.map((x, i) => `<li class="chm__item"><pre class="chm__text" id="chm${i}">${esc(x.text)}</pre>
+      <button type="button" class="btn btn--ghost btn--sm" data-chm-copy="${i}"><i data-lucide="clipboard-copy"></i> Copier</button></li>`).join('')}</ul>
+    <p class="muted chm__note"><i data-lucide="info"></i> Pour publier automatiquement en un clic, il faut brancher Whapi.Cloud (secrets WHAPI_TOKEN et WHAPI_CHANNEL_ID dans Supabase).</p>`,
+    `<a class="btn btn--ghost" href="${CHANNEL_URL}" target="_blank" rel="noopener"><i data-lucide="external-link"></i> Ouvrir la chaîne</a>
+     <button type="button" class="btn btn--dark" id="chmDone"><i data-lucide="check"></i> C’est publié</button>`);
+  $$('[data-chm-copy]').forEach(b => b.addEventListener('click', async () => {
+    const t = items[+b.dataset.chmCopy].text;
+    let ok = false;
+    try { await navigator.clipboard.writeText(t); ok = true; } catch {
+      const r = document.createRange(); r.selectNodeContents($(`#chm${b.dataset.chmCopy}`)); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      try { ok = document.execCommand('copy'); } catch {}
+    }
+    b.innerHTML = ok ? '<i data-lucide="check"></i> Copié' : '<i data-lucide="info"></i> Sélectionné : copiez-le'; b.classList.toggle('is-done', ok); icons();
+    toast(ok ? 'Message copié : collez-le dans la chaîne' : 'Texte sélectionné : faites Copier', ok ? 'clipboard-copy' : 'info');
+  }));
+  $('#chmDone').addEventListener('click', async e => {
+    e.currentTarget.disabled = true;
+    let r = {};
+    try { r = await call({ action: 'mark', ids: items.map(x => x.id) }); } catch {}
+    if (!r.ok) { e.currentTarget.disabled = false; return toast('Enregistrement impossible, réessayez', 'circle-alert'); }
+    panel.close(); await load(); render();
+    toast(`${r.marked} annonce${r.marked > 1 ? 's' : ''} notée${r.marked > 1 ? 's' : ''} comme diffusée${r.marked > 1 ? 's' : ''}`, 'circle-check');
+  });
+}
+
 async function channelSend(btn) {
   const list = toChannel().slice(0, 10);
   if (!list.length) return;
@@ -228,13 +271,7 @@ async function channelSend(btn) {
   try { r = await fetch(`${SB_URL}/functions/v1/channel-broadcast`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'broadcast', ids: list.map(l => l.id) }) }); d = await r.json().catch(() => ({})); }
   catch { d = { error: 'network' }; }
   if (d.ok) { await load(); render(); return toast(d.failed ? `${d.sent} diffusée${d.sent > 1 ? 's' : ''}, ${d.failed} en échec : réessayez` : `${d.sent} annonce${d.sent > 1 ? 's' : ''} diffusée${d.sent > 1 ? 's' : ''} dans la chaîne`, d.failed ? 'triangle-alert' : 'circle-check'); }
-  if (d.error === 'not_configured') {
-    // Publication automatique pas encore branchée : message prêt à coller, chaîne ouverte
-    try { await navigator.clipboard.writeText(list.map(channelMsg).join('\n\n— — —\n\n')); } catch {}
-    window.open(CHANNEL_URL, '_blank', 'noopener');
-    render();
-    return toast('Messages copiés : collez-les dans la chaîne (publication automatique non configurée)', 'clipboard-copy');
-  }
+  if (d.error === 'not_configured') { CH_AUTO = false; render(); return channelManual(list, s); }
   render();
   toast(d.error === 'forbidden' ? 'Compte non administrateur' : 'Diffusion impossible pour le moment, réessayez', 'circle-alert');
 }

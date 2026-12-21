@@ -4,6 +4,8 @@
 //   GET                                   → { configured }  (secrets Whapi présents)
 //   POST { action: 'broadcast', ids? }    → publie les annonces en ligne pas encore diffusées
 //        (ou celles de la liste ids), 10 au plus, puis enregistre listings.channel_at.
+//   POST { action: 'preview', ids? }      → les messages prêts à publier (publication manuelle)
+//   POST { action: 'mark', ids }          → note comme diffusées des annonces publiées à la main
 //
 // Le texte de chaque message est construit ici à partir de la base : rien n'est repris du navigateur.
 // Meta n'a pas d'API officielle pour les chaînes : la publication passe par Whapi.Cloud
@@ -55,8 +57,8 @@ Deno.serve(async (req) => {
   if (!adm) return json({ error: 'forbidden' }, 403);
 
   const b = await req.json().catch(() => ({}));
-  if (b.action !== 'broadcast') return json({ error: 'action' }, 400);
-  if (!configured()) return json({ error: 'not_configured' }, 503);
+  if (!['broadcast', 'preview', 'mark'].includes(b.action)) return json({ error: 'action' }, 400);
+  if (b.action === 'broadcast' && !configured()) return json({ error: 'not_configured' }, 503);
 
   let q = db.from('listings').select('id, kind, title, ville, commune, quartier, data')
     .eq('status', 'published').eq('demo', false).gt('until', new Date().toISOString());
@@ -64,9 +66,16 @@ Deno.serve(async (req) => {
   q = ids && ids.length ? q.in('id', ids) : q.is('channel_at', null);
   const { data: rows, error } = await q.order('created_at', { ascending: true }).limit(10);
   if (error) return json({ error: 'server' }, 500);
+  const site = (env('SITE_URL') || 'https://moncolloc.vercel.app').replace(/\/+$/, '');
+  if (b.action === 'preview') return json({ ok: true, configured: configured(), items: (rows as Row[] || []).map(l => ({ id: l.id, title: l.title, text: message(l, site) })) });
+  if (b.action === 'mark') {
+    if (!ids || !ids.length || !rows || !rows.length) return json({ ok: true, marked: 0 });
+    await db.from('listings').update({ channel_at: new Date().toISOString() }).in('id', rows.map(r => r.id));
+    await db.from('admin_log').insert({ text: `Chaîne WhatsApp : ${rows.length} annonce${rows.length > 1 ? 's' : ''} publiée${rows.length > 1 ? 's' : ''} à la main`, email: me }).then(() => {}, () => {});
+    return json({ ok: true, marked: rows.length });
+  }
   if (!rows || !rows.length) return json({ ok: true, sent: 0, failed: 0 });
 
-  const site = (env('SITE_URL') || 'https://moncolloc.vercel.app').replace(/\/+$/, '');
   let sent = 0, failed = 0;
   for (const l of rows as Row[]) {
     try {

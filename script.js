@@ -2526,6 +2526,12 @@ ntDlg.addEventListener('click', async e => {
   toast('Cette annonce n’est plus en ligne.', 'info');
 });
 setInterval(() => { if (!document.hidden && sid()) loadNotifs(); }, 60000);
+// Lien reçu par WhatsApp (…/?compte=verifications) : ouvre directement Mon compte → Vérifications
+if (new URLSearchParams(location.search).get('compte') === 'verifications') {
+  history.replaceState(null, '', location.pathname + location.hash);
+  setTimeout(() => account() ? openAccountTab('tVerif')
+    : openSignup({ mode: 'login', reason: 'Connectez-vous pour envoyer vos documents de vérification.', then: () => openAccountTab('tVerif') }), 900);
+}
 setTimeout(loadNotifs, 1200);
 
 /* ---------- Fiche : demande de visite ---------- */
