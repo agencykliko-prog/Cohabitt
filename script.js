@@ -2398,35 +2398,64 @@ async function renderVerif() {
   let v;
   try { v = await rpc('verif_mine', { p_session: sid() }); } catch (e) { box.innerHTML = `<p class="form-msg is-error">${sbError(e)}</p>`; return; }
   const idState = v.identity;
-  const fileField = (name, label, hint) => `<label class="field"><span>${label}</span><input type="file" name="${name}" accept="image/jpeg,image/png,image/webp,application/pdf"><small>${hint}</small></label>`;
-  const idHtml = idState === 'verified'
-    ? '<p class="verif__ok"><i data-lucide="badge-check"></i> Identité vérifiée. Vous pouvez réserver et conclure un accord.</p>'
-    : idState === 'pending'
-    ? '<p class="verif__wait"><i data-lucide="clock-3"></i> Pièce reçue : vérification par l’équipe sous 24 h.</p>'
-    : `${idState === 'rejected' ? `<p class="form-msg is-error">Vérification refusée${v.identity_note ? ` : ${esc(v.identity_note)}` : ''}. Vous pouvez renvoyer vos documents.</p>` : ''}
-       <form class="verif__form" data-verif="identity">
-         ${fileField('front', 'Pièce d’identité · recto', 'CNI, passeport ou titre de séjour, bien lisible')}
-         ${fileField('back', 'Pièce d’identité · verso <small>(facultatif pour un passeport)</small>', '')}
-         ${fileField('selfie', 'Selfie en tenant la pièce', 'Votre visage et la pièce doivent être visibles')}
-         <p class="form-msg is-error" data-err></p>
-         <button class="btn btn--dark btn--sm" type="submit"><i data-lucide="badge-check"></i> Envoyer pour vérification</button>
-       </form>`;
-  const listHtml = (v.listings || []).map(l => {
+  // Tuile d'envoi de fichier : toute la tuile est cliquable, le nom du fichier choisi s'y affiche
+  const fileTile = (name, ico, label, hint) => `<label class="vf-file"><input type="file" name="${name}" accept="image/jpeg,image/png,image/webp,application/pdf">
+    <span class="vf-file__ico"><i data-lucide="${ico}"></i></span><span class="vf-file__txt"><strong>${label}</strong><small data-hint="${esc(hint)}">${hint}</small></span></label>`;
+  const CHIP = { verified: ['ok', 'Vérifié'], pending: ['wait', 'En cours'], todo: ['todo', 'À envoyer'], rejected: ['bad', 'À renvoyer'] };
+  const chip = st => `<span class="vf-chip vf-chip--${CHIP[st][0]}">${CHIP[st][1]}</span>`;
+  const dot = st => `<span class="vf-step__dot" aria-hidden="true">${st === 'verified' ? '<i data-lucide="check"></i>' : st === 'pending' ? '<i data-lucide="clock-3"></i>' : ''}</span>`;
+  const step = (st, title, sub, form, open) => (st === 'verified' || st === 'pending')
+    ? `<li class="vf-step is-${st}"><div class="vf-step__row">${dot(st)}<span class="vf-step__main"><strong>${title}</strong><small>${sub}</small></span>${chip(st)}</div></li>`
+    : `<li class="vf-step is-${st}"><details${open ? ' open' : ''}><summary class="vf-step__row">${dot(st)}<span class="vf-step__main"><strong>${title}</strong><small>${sub}</small></span>${chip(st)}</summary>${form}</details></li>`;
+
+  const steps = [];
+  const idSt = idState === 'verified' ? 'verified' : idState === 'pending' ? 'pending' : idState === 'rejected' ? 'rejected' : 'todo';
+  steps.push({ st: idSt, html: (open) => step(idSt, 'Pièce d’identité',
+    idSt === 'verified' ? 'Vous pouvez réserver et conclure un accord' : idSt === 'pending' ? 'Reçue · vérification sous 24 h'
+      : idSt === 'rejected' ? `Refusée${v.identity_note ? ` : ${esc(v.identity_note)}` : ''} · renvoyez-la` : 'Recto de la pièce et un selfie',
+    `<form class="vf-form" data-verif="identity">
+       <div class="vf-files">
+         ${fileTile('front', 'id-card', 'Recto', 'CNI, passeport ou titre de séjour')}
+         ${fileTile('back', 'id-card', 'Verso', 'Facultatif pour un passeport')}
+         ${fileTile('selfie', 'scan-face', 'Selfie avec la pièce', 'Visage et pièce bien visibles')}
+       </div>
+       <p class="form-msg is-error" data-err></p>
+       <button class="btn btn--dark btn--block" type="submit">Envoyer pour vérification</button>
+     </form>`, open) });
+  (v.listings || []).forEach(l => {
     const t = l.trust || {}, coloc = l.kind === 'coloc';
-    return `<li class="verif__item"><div><strong>${esc(l.title)}</strong><small>Niveau ${t.level || 0} / 3 · ${coloc ? 'droit d’accueillir' : 'titre ou mandat'} : ${t.right === 'verified' ? 'vérifié' : t.right === 'pending' ? 'en cours' : 'à fournir'}${t.housing ? ' · logement vérifié' : ''}</small>
-      ${l.note && t.right !== 'verified' && t.right !== 'pending' ? `<small class="is-error">Dernier envoi refusé : ${esc(l.note)}</small>` : ''}</div>
-      ${t.right === 'verified' || t.right === 'pending' ? '' : `<form class="verif__form verif__form--inline" data-verif="${coloc ? 'occupancy' : 'ownership'}" data-listing="${l.id}">
-        <label class="field"><span>${coloc ? 'Votre situation' : 'Vous êtes'}</span><select name="declared">${coloc
-          ? Object.entries(OCCUPATION).map(([k, t2]) => `<option value="${k}"${l.declared === k ? ' selected' : ''}>${t2}</option>`).join('')
-          : [['proprietaire', 'Propriétaire'], ['mandataire', 'Agence ou intermédiaire mandaté']].map(([k, t2]) => `<option value="${k}"${l.declared === k ? ' selected' : ''}>${t2}</option>`).join('')}</select></label>
-        ${fileField('doc', coloc ? 'Justificatif' : 'Titre de propriété ou mandat', coloc ? 'Titre de propriété, ou bail + accord écrit du bailleur' : 'Attestation de propriété, ACD, ou mandat de gestion signé')}
-        <p class="form-msg is-error" data-err></p>
-        <button class="btn btn--ghost btn--sm" type="submit">Envoyer le justificatif</button></form>`}</li>`;
-  }).join('');
-  box.innerHTML = `<section class="verif"><h3 class="verif__h">Mon identité</h3>${idHtml}</section>
-    <section class="verif"><h3 class="verif__h">Mes logements publiés</h3>
-      ${listHtml ? `<ul class="verif__list">${listHtml}</ul>` : '<p class="muted">Les logements que vous publiez apparaissent ici, avec leur niveau de confiance.</p>'}
-      <p class="verif__note"><i data-lucide="shield-check"></i> Vos documents restent privés : seuls les vérificateurs Cohabitt y ont accès, le temps de la vérification.</p></section>`;
+    const st = t.right === 'verified' ? 'verified' : t.right === 'pending' ? 'pending' : l.note ? 'rejected' : 'todo';
+    steps.push({ st, html: (open) => step(st, esc(l.title),
+      st === 'verified' ? `Logement certifié · niveau ${t.level || 0} / 3` : st === 'pending' ? 'Justificatif reçu · vérification sous 24 h'
+        : st === 'rejected' ? `Refusé : ${esc(l.note)}` : coloc ? 'Votre droit d’accueillir un colocataire' : 'Titre de propriété ou mandat',
+      `<form class="vf-form" data-verif="${coloc ? 'occupancy' : 'ownership'}" data-listing="${l.id}">
+         <label class="field"><span>${coloc ? 'Votre situation' : 'Vous êtes'}</span><select name="declared">${coloc
+           ? Object.entries(OCCUPATION).map(([k, t2]) => `<option value="${k}"${l.declared === k ? ' selected' : ''}>${t2}</option>`).join('')
+           : [['proprietaire', 'Propriétaire'], ['mandataire', 'Agence ou intermédiaire mandaté']].map(([k, t2]) => `<option value="${k}"${l.declared === k ? ' selected' : ''}>${t2}</option>`).join('')}</select></label>
+         <div class="vf-files">${fileTile('doc', 'house', coloc ? 'Justificatif' : 'Titre ou mandat', coloc ? 'Titre de propriété, ou bail + accord écrit du bailleur' : 'Attestation de propriété, ACD ou mandat signé')}</div>
+         <p class="form-msg is-error" data-err></p>
+         <button class="btn btn--dark btn--block" type="submit">Envoyer le justificatif</button>
+       </form>`, open) });
+  });
+  const done = steps.filter(x => x.st === 'verified').length, total = steps.length;
+  const firstTodo = steps.findIndex(x => x.st === 'todo' || x.st === 'rejected');
+  const all = done === total;
+  box.innerHTML = `<div class="vf">
+      <div class="vf-sum${all ? ' is-done' : ''}">
+        <span class="vf-sum__ico"><i data-lucide="${all ? 'badge-check' : 'shield-check'}"></i></span>
+        <span class="vf-sum__txt"><strong>${all ? 'Compte certifié' : 'Certifiez votre compte'}</strong>
+          <small>${all ? 'Vos annonces affichent le badge vérifié' : `${done} étape${done > 1 ? 's' : ''} validée${done > 1 ? 's' : ''} sur ${total}`}</small></span>
+        <span class="vf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="Progression de la certification"><i style="width:${Math.round(done / total * 100)}%"></i></span>
+      </div>
+      <ol class="vf-steps">${steps.map((x, i) => x.html(i === firstTodo)).join('')}</ol>
+      <p class="vf-note"><i data-lucide="shield-check"></i> Documents privés : seuls les vérificateurs Cohabitt y ont accès, le temps de la vérification.</p>
+    </div>`;
+  $$('.vf-file input', box).forEach(inp => inp.addEventListener('change', () => {
+    const tile = inp.closest('.vf-file'), small = $('small', tile), f = inp.files[0];
+    tile.classList.toggle('is-set', !!f);
+    small.textContent = f ? f.name : small.dataset.hint;
+    $('.vf-file__ico', tile).innerHTML = `<i data-lucide="${f ? 'check' : 'upload'}"></i>`; icons();
+  }));
   $$('form[data-verif]', box).forEach(f => f.addEventListener('submit', async e => {
     e.preventDefault();
     const kind = f.dataset.verif, err = $('[data-err]', f), btn = $('button[type=submit]', f);

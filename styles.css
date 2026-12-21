@@ -2175,3 +2175,49 @@ html.has-gsap { scroll-behavior: auto; }
 /* Rappel « Certifiez votre compte » après l'inscription (même style que la localisation) */
 .vpop .locate__ico { background: var(--lime); color: var(--forest); display: grid; place-items: center; border-radius: 50%; }
 .vpop .locate__ico svg { width: 18px; height: 18px; }
+
+/* ===== Mon compte → Vérifications : résumé, étapes, tuiles d'envoi ===== */
+.vf { display: grid; gap: 1rem; }
+.vf-sum { display: grid; grid-template-columns: auto 1fr; gap: .25rem .85rem; align-items: center; padding: 1rem 1.1rem; border-radius: 18px; background: var(--white); border: 1px solid var(--line); }
+.vf-sum__ico { grid-row: span 2; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: rgba(31, 61, 43, .06); color: var(--forest); }
+.vf-sum.is-done .vf-sum__ico { background: var(--lime); }
+.vf-sum__ico svg { width: 20px; height: 20px; }
+.vf-sum__txt strong { display: block; font-size: 1rem; color: var(--forest); }
+.vf-sum__txt small { display: block; font-size: .8125rem; color: var(--forest-70); }
+.vf-bar { grid-column: 2; height: 6px; border-radius: 99px; background: rgba(31, 61, 43, .08); overflow: hidden; margin-top: .35rem; }
+.vf-bar i { display: block; height: 100%; border-radius: inherit; background: var(--lime-deep, #9DB84A); transition: width .6s var(--ease-out); }
+.vf-sum.is-done .vf-bar { display: none; }
+.vf-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.vf-step { border: 1px solid var(--line); border-radius: 16px; background: var(--white); overflow: hidden; }
+.vf-step__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .85rem 1rem; list-style: none; }
+summary.vf-step__row { cursor: pointer; }
+summary.vf-step__row::-webkit-details-marker { display: none; }
+.vf-step__dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1.5px dashed rgba(31, 61, 43, .3); color: var(--forest); }
+.vf-step__dot svg { width: 14px; height: 14px; }
+.vf-step.is-verified .vf-step__dot { border: 0; background: var(--lime); }
+.vf-step.is-pending .vf-step__dot { border: 0; background: #FFF1CC; color: #8A5A0B; }
+.vf-step.is-rejected .vf-step__dot { border-color: var(--coral, #FF7A45); }
+.vf-step__main { min-width: 0; }
+.vf-step__main strong { display: block; font-size: .9375rem; color: var(--forest); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vf-step__main small { display: block; font-size: .8125rem; color: var(--forest-70); line-height: 1.35; }
+.vf-chip { font-size: .75rem; font-weight: 600; padding: .25rem .6rem; border-radius: 99px; white-space: nowrap; }
+.vf-chip--ok { background: rgba(201, 224, 122, .45); color: var(--forest); }
+.vf-chip--wait { background: #FFF1CC; color: #8A5A0B; }
+.vf-chip--todo { background: var(--forest); color: var(--paper); }
+.vf-chip--bad { background: rgba(255, 122, 69, .15); color: #A1401F; }
+details[open] > summary .vf-chip--todo, details[open] > summary .vf-chip--bad { opacity: .55; }
+.vf-form { display: grid; gap: .75rem; padding: 0 1rem 1rem; }
+.vf-files { display: grid; gap: .5rem; }
+.vf-file { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .75rem; padding: .7rem .85rem; border: 1.5px dashed rgba(31, 61, 43, .22); border-radius: 14px; cursor: pointer; transition: border-color .2s, background-color .2s; }
+.vf-file:hover { border-color: rgba(31, 61, 43, .45); background: rgba(31, 61, 43, .025); }
+.vf-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.vf-file:focus-within { outline: 2px solid var(--lime-deep, #9DB84A); outline-offset: 2px; }
+.vf-file__ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(31, 61, 43, .06); color: var(--forest); }
+.vf-file__ico svg { width: 17px; height: 17px; }
+.vf-file__txt strong { display: block; font-size: .875rem; color: var(--forest); }
+.vf-file__txt small { display: block; font-size: .78rem; color: var(--forest-70); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vf-file.is-set { border-style: solid; border-color: var(--lime-deep, #9DB84A); background: rgba(201, 224, 122, .14); }
+.vf-file.is-set .vf-file__ico { background: var(--lime); }
+.vf-form .form-msg:empty { display: none; }
+.vf-note { display: flex; gap: .45rem; font-size: .78rem; color: var(--forest-70); margin: 0; }
+.vf-note svg { width: 15px; height: 15px; flex: none; color: var(--lime-deep, #9DB84A); }
