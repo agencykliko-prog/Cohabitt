@@ -1,0 +1,238 @@
+<?php
+// Cohabitt — pages par ville et par commune (référencement local), servies toutes prêtes depuis Supabase.
+//   /colocation                    sommaire : toutes les villes et communes, avec le nombre d'annonces
+//   /colocation/<ville>            ex. /colocation/bouake
+//   /colocation/abidjan/<commune>  ex. /colocation/abidjan/cocody
+// Une page sans annonce reste visible mais demande à Google de ne pas l'indexer (pas de page vide dans
+// les résultats) ; elle le devient d'elle-même dès qu'une annonce y est publiée.
+declare(strict_types=1);
+
+const SB_URL = 'https://nwavbauqfmgliknjowwa.supabase.co';
+const SB_KEY = 'sb_publishable_1e2GYZmpcWHUfJ6iBwFpUg_jjosKYhF';   // clé publique (lecture seule, déjà dans script.js)
+const SITE = 'https://cohabitt.com';
+// Mêmes lieux que la recherche du site (index.html)
+const COMMUNES = ['Abobo', 'Adjamé', 'Anyama', 'Attécoubé', 'Bingerville', 'Cocody', 'Koumassi', 'Marcory', 'Plateau', 'Port-Bouët', 'Songon', 'Treichville', 'Yopougon'];
+const VILLES = ['Abidjan', 'Abengourou', 'Aboisso', 'Adzopé', 'Agboville', 'Assinie', 'Bondoukou', 'Bonoua', 'Bouaflé', 'Bouaké', 'Boundiali', 'Dabou', 'Daloa', 'Daoukro', 'Dimbokro', 'Divo', 'Duékoué', 'Ferkessédougou', 'Gagnoa', 'Grand-Bassam', 'Guiglo', 'Issia', 'Jacqueville', 'Katiola', 'Korhogo', 'Man', 'Odienné', 'San-Pédro', 'Sassandra', 'Sinfra', 'Soubré', 'Séguéla', 'Tiassalé', 'Touba', 'Toumodi', 'Yamoussoukro'];
+
+function h(?string $s): string { return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function fcfa($n): string { return number_format((float) $n, 0, ',', ' ') . ' F'; }
+function slug(string $s): string {
+  $s = strtr(mb_strtolower($s, 'UTF-8'), ['à'=>'a','â'=>'a','ä'=>'a','á'=>'a','ç'=>'c','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','î'=>'i','ï'=>'i','í'=>'i','ô'=>'o','ö'=>'o','ó'=>'o','ù'=>'u','û'=>'u','ü'=>'u','ú'=>'u','ÿ'=>'y','œ'=>'oe','æ'=>'ae','’'=>'-',"'"=>'-']);
+  $s = trim((string) preg_replace('/[^a-z0-9]+/', '-', $s), '-');
+  return rtrim(substr($s, 0, 70), '-') ?: 'annonce';
+}
+function place_url(string $ville, ?string $commune = null): string {
+  return '/colocation/' . slug($ville) . ($commune ? '/' . slug($commune) : '');
+}
+function not_found(): void { http_response_code(404); header('Cache-Control: no-cache'); readfile(__DIR__ . '/404.html'); exit; }
+// Annonces en ligne (une seule lecture, filtrée ici)
+function listings(): array {
+  $q = http_build_query([
+    'select' => 'id,kind,title,ville,commune,quartier,data,created_at,trust', 'status' => 'eq.published', 'demo' => 'eq.false',
+    'until' => 'gt.' . gmdate('Y-m-d\TH:i:s\Z'), 'order' => 'created_at.desc', 'limit' => '2000',
+  ]);
+  $ch = curl_init(SB_URL . '/rest/v1/listings?' . $q);
+  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_HTTPHEADER => ['apikey: ' . SB_KEY, 'Accept: application/json']]);
+  $raw = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+  $rows = ($raw !== false && $code < 300) ? json_decode((string) $raw, true) : null;
+  if (!is_array($rows)) { http_response_code(503); header('Retry-After: 60'); readfile(__DIR__ . '/404.html'); exit; }
+  return $rows;
+}
+// Prix comparable : par personne et par mois (comme sur le site)
+function per(array $l): float {
+  $d = (array) $l['data'];
+  if ($l['kind'] === 'recherche') return (float) ($d['budget'] ?? 0);
+  if ($l['kind'] === 'location') return !empty($d['coloc']) ? (float) ($d['loyer'] ?? 0) / max(1, (int) ($d['occupants'] ?? 1)) : (float) ($d['loyer'] ?? 0);
+  return (float) (($d['part'] ?? 0) ?: (($d['loyer'] ?? 0) / max(1, (int) ($d['chambres'] ?? 1))));
+}
+
+$villeSlug = (string) ($_GET['ville'] ?? '');
+$communeSlug = (string) ($_GET['commune'] ?? '');
+$ville = $commune = null;
+if ($villeSlug !== '') {
+  foreach (VILLES as $v) if (slug($v) === $villeSlug) $ville = $v;
+  if (!$ville) not_found();
+  if ($communeSlug !== '') {
+    if ($ville !== 'Abidjan') not_found();
+    foreach (COMMUNES as $c) if (slug($c) === $communeSlug) $commune = $c;
+    if (!$commune) not_found();
+  }
+}
+
+$all = listings();
+$here = array_values(array_filter($all, fn($l) => $ville === null || ($l['ville'] === $ville && ($commune === null || ($l['commune'] ?? '') === $commune))));
+$count = fn(string $v, ?string $c = null) => count(array_filter($all, fn($l) => $l['ville'] === $v && ($c === null || ($l['commune'] ?? '') === $c)));
+$homes = array_values(array_filter($here, fn($l) => $l['kind'] !== 'recherche'));
+$seeks = array_values(array_filter($here, fn($l) => $l['kind'] === 'recherche'));
+$prices = array_map('per', $homes); sort($prices);
+
+$name = $commune ? "$commune ($ville)" : ($ville ?? 'Côte d’Ivoire');
+$at = $commune ? "à $commune, Abidjan" : ($ville ? "à $ville" : 'en Côte d’Ivoire');
+$canon = $ville ? place_url($ville, $commune) : '/colocation';
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+if (rtrim((string) $path, '/') !== $canon) { header('Location: ' . SITE . $canon, true, 301); exit; }
+
+$n = count($here);
+$title = $ville ? "Colocation et chambre à louer $at — Cohabitt" : 'Colocation par ville et commune en Côte d’Ivoire — Cohabitt';
+$metaDesc = $n
+  ? "$n annonce" . ($n > 1 ? 's' : '') . " de colocation et de logement $at" . ($prices ? ', dès ' . fcfa($prices[0]) . ' par personne et par mois' : '') . '. Annonceurs vérifiés, contact direct sur WhatsApp.'
+  : "Colocation et chambres à louer $at sur Cohabitt : annonceurs vérifiés, photos prises sur place, contact direct sur WhatsApp. Publiez gratuitement votre recherche.";
+$url = SITE . $canon;
+$lieuParam = $commune ? 'c:' . $commune : ($ville ? 'v:' . $ville : '');
+$appUrl = '/' . ($lieuParam ? '?lieu=' . rawurlencode($lieuParam) : '') . '#annonces';
+$indexable = $ville === null || $n > 0;
+
+$crumbs = [['Cohabitt', SITE . '/'], ['Colocation', SITE . '/colocation']];
+if ($ville) $crumbs[] = [$ville, SITE . place_url($ville)];
+if ($commune) $crumbs[] = [$commune, $url];
+$ld = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => array_map(fn($c, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => $c[1]], $crumbs, array_keys($crumbs))];
+
+$card = function (array $l): string {
+  $d = (array) $l['data'];
+  $seek = $l['kind'] === 'recherche';
+  $href = '/annonce/' . rawurlencode($l['id']) . '/' . slug((string) $l['title']);
+  $photo = '';
+  if (!$seek) foreach ((array) ($d['photos'] ?? []) as $p) {
+    $src = (string) ($p['thumb'] ?? $p['src'] ?? '');
+    if (str_starts_with($src, SB_URL . '/storage/v1/object/public/')) { $photo = $src; break; }
+  }
+  $lieu = implode(', ', array_filter([trim((string) ($l['quartier'] ?? '')), trim((string) ($l['commune'] ?? '')) ?: $l['ville']]));
+  $price = fcfa(per($l)) . ($seek ? ' max / pers.' : ' / pers.');
+  $kind = $seek ? 'Cherche ' . max(1, (int) ($d['besoin'] ?? 1)) . ' colocataire' . ((int) ($d['besoin'] ?? 1) > 1 ? 's' : '') : ($l['kind'] === 'location' ? 'À louer' : 'Chambre en colocation');
+  $media = $photo ? '<img src="' . h($photo) . '" alt="" loading="lazy" decoding="async" width="400" height="300">'
+    : '<span class="ph">' . h(mb_strtoupper(mb_substr((string) ($d['prenom'] ?? $l['title']), 0, 1, 'UTF-8'), 'UTF-8')) . '</span>';
+  return '<li><a class="card" href="' . h($href) . '">' . $media . '<span class="card__b"><small>' . h($kind) . '</small><strong>' . h($l['title']) . '</strong><span>' . h($lieu) . '</span><b>' . h($price) . '</b></span></a></li>';
+};
+
+header('Content-Type: text/html; charset=utf-8');
+header('Cache-Control: public, max-age=600');
+?><!DOCTYPE html>
+<html lang="fr-CI">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title><?= h($title) ?></title>
+  <meta name="description" content="<?= h($metaDesc) ?>">
+  <?php if (!$indexable): ?><meta name="robots" content="noindex, follow"><?php endif; ?>
+  <link rel="canonical" href="<?= h($url) ?>">
+  <meta name="theme-color" content="#1F3D2B">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cohabitt">
+  <meta property="og:locale" content="fr_CI">
+  <meta property="og:title" content="<?= h($ville ? "Colocation $at" : 'Colocation par ville en Côte d’Ivoire') ?>">
+  <meta property="og:description" content="<?= h($metaDesc) ?>">
+  <meta property="og:url" content="<?= h($url) ?>">
+  <meta property="og:image" content="<?= SITE ?>/assets/og-cohabitt.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+  <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
+  <script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+  <style>
+    :root { --forest: #1F3D2B; --lime: #C9E07A; --paper: #FAF9F3; --line: rgba(31,61,43,.12); --muted: rgba(31,61,43,.68); }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Manrope", system-ui, sans-serif; background: var(--paper); color: var(--forest); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    .wrap { width: min(980px, 100% - 32px); margin: 0 auto; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 18px 0; }
+    .top img { height: 26px; width: auto; display: block; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; padding: .8rem 1.25rem; border-radius: 999px; font-weight: 700; text-decoration: none; border: 1.5px solid var(--forest); }
+    .btn--dark { background: var(--forest); color: var(--paper); }
+    .btn--sm { padding: .5rem .95rem; font-size: .875rem; border-color: var(--line); }
+    .crumbs { font-size: .8125rem; color: var(--muted); margin: .5rem 0 0; }
+    .crumbs a { text-decoration: none; } .crumbs a:hover { text-decoration: underline; }
+    h1 { font-size: clamp(1.7rem, 1.1rem + 2.6vw, 2.75rem); line-height: 1.12; letter-spacing: -.025em; margin: .5rem 0 .6rem; max-width: 22ch; }
+    .lead { font-size: 1.0625rem; color: var(--muted); max-width: 60ch; margin: 0 0 1.25rem; }
+    .stats { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.5rem; padding: 0; list-style: none; }
+    .stats li { padding: .55rem .9rem; border-radius: 14px; background: #fff; border: 1px solid var(--line); font-size: .875rem; }
+    .stats b { font-size: 1.05rem; }
+    h2 { font-size: 1.25rem; letter-spacing: -.01em; margin: 2rem 0 .8rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; padding: 0; margin: 0; list-style: none; }
+    .card { display: grid; height: 100%; text-decoration: none; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+    .card img, .card .ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: grid; place-items: center; background: #FFC9A8; font-size: 2rem; font-weight: 800; }
+    .card__b { display: grid; gap: .2rem; padding: .8rem .9rem 1rem; }
+    .card__b small { font-size: .75rem; font-weight: 700; color: var(--muted); }
+    .card__b strong { font-size: .95rem; line-height: 1.3; }
+    .card__b span { font-size: .8125rem; color: var(--muted); }
+    .card__b b { margin-top: .2rem; }
+    .empty { padding: 1.4rem; border-radius: 18px; background: #fff; border: 1px dashed var(--line); }
+    .empty p { margin: 0 0 1rem; }
+    .places { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: 0; list-style: none; }
+    .places a { display: inline-block; padding: .45rem .8rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; text-decoration: none; font-size: .875rem; }
+    .places a[aria-current] { background: var(--forest); color: var(--paper); border-color: var(--forest); }
+    .places small { color: var(--muted); }
+    .faq details { border-bottom: 1px solid var(--line); padding: .8rem 0; }
+    .faq summary { cursor: pointer; font-weight: 700; }
+    .faq p { margin: .5rem 0 0; color: var(--muted); }
+    .cta { margin: 1.5rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+    footer { padding: 2.5rem 0 3rem; font-size: .8125rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+  </style>
+</head>
+<body>
+  <header class="wrap top">
+    <a href="/" aria-label="Cohabitt, accueil"><img src="/assets/cohabitt-logo.webp?v=2" alt="Cohabitt" width="148" height="25"></a>
+    <a class="btn btn--sm" href="/#annonces">Toutes les annonces</a>
+  </header>
+  <main class="wrap">
+    <nav class="crumbs" aria-label="Fil d’Ariane"><?php foreach ($crumbs as $i => $c): ?><?= $i ? ' › ' : '' ?><a href="<?= h(str_replace(SITE, '', $c[1]) ?: '/') ?>"><?= h($c[0]) ?></a><?php endforeach; ?></nav>
+    <h1><?= h($ville ? "Colocation et chambre à louer $at" : 'Colocation et logement par ville en Côte d’Ivoire') ?></h1>
+    <p class="lead"><?= $ville
+      ? h("Trouvez une chambre, une colocation ou des colocataires $at. Sur Cohabitt, les annonceurs et les photos sont vérifiés, et vous contactez directement la personne sur WhatsApp.")
+      : h('Choisissez une ville ou une commune pour voir les annonces de colocation, de chambres et de logements, et les personnes qui cherchent des colocataires.') ?></p>
+
+    <?php if ($ville): ?>
+      <?php if ($n): ?>
+        <ul class="stats">
+          <li><b><?= $n ?></b> annonce<?= $n > 1 ? 's' : '' ?> en ligne</li>
+          <?php if ($prices): ?><li>dès <b><?= h(fcfa($prices[0])) ?></b> / pers. / mois</li><?php endif; ?>
+          <?php if (count($prices) > 1): ?><li>prix médian <b><?= h(fcfa($prices[intdiv(count($prices), 2)])) ?></b></li><?php endif; ?>
+        </ul>
+      <?php endif; ?>
+      <?php if ($homes): ?><h2>Logements et chambres <?= h($at) ?></h2><ul class="grid"><?= implode('', array_map($card, array_slice($homes, 0, 24))) ?></ul><?php endif; ?>
+      <?php if ($seeks): ?><h2>Ils cherchent des colocataires <?= h($at) ?></h2><ul class="grid"><?= implode('', array_map($card, array_slice($seeks, 0, 24))) ?></ul><?php endif; ?>
+      <?php if (!$n): ?>
+        <div class="empty">
+          <p><strong>Pas encore d’annonce <?= h($at) ?>.</strong> Publiez votre logement ou votre recherche de colocataires : elle sera visible ici et diffusée sur la chaîne WhatsApp Cohabitt.</p>
+          <a class="btn btn--dark" href="/#publier">Publier une annonce</a>
+        </div>
+      <?php endif; ?>
+      <div class="cta"><a class="btn btn--dark" href="<?= h($appUrl) ?>">Chercher <?= h($at) ?></a><a class="btn" href="/#publier">Publier une annonce</a></div>
+    <?php endif; ?>
+
+    <?php if ($ville === 'Abidjan' || $commune): ?>
+      <h2>Communes d’Abidjan</h2>
+      <ul class="places">
+        <?php foreach (COMMUNES as $c): $k = $count('Abidjan', $c); ?>
+          <li><a href="<?= h(place_url('Abidjan', $c)) ?>"<?= $c === $commune ? ' aria-current="page"' : '' ?>><?= h($c) ?><?= $k ? ' <small>' . $k . '</small>' : '' ?></a></li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+    <?php if (!$ville): ?>
+      <h2>Abidjan</h2>
+      <ul class="places">
+        <li><a href="<?= h(place_url('Abidjan')) ?>">Tout Abidjan <small><?= $count('Abidjan') ?></small></a></li>
+        <?php foreach (COMMUNES as $c): $k = $count('Abidjan', $c); ?><li><a href="<?= h(place_url('Abidjan', $c)) ?>"><?= h($c) ?><?= $k ? ' <small>' . $k . '</small>' : '' ?></a></li><?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+    <h2><?= $ville ? 'Autres villes' : 'Autres villes de Côte d’Ivoire' ?></h2>
+    <ul class="places">
+      <?php foreach (VILLES as $v): if ($v === 'Abidjan' && $ville !== null) continue; if ($v === 'Abidjan') continue; $k = $count($v); ?>
+        <li><a href="<?= h(place_url($v)) ?>"<?= $v === $ville && !$commune ? ' aria-current="page"' : '' ?>><?= h($v) ?><?= $k ? ' <small>' . $k . '</small>' : '' ?></a></li>
+      <?php endforeach; ?>
+      <?php if ($ville !== null && $ville !== 'Abidjan'): ?><li><a href="<?= h(place_url('Abidjan')) ?>">Abidjan</a></li><?php endif; ?>
+    </ul>
+
+    <section class="faq">
+      <h2>Questions fréquentes</h2>
+      <details><summary>Comment trouver une colocation <?= h($at) ?> ?</summary><p>Parcourez les annonces de logements et de chambres <?= h($at) ?>, ou publiez gratuitement votre recherche de colocataires. Chaque annonce indique le prix par personne, la disponibilité et le niveau de vérification de l’annonceur.</p></details>
+      <details><summary>Comment contacter un annonceur ?</summary><p>Ouvrez l’annonce puis touchez « Contacter » : vous obtenez le WhatsApp de l’annonceur dès 1 000 F, payés par Wave. L’inscription est gratuite et sans mot de passe.</p></details>
+      <details><summary>Comment éviter les arnaques ?</summary><p>Privilégiez les comptes certifiés (badge orange) et les photos vérifiées, visitez toujours le logement avant de payer et ne versez jamais de caution ou d’avance avant la visite.</p></details>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span>© Cohabitt · colocation et logement en Côte d’Ivoire</span>
+    <a href="/colocation">Colocation par ville</a><a href="/guide.html">Comment ça marche</a><a href="/conditions.html">Conditions</a><a href="/confidentialite.html">Confidentialité</a>
+  </footer>
+</body>
+</html>

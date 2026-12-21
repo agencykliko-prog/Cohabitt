@@ -2294,6 +2294,12 @@ render();
 icons();
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(fitAll);
 addEventListener('resize', fitAll);
+// Arrivée depuis une page de ville ou de commune (/?lieu=c:Cocody) : la recherche s'ouvre sur ce lieu
+{
+  const lieuQ = new URLSearchParams(location.search).get('lieu');
+  if (lieuQ && [...sQ.options].some(o => o.value === lieuQ)) { sQ.value = lieuQ; sQ.dispatchEvent(new Event('change')); }
+  if (lieuQ) history.replaceState(null, '', location.pathname + location.hash);
+}
 const deep = LISTINGS.find(l => `#${l.id}` === location.hash);
 if (deep) openSheet(deep.id);
 if (location.hash === '#publier') openPublish();

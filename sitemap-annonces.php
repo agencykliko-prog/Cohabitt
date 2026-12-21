@@ -15,7 +15,7 @@ function slug(string $s): string {
 }
 
 $q = http_build_query([
-  'select' => 'id,title,created_at', 'status' => 'eq.published', 'demo' => 'eq.false',
+  'select' => 'id,title,created_at,ville,commune', 'status' => 'eq.published', 'demo' => 'eq.false',
   'until' => 'gt.' . gmdate('Y-m-d\TH:i:s\Z'), 'order' => 'created_at.desc', 'limit' => '5000',
 ]);
 $ch = curl_init(SB_URL . '/rest/v1/listings?' . $q);
@@ -29,6 +29,16 @@ if (!is_array($rows)) { http_response_code(503); header('Retry-After: 300'); exi
 header('Content-Type: application/xml; charset=utf-8');
 header('Cache-Control: public, max-age=900');
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+$lieux = ['/colocation' => gmdate('Y-m-d')];
+foreach ($rows as $r) {
+  $day = gmdate('Y-m-d', strtotime((string) $r['created_at']));
+  $v = '/colocation/' . slug((string) $r['ville']);
+  $lieux[$v] = max($lieux[$v] ?? '', $day);
+  if ((string) $r['ville'] === 'Abidjan' && !empty($r['commune'])) { $c = $v . '/' . slug((string) $r['commune']); $lieux[$c] = max($lieux[$c] ?? '', $day); }
+}
+foreach ($lieux as $p => $day) {
+  echo '  <url><loc>' . SITE . htmlspecialchars($p, ENT_XML1) . '</loc><lastmod>' . $day . '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>' . "\n";
+}
 foreach ($rows as $r) {
   $loc = SITE . '/annonce/' . rawurlencode((string) $r['id']) . '/' . slug((string) $r['title']);
   echo '  <url><loc>' . htmlspecialchars($loc, ENT_XML1) . '</loc><lastmod>' . gmdate('Y-m-d', strtotime((string) $r['created_at'])) . '</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>' . "\n";

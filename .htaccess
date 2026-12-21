@@ -23,6 +23,10 @@ AddDefaultCharset utf-8
   # Pages publiques des annonces (référencement) et plan du site des annonces
   RewriteRule ^annonce/([A-Za-z0-9_-]{1,60})(/[a-z0-9-]*)?/?$ annonce.php?id=$1 [L,QSA]
   RewriteRule ^sitemap-annonces\.xml$ sitemap-annonces.php [L]
+  # Pages par ville et par commune
+  RewriteRule ^colocation/?$ lieu.php [L,QSA]
+  RewriteRule ^colocation/abidjan/([a-z0-9-]{1,40})/?$ lieu.php?ville=abidjan&commune=$1 [L,QSA]
+  RewriteRule ^colocation/([a-z0-9-]{1,40})/?$ lieu.php?ville=$1 [L,QSA]
 
   # Adresses sans extension : /guide → guide.html
   RewriteCond %{REQUEST_FILENAME} !-f
