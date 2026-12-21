@@ -2440,8 +2440,8 @@ const ntDlg = $('#notifs');
 let NOTIFS = { unread: 0, items: [] }, ALERTS = [];
 const NT_ICON = { alert_match: 'search', search_reminder: 'search', listing_published: 'circle-check', listing_expiring: 'clock-3', listing_expired: 'clock-3',
   visit_request: 'calendar-clock', visit_confirmed: 'calendar-check', visit_proposed: 'calendar-clock', visit_declined: 'calendar-clock', visit_cancelled: 'calendar-clock',
-  payment_ok: 'wallet', payment_failed: 'circle-alert', listing_removed: 'flag', listing_unavailable: 'flag' };
-const NT_TONE = { payment_failed: 'bad', listing_removed: 'bad', listing_unavailable: 'bad', listing_expired: 'warn', listing_expiring: 'warn', visit_request: 'new', alert_match: 'new' };
+  payment_ok: 'wallet', payment_failed: 'circle-alert', listing_removed: 'flag', listing_unavailable: 'flag', verify_docs: 'shield-check' };
+const NT_TONE = { verify_docs: 'warn', payment_failed: 'bad', listing_removed: 'bad', listing_unavailable: 'bad', listing_expired: 'warn', listing_expiring: 'warn', visit_request: 'new', alert_match: 'new' };
 const agoShort = t => { const m = Math.round((Date.now() - Date.parse(t)) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} j`; };
 async function loadNotifs() {
   if (!sid()) { $('#bellBtn').hidden = true; return; }
@@ -2520,6 +2520,7 @@ ntDlg.addEventListener('click', async e => {
   ntDlg.close();
   const link = x.link || '';
   if (link === 'account') return openAccount();
+  if (link === 'account:verif') return openAccountTab('tVerif');   // envoyer ses documents
   if (link.startsWith('search:')) { await loadAlerts(); const a = ALERTS.find(y => y.id === link.slice(7)); return a ? applyAlert(a) : null; }
   if (LISTINGS.some(l => l.id === link)) return openSheet(link);
   toast('Cette annonce n’est plus en ligne.', 'info');
