@@ -8,7 +8,7 @@
 //
 // Secrets (Supabase → Edge Functions → Secrets), les mêmes que pour la chaîne :
 //   WHAPI_TOKEN   jeton d'accès Whapi.Cloud (numéro WhatsApp de Cohabitt connecté à Whapi)
-//   SITE_URL      facultatif ; adresse publique du site (défaut : https://moncolloc.vercel.app)
+//   SITE_URL      facultatif ; adresse publique du site (défaut : https://cohabitt.com)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const env = (k: string) => Deno.env.get(k) || '';
@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
   const { data: claimed } = await db.from('notifications').update({ wa_at: new Date().toISOString() }).eq('id', id).is('wa_at', null).select('id');
   if (!claimed || !claimed.length) return json({ ok: false, error: 'skip' });
 
-  const site = (env('SITE_URL') || 'https://moncolloc.vercel.app').replace(/\/+$/, '');
+  const site = (env('SITE_URL') || 'https://cohabitt.com').replace(/\/+$/, '');
   const { data: acc } = await db.from('accounts').select('prenom').eq('tel', n.tel).maybeSingle();
   const hello = acc?.prenom ? `Bonjour ${String(acc.prenom).split(' ')[0]},\n\n` : 'Bonjour,\n\n';
   const text = `${hello}*${n.title}*\n${n.body || ''}${LINKS[n.link] ? `\n\n👉 ${site}${LINKS[n.link]}` : ''}\n\n— L’équipe Cohabitt`;

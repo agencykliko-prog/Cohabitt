@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin.html
 Disallow: /connexion-admin.html
 
-Sitemap: https://moncolloc.vercel.app/sitemap.xml
+Sitemap: https://cohabitt.com/sitemap.xml

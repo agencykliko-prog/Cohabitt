@@ -1,0 +1,72 @@
+# Cohabitt — réglages du serveur Hostinger (équivalent de l'ancien vercel.json)
+# Sécurité, HTTPS, redirection www, page 404 et fichiers internes jamais servis.
+
+Options -Indexes
+DirectoryIndex index.html
+ErrorDocument 404 /404.html
+AddDefaultCharset utf-8
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Toujours en HTTPS, et www.cohabitt.com → cohabitt.com
+  RewriteCond %{HTTPS} off [OR]
+  RewriteCond %{HTTP_HOST} ^www\. [NC]
+  RewriteRule ^ https://cohabitt.com%{REQUEST_URI} [R=301,L,NE]
+
+  # Fichiers internes du dépôt (fonctions serveur, documentation, archives) : jamais publiés
+  RewriteRule ^(supabase|whatsapp-bridge|DELETE\sPF|\.git|\.hostinger|\.github|captures-motion)(/|$) - [R=404,L,NC]
+  RewriteRule (^|/)\.(?!well-known/) - [R=404,L]
+  RewriteRule \.(md|ts|tgz|zip|sql|docx?|pdf|log|sh|yml|yaml|lock)$ - [R=404,L,NC]
+  RewriteRule ^(vercel\.json|package(-lock)?\.json|tsconfig\.json)$ - [R=404,L,NC]
+
+  # Adresses sans extension : /guide → guide.html
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME}.html -f
+  RewriteRule ^([^.]+)$ $1.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://api.fontshare.com; font-src 'self' data: https://cdn.fontshare.com https://api.fontshare.com; img-src 'self' data: blob: https://nwavbauqfmgliknjowwa.supabase.co https://images.unsplash.com; connect-src 'self' https://nwavbauqfmgliknjowwa.supabase.co https://api.fontshare.com https://cdn.fontshare.com; manifest-src 'self'; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+  Header always set Strict-Transport-Security "max-age=63072000; includeSubDomains"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(self), geolocation=(self), microphone=(), payment=(), usb=(), bluetooth=(), browsing-topics=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+  Header always set X-DNS-Prefetch-Control "on"
+  Header always unset X-Powered-By
+
+  # Centre de contrôle : jamais indexé, jamais gardé en cache
+  <FilesMatch "^(admin|connexion-admin)\.html$">
+    Header always set X-Robots-Tag "noindex, nofollow"
+    Header always set Cache-Control "no-store"
+  </FilesMatch>
+
+  # Service worker (application installable) : toujours la dernière version
+  <Files "sw.js">
+    Header always set Cache-Control "no-cache"
+    Header always set Service-Worker-Allowed "/"
+  </Files>
+
+  # Pages HTML : revalidées à chaque visite (les fichiers CSS/JS portent un numéro de version)
+  <FilesMatch "^(?!admin\.html$|connexion-admin\.html$).*\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "^(?!sw\.js$).*\.(css|js)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\.(webp|png|jpg|jpeg|svg|ico|woff2?)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType text/javascript .js
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
+</IfModule>

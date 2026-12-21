@@ -24,7 +24,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const WAVE = 'https://api.wave.com';
 const live = () => !!env('WAVE_API_KEY');
-const SITES = () => (env('SITE_URLS') || 'https://moncolloc.vercel.app,https://cohabitt.ci,https://www.cohabitt.ci')
+const SITES = () => (env('SITE_URLS') || 'https://cohabitt.com,https://www.cohabitt.com,https://moncolloc.vercel.app')
   .split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
 
 async function hmacHex(secret: string, text: string) {

@@ -33,7 +33,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const BASE = () => (env('SASPAY_API_BASE') || 'https://api.saspay.me/api/v1').replace(/\/+$/, '');
 const live = () => /^sk_(test|live)_/.test(env('SASPAY_API_KEY'));
-const SITES = () => (env('SITE_URLS') || 'https://moncolloc.vercel.app,https://cohabitt.ci,https://www.cohabitt.ci')
+const SITES = () => (env('SITE_URLS') || 'https://cohabitt.com,https://www.cohabitt.com,https://moncolloc.vercel.app')
   .split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
 const dbErr = (e: { message?: string } | null) => (e && e.message && /^[a-z_]+$/.test(e.message) ? e.message : 'server');
 
