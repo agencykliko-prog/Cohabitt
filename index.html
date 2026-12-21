@@ -41,11 +41,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp?v=2" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=9" as="script">
-  <link rel="preload" href="script.js?v=95" as="script">
+  <link rel="preload" href="script.js?v=96" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=140">
+  <link rel="stylesheet" href="styles.css?v=141">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -303,6 +303,12 @@
   <p class="locate__txt"><strong id="locTitle">Activer la localisation</strong><span id="locMsg">Pour voir les annonces près de chez toi</span></p>
   <button class="btn btn--dark btn--sm locate__btn" id="locBtn" type="button">Activer</button>
   <button class="locpop__close" id="locClose" type="button" aria-label="Plus tard"><i data-lucide="x"></i></button>
+</div>
+<div class="locpop vpop" id="verifPop" role="dialog" aria-labelledby="vpTitle" aria-describedby="vpMsg" hidden>
+  <span class="locate__ico" aria-hidden="true"><i data-lucide="shield-check"></i></span>
+  <p class="locate__txt"><strong id="vpTitle">Certifiez votre compte</strong><span id="vpMsg">Envoyez vos documents</span></p>
+  <button class="btn btn--dark btn--sm locate__btn" id="vpGo" type="button">Envoyer</button>
+  <button class="locpop__close" id="vpClose" type="button" aria-label="Plus tard"><i data-lucide="x"></i></button>
 </div>
 
 <!-- ============ FICHE APPARTEMENT + VISITE PHOTOS ============ -->
@@ -944,6 +950,6 @@
 <script src="assets/vendor/gsap.min.js?v=3125" defer></script>
 <script src="assets/vendor/ScrollToPlugin.min.js?v=3125" defer></script>
 <script src="assets/motion.js?v=4" defer></script>
-<script src="script.js?v=95" defer></script>
+<script src="script.js?v=96" defer></script>
 </body>
 </html>

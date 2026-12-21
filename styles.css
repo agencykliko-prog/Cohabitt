@@ -2171,3 +2171,7 @@ html.has-gsap { scroll-behavior: auto; }
 .has-gsap .menu__nav a { opacity: 1; transform: none; transition: color .25s; }
 .has-gsap .menu__foot { opacity: 1; transition: none; }
 .has-gsap .menu__card, .has-gsap .menu__side > * { opacity: 1; transform: none; transition: background-color .2s, color .2s, scale .16s var(--ease-out); }
+
+/* Rappel « Certifiez votre compte » après l'inscription (même style que la localisation) */
+.vpop .locate__ico { background: var(--lime); color: var(--forest); display: grid; place-items: center; border-radius: 50%; }
+.vpop .locate__ico svg { width: 18px; height: 18px; }

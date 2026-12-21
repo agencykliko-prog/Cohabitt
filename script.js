@@ -403,6 +403,19 @@ function locPop(show) {
   }
 }
 $('#locClose').addEventListener('click', () => locPop(false));
+// Après l'inscription : petit rappel pour envoyer ses documents et certifier son compte
+const vpBox = $('#verifPop');
+function verifPop(show) {
+  if (show) {
+    if (!locBox.hidden) locPop(false);
+    vpBox.hidden = false; void vpBox.offsetWidth; vpBox.classList.add('is-in');
+  } else {
+    vpBox.classList.remove('is-in');
+    setTimeout(() => { if (!vpBox.classList.contains('is-in')) vpBox.hidden = true; }, 450);
+  }
+}
+$('#vpClose').addEventListener('click', () => verifPop(false));
+$('#vpGo').addEventListener('click', () => { verifPop(false); openAccountTab('tVerif'); });
 setTimeout(() => {
   if (userPos || document.querySelector('dialog[open]')) return;
   let last = 0; try { last = +localStorage.getItem('mc_locpop_at') || 0; } catch {}
@@ -1922,6 +1935,7 @@ suForm.addEventListener('submit', async e => {
     suDlg.close();
     toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! Votre compte gratuit est créé.` : `Bon retour ${acc.prenom} !`, 'user-round-check');
     if (window.MOTION) { const btn = $('#accountBtn'); mode === 'new' ? MOTION.celebrate(btn) : MOTION.pop(btn); }
+    if (mode === 'new' && !suThen) setTimeout(() => { if (!document.querySelector('dialog[open]')) verifPop(true); }, 1600);
     const t = suThen; suThen = null; if (t) t();
   };
   suDlg.close();
