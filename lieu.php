@@ -227,12 +227,12 @@ header('Cache-Control: public, max-age=600');
       <h2>Questions fréquentes</h2>
       <details><summary>Comment trouver une colocation <?= h($at) ?> ?</summary><p>Parcourez les annonces de logements et de chambres <?= h($at) ?>, ou publiez gratuitement votre recherche de colocataires. Chaque annonce indique le prix par personne, la disponibilité et le niveau de vérification de l’annonceur.</p></details>
       <details><summary>Comment contacter un annonceur ?</summary><p>Ouvrez l’annonce puis touchez « Contacter » : vous obtenez le WhatsApp de l’annonceur dès 1 000 F, payés par Wave. L’inscription est gratuite et sans mot de passe.</p></details>
-      <details><summary>Comment éviter les arnaques ?</summary><p>Privilégiez les comptes certifiés (badge orange) et les photos vérifiées, visitez toujours le logement avant de payer et ne versez jamais de caution ou d’avance avant la visite.</p></details>
+      <details><summary>Comment éviter les arnaques ?</summary><p>Privilégiez les comptes certifiés (badge orange) et les photos vérifiées, visitez toujours le logement avant de payer et ne versez jamais de caution ou d’avance avant la visite. <a href="/conseils/eviter-arnaques-logement-abidjan.html">Nos conseils pour éviter les arnaques</a>.</p></details>
     </section>
   </main>
   <footer class="wrap">
     <span>© Cohabitt · colocation et logement en Côte d’Ivoire</span>
-    <a href="/colocation">Colocation par ville</a><a href="/guide.html">Comment ça marche</a><a href="/conditions.html">Conditions</a><a href="/confidentialite.html">Confidentialité</a>
+    <a href="/colocation">Colocation par ville</a><a href="/conseils/">Conseils</a><a href="/guide.html">Comment ça marche</a><a href="/conditions.html">Conditions</a><a href="/confidentialite.html">Confidentialité</a>
   </footer>
 </body>
 </html>
