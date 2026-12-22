@@ -156,7 +156,7 @@ header('Cache-Control: public, max-age=600');
   <meta property="og:title" content="<?= h($h1) ?>">
   <meta property="og:description" content="<?= h($metaDesc) ?>">
   <meta property="og:url" content="<?= h($url) ?>">
-  <meta property="og:image" content="<?= SITE ?>/assets/og-cohabitt.png?v=3">
+  <meta property="og:image" content="<?= SITE ?>/assets/og-cohabitt.png?v=4">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/assets/favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
