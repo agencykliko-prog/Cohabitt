@@ -1,4 +1,6 @@
 User-agent: *
+# Usage des contenus : moteurs de recherche et réponses des assistants IA autorisés, entraînement de modèles non autorisé
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 Disallow: /admin.html
 Disallow: /connexion-admin.html

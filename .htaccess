@@ -20,6 +20,10 @@ AddDefaultCharset utf-8
   RewriteRule \.(md|ts|tgz|zip|sql|docx?|pdf|log|sh|yml|yaml|lock)$ - [R=404,L,NC]
   RewriteRule ^(vercel\.json|package(-lock)?\.json|tsconfig\.json)$ - [R=404,L,NC]
 
+  # Agents IA : l'accueil en Markdown quand il est demandé (Accept: text/markdown)
+  RewriteCond %{HTTP_ACCEPT} text/markdown [NC]
+  RewriteRule ^(index\.html)?$ accueil.markdown [L]
+
   # Pages publiques des annonces (référencement) et plan du site des annonces
   RewriteRule ^annonce/([A-Za-z0-9_-]{1,60})(/[a-z0-9-]*)?/?$ annonce.php?id=$1 [L,QSA]
   RewriteRule ^sitemap-annonces\.xml$ sitemap-annonces.php [L]
@@ -45,6 +49,12 @@ AddDefaultCharset utf-8
   Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
   Header always set X-DNS-Prefetch-Control "on"
   Header always unset X-Powered-By
+
+  # Accueil : résumé pour les assistants IA et version Markdown
+  <FilesMatch "^(index\.html|accueil\.markdown)$">
+    Header always set Link "</llms.txt>; rel=\"alternate\"; type=\"text/plain\", </accueil.markdown>; rel=\"alternate\"; type=\"text/markdown\""
+    Header always append Vary "Accept"
+  </FilesMatch>
 
   # Centre de contrôle : jamais indexé, jamais gardé en cache
   <FilesMatch "^(admin|connexion-admin)\.html$">
@@ -72,6 +82,8 @@ AddDefaultCharset utf-8
 
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
+  AddType "text/markdown; charset=utf-8" .markdown
+  AddType "text/plain; charset=utf-8" .txt
   AddType text/javascript .js
 </IfModule>
 
