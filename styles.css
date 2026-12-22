@@ -2192,7 +2192,7 @@ details[open] > summary .vf-chip--todo, details[open] > summary .vf-chip--bad { 
 .foot__cols h2 { margin: 0 0 .6rem; font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--forest); }
 .foot__cols ul { list-style: none; margin: 0; padding: 0; }
 .foot__cols a { display: inline-flex; align-items: center; min-height: 32px; font-size: .875rem; }
-.foot__legal { margin: clamp(2rem, 4vw, 2.75rem) 0 0; max-width: 72ch; font-size: .75rem; line-height: 1.6; color: rgba(31, 61, 43, .55); }
+.foot__legal { margin: clamp(2rem, 4vw, 2.75rem) 0 0; max-width: 72ch; font-size: .75rem; line-height: 1.6; color: var(--forest-70); }
 .foot__bottom { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .8125rem; }
 .foot__bottom nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .foot__bottom nav a, .foot__up { display: inline-flex; align-items: center; min-height: 36px; }
