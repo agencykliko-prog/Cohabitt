@@ -281,7 +281,7 @@ const card = (l, i) => `
     </button>
     <div class="card__body">
       <p class="card__place"><span>${certified(l) ? cBadge() : ''}${isSeek(l) ? 'Recherche à ' : ''}${esc(lieuCourt(l))}${l.user && !isSeek(l) && scoreOf(l) != null ? `<b class="card__trust${vBadge(l) ? ' is-verified' : ''}" title="${vBadge(l) ? `${vBadge(l)} · ` : ''}score de confiance ${scoreOf(l)} / 100"><i data-lucide="${vBadge(l) ? 'badge-check' : 'shield-check'}"></i>${scoreOf(l)}</b>` : ''}</span>${userPos && distTxt(l) ? `<span class="card__dist">${distTxt(l)}</span>` : `<span class="card__ago${l.age < 48 ? ' is-new' : ''}">`}${userPos && distTxt(l) ? '' : `${l.age < 48 ? 'Nouveau · ' : ''}${ago(l.age)}</span>`}</p>
-      <h3 class="card__title">${esc(l.title)}</h3>
+      <h3 class="card__title">${l.user ? `<a href="${listingPath(l)}" data-open="${l.id}">${esc(l.title)}</a>` : esc(l.title)}</h3>
       <p class="card__meta">${cardMeta(l).map(m => `<span>${esc(m)}</span>`).join('')}</p>
       <div class="card__foot">
         <p class="card__price">${cardPrice(l)}</p>
@@ -516,16 +516,21 @@ function openSheet(id) {
   renderContact();
   icons();
   if (!noPh) go(0);
-  history.replaceState(null, '', `#${l.id}`);
+  if (!sheet.open) sheetReturn = { url: location.pathname + location.search, title: document.title };
+  history.replaceState(null, '', l.user ? listingPath(l) : `#${l.id}`);
+  document.title = `${l.title} · ${lieuCourt(l)} — Cohabitt`;
   sheet.showModal();
   document.body.classList.add('is-locked');
   $('.info', sheet).scrollTop = 0;
   const inner = $('.sheet__inner', sheet); inner.scrollTop = 0; inner.scrollLeft = 0;
 }
+let sheetReturn = null;   // adresse et titre de la page avant l'ouverture d'une annonce
 function closeSheet() { sheet.close(); }
 sheet.addEventListener('close', () => {
   document.body.classList.remove('is-locked');
-  history.replaceState(null, '', location.pathname + location.search);
+  const back = sheetReturn || { url: '/' + location.search, title: document.title };
+  history.replaceState(null, '', back.url.startsWith('/annonce/') ? '/' : back.url);
+  document.title = back.title; sheetReturn = null;
 });
 $('#close').addEventListener('click', closeSheet);
 sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
@@ -572,7 +577,8 @@ stage.addEventListener('pointercancel', endDrag);
 // Adresse publique d'une annonce (page servie toute prête : Google et aperçus WhatsApp avec photo et prix)
 const slugify = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') || 'annonce';
-const listingUrl = l => l.user ? `https://cohabitt.com/annonce/${encodeURIComponent(l.id)}/${slugify(l.title)}` : `${location.origin}${location.pathname}#${l.id}`;
+const listingPath = l => `/annonce/${encodeURIComponent(l.id)}/${slugify(l.title)}`;
+const listingUrl = l => l.user ? `https://cohabitt.com${listingPath(l)}` : `${location.origin}/#${l.id}`;
 function shareText(l) {
   const url = listingUrl(l);
   const F = n => `${fmt(n)} FCFA`;
@@ -626,7 +632,11 @@ $('#shareBtn').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(text); toast('Annonce copiée avec son lien'); } catch { prompt('Copiez le lien de l’annonce :', url); }
   }
 });
-grid.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openSheet(b.dataset.open); });
+grid.addEventListener('click', e => {
+  const b = e.target.closest('[data-open]'); if (!b) return;
+  if (b.tagName === 'A' && (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) return;   // nouvel onglet : la page de l'annonce
+  e.preventDefault(); openSheet(b.dataset.open);
+});
 
 /* ---------- Portefeuille : crédits d'annonces et de contacts, par numéro ---------- */
 const EMPTY_WALLET = { own: 0, ownUntil: 0, sk: 0, contacts: 0, weekUntil: 0 };
