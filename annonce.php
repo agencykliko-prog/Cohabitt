@@ -98,7 +98,7 @@ if ($desc === 'Pas encore de description.') $desc = '';
 $title = $l['title'] . ' · ' . $lieuCourt . ' — Cohabitt';
 $metaDesc = ($seek ? $label . ' à ' . $lieuCourt . ', budget ' . $price . ' / mois. ' : $label . ' à ' . $lieuCourt . ', ' . $price . ' ' . $priceNote . '. ')
   . ($desc !== '' ? mb_substr(preg_replace('/\s+/', ' ', $desc), 0, 110, 'UTF-8') . '… ' : '') . 'Annonce sur Cohabitt, colocation en Côte d’Ivoire.';
-$ogImage = $photos ? $photos[0]['src'] : SITE . '/assets/og-cohabitt.png?v=2';
+$ogImage = $photos ? $photos[0]['src'] : SITE . '/assets/og-cohabitt.png?v=3';
 $url = SITE . $canon;
 $app = '/#' . rawurlencode($l['id']);
 
