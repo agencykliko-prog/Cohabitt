@@ -52,7 +52,7 @@ AddDefaultCharset utf-8
 
   # Accueil : résumé pour les assistants IA et version Markdown
   <FilesMatch "^(index\.html|accueil\.markdown)$">
-    Header always set Link "</llms.txt>; rel=\"alternate\"; type=\"text/plain\", </accueil.markdown>; rel=\"alternate\"; type=\"text/markdown\""
+    Header always set Link '</llms.txt>; rel="alternate"; type="text/plain", </accueil.markdown>; rel="alternate"; type="text/markdown"'
     Header always append Vary "Accept"
   </FilesMatch>
 
@@ -82,8 +82,7 @@ AddDefaultCharset utf-8
 
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
-  AddType "text/markdown; charset=utf-8" .markdown
-  AddType "text/plain; charset=utf-8" .txt
+  AddType text/markdown .markdown
   AddType text/javascript .js
 </IfModule>
 
