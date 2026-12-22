@@ -228,7 +228,7 @@ header('Cache-Control: public, max-age=600');
       <?php if ($seeks): ?><h2>Ils cherchent des colocataires <?= h($at) ?></h2><ul class="grid"><?= implode('', array_map($card, array_slice($seeks, 0, 24))) ?></ul><?php endif; ?>
       <?php if (!$n): ?>
         <div class="empty">
-          <p><strong>Pas encore d’annonce <?= h(($T ? mb_strtolower($T['menu'], 'UTF-8') . ' ' : '') . $at) ?>.</strong> <?= $T ? 'Propriétaire ou agence ? Publiez votre logement : il sera visible ici et diffusé sur la chaîne WhatsApp Cohabitt.' : 'Publiez votre logement ou votre recherche de colocataires : elle sera visible ici et diffusée sur la chaîne WhatsApp Cohabitt.' ?></p>
+          <p><strong>Pas encore d’annonce <?= h(($T ? 'dans cette catégorie ' : '') . $at) ?>.</strong> <?= $T ? 'Propriétaire ou agence ? Publiez votre logement : il sera visible ici et diffusé sur la chaîne WhatsApp Cohabitt.' : 'Publiez votre logement ou votre recherche de colocataires : elle sera visible ici et diffusée sur la chaîne WhatsApp Cohabitt.' ?></p>
           <a class="btn btn--dark" href="/#publier">Publier une annonce</a>
         </div>
       <?php endif; ?>
