@@ -22,6 +22,14 @@
 - [Colocation par ville](https://cohabitt.com/colocation): annonces par ville et par commune
 - [Colocation à Abidjan](https://cohabitt.com/colocation/abidjan): Abidjan et ses communes
 
+## Location par type
+
+- [Appartements à louer en Côte d’Ivoire](https://cohabitt.com/location/appartement): appartements et duplex, par ville et commune
+- [Appartements à louer à Abidjan](https://cohabitt.com/location/appartement/abidjan)
+- [Studios à louer à Abidjan](https://cohabitt.com/location/studio/abidjan)
+- [Maisons et villas à louer à Abidjan](https://cohabitt.com/location/maison/abidjan)
+- [Chambres à louer à Abidjan](https://cohabitt.com/location/chambre/abidjan): chambres en colocation
+
 ## Conseils
 
 - [Éviter les arnaques au logement à Abidjan](https://cohabitt.com/conseils/eviter-arnaques-logement-abidjan.html)
@@ -29,6 +37,10 @@
 - [Réussir sa colocation à Abidjan](https://cohabitt.com/conseils/reussir-colocation-abidjan.html)
 - [Trouver un colocataire à Abidjan](https://cohabitt.com/conseils/trouver-colocataire-abidjan.html)
 - [Propriétaires : louer en colocation](https://cohabitt.com/conseils/louer-en-colocation-proprietaire.html)
+- [Louer un appartement à Abidjan : le guide complet](https://cohabitt.com/conseils/louer-appartement-abidjan.html)
+- [Studio à louer à Abidjan : bien choisir](https://cohabitt.com/conseils/studio-a-louer-abidjan.html)
+- [Location de maison ou de villa à Abidjan](https://cohabitt.com/conseils/location-maison-villa-abidjan.html)
+- [Où se loger à Abidjan ? Le guide des communes](https://cohabitt.com/conseils/quartiers-abidjan-ou-se-loger.html)
 
 ## Annonces
 

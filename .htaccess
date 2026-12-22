@@ -31,6 +31,10 @@ AddDefaultCharset utf-8
   RewriteRule ^colocation/?$ lieu.php [L,QSA]
   RewriteRule ^colocation/abidjan/([a-z0-9-]{1,40})/?$ lieu.php?ville=abidjan&commune=$1 [L,QSA]
   RewriteRule ^colocation/([a-z0-9-]{1,40})/?$ lieu.php?ville=$1 [L,QSA]
+  # Location par type : /location/appartement, /location/studio/abidjan/cocody…
+  RewriteRule ^location/(appartement|studio|maison|chambre)/?$ lieu.php?type=$1 [L,QSA]
+  RewriteRule ^location/(appartement|studio|maison|chambre)/abidjan/([a-z0-9-]{1,40})/?$ lieu.php?type=$1&ville=abidjan&commune=$2 [L,QSA]
+  RewriteRule ^location/(appartement|studio|maison|chambre)/([a-z0-9-]{1,40})/?$ lieu.php?type=$1&ville=$2 [L,QSA]
 
   # Adresses sans extension : /guide → guide.html
   RewriteCond %{REQUEST_FILENAME} !-f

@@ -15,7 +15,7 @@ function slug(string $s): string {
 }
 
 $q = http_build_query([
-  'select' => 'id,title,created_at,ville,commune', 'status' => 'eq.published', 'demo' => 'eq.false',
+  'select' => 'id,title,created_at,ville,commune,kind,data->>type', 'status' => 'eq.published', 'demo' => 'eq.false',
   'until' => 'gt.' . gmdate('Y-m-d\TH:i:s\Z'), 'order' => 'created_at.desc', 'limit' => '5000',
 ]);
 $ch = curl_init(SB_URL . '/rest/v1/listings?' . $q);
@@ -30,11 +30,20 @@ header('Content-Type: application/xml; charset=utf-8');
 header('Cache-Control: public, max-age=900');
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
 $lieux = ['/colocation' => gmdate('Y-m-d')];
+$TYPEMAP = ['appartement' => ['Appartement', 'Duplex'], 'studio' => ['Studio'], 'maison' => ['Villa', 'Maison'], 'chambre' => ['Chambre']];
+foreach (array_keys($TYPEMAP) as $t) { $lieux["/location/$t"] = gmdate('Y-m-d'); $lieux["/location/$t/abidjan"] = gmdate('Y-m-d'); }
 foreach ($rows as $r) {
   $day = gmdate('Y-m-d', strtotime((string) $r['created_at']));
   $v = '/colocation/' . slug((string) $r['ville']);
   $lieux[$v] = max($lieux[$v] ?? '', $day);
   if ((string) $r['ville'] === 'Abidjan' && !empty($r['commune'])) { $c = $v . '/' . slug((string) $r['commune']); $lieux[$c] = max($lieux[$c] ?? '', $day); }
+  $rt = (string) ($r['type'] ?? '');
+  foreach ($TYPEMAP as $t => $m) {
+    if (($r['kind'] ?? '') === 'recherche' || !(in_array($rt, $m, true) || ($t === 'chambre' && ($r['kind'] ?? '') === 'coloc'))) continue;
+    $tv = "/location/$t/" . slug((string) $r['ville']);
+    $lieux[$tv] = max($lieux[$tv] ?? '', $day);
+    if ((string) $r['ville'] === 'Abidjan' && !empty($r['commune'])) { $tc = $tv . '/' . slug((string) $r['commune']); $lieux[$tc] = max($lieux[$tc] ?? '', $day); }
+  }
 }
 foreach ($lieux as $p => $day) {
   echo '  <url><loc>' . SITE . htmlspecialchars($p, ENT_XML1) . '</loc><lastmod>' . $day . '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>' . "\n";
