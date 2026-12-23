@@ -276,6 +276,6 @@ header('Cache-Control: public, max-age=600');
     <span>© Cohabitt · colocation et logement en Côte d’Ivoire</span>
     <a href="/colocation">Colocation par ville</a><a href="/location/appartement">Appartements à louer</a><a href="/location/studio">Studios à louer</a><a href="/location/maison">Maisons à louer</a><a href="/conseils/">Conseils</a><a href="/guide.html">Comment ça marche</a><a href="/conditions.html">Conditions</a><a href="/confidentialite.html">Confidentialité</a>
   </footer>
-<script src="/assets/fetes.js?v=1" defer></script>
+<script src="/assets/fetes.js?v=2" defer></script>
 </body>
 </html>

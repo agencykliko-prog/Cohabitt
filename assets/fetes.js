@@ -10,7 +10,7 @@
 
   const css = document.createElement('link');
   css.rel = 'stylesheet';
-  css.href = '/assets/fetes.css?v=1';
+  css.href = '/assets/fetes.css?v=2';
   css.onload = () => {
     /* Guirlande : un feston de 240 px répété sur la largeur de l'écran */
     const bulbs = [[24, 'gold'], [72, 'lime'], [120, 'gold'], [168, 'lime'], [216, 'gold']];

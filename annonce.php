@@ -212,6 +212,6 @@ header('Cache-Control: public, max-age=300');
     <span>© Cohabitt · colocation et logement en Côte d’Ivoire</span>
     <a href="/guide.html">Comment ça marche</a><a href="/conditions.html">Conditions</a><a href="/confidentialite.html">Confidentialité</a>
   </footer>
-<script src="/assets/fetes.js?v=1" defer></script>
+<script src="/assets/fetes.js?v=2" defer></script>
 </body>
 </html>

@@ -27,3 +27,6 @@
 @media (max-width: 600px) { .fx-garland { height: 50px; } .fx-garland svg { width: 194px; height: 50px; } .fx-wish { font-size: .875rem; bottom: .3rem; } }
 @media (prefers-reduced-motion: reduce) { .fx-snow { display: none; } .fx-bulb, .fx-halo { animation: none; opacity: var(--hi, 1); } }
 @media print { .fx-line, .fx-snow, .fx-wish { display: none; } }
+/* Pages par ville et annonces : le contenu commence juste sous l’en-tête, la guirlande prend sa place */
+header.top + .fx-line { height: 56px; }
+@media (max-width: 600px) { header.top + .fx-line { height: 46px; } }
