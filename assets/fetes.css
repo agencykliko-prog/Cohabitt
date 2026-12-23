@@ -1,0 +1,29 @@
+/* Ambiance de fêtes : chargé par fetes.js, uniquement pendant la période. */
+.fx-line { position: relative; z-index: 2; height: 0; pointer-events: none; }
+.fx-garland { position: absolute; inset: 0 0 auto; height: 62px; overflow: hidden; display: flex; justify-content: center; }
+.fx-garland svg { flex: none; width: 240px; height: 62px; }
+.fx-wire { fill: none; stroke: #1F3D2B; stroke-width: 1.4; opacity: .55; }
+.fx-cap { fill: #1F3D2B; }
+.fx-bulb, .fx-halo { animation: fx-twinkle 3.2s ease-in-out infinite; animation-delay: var(--d); }
+.fx-gold { fill: #FFD66B; }
+.fx-lime { fill: #C9E07A; }
+.fx-bulb { stroke: rgba(31, 61, 43, .35); stroke-width: .8; }
+.fx-halo { --lo: .1; --hi: .5; }
+@keyframes fx-twinkle { 0%, 100% { opacity: var(--hi, 1); } 50% { opacity: var(--lo, .55); } }
+
+.fx-snow { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.fx-snow i { position: absolute; top: -14px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 5px rgba(31, 61, 43, .16); opacity: 0; animation: fx-fall var(--t) linear var(--d) infinite; }
+.fx-snow i.fx-star { border-radius: 0; background: #FFD66B; box-shadow: none; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+@keyframes fx-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 0; }
+  10%, 80% { opacity: 1; }
+  50% { transform: translate3d(var(--w), 330px, 0) rotate(90deg); }
+  100% { transform: translate3d(0, 660px, 0) rotate(180deg); opacity: 0; }
+}
+.fx-off .fx-snow i, .fx-off .fx-bulb, .fx-off .fx-halo { animation-play-state: paused; }
+
+.fx-wish { position: absolute; left: 0; right: 0; bottom: clamp(.9rem, 2.4vw, 1.75rem); margin: 0; display: flex; align-items: center; justify-content: center; gap: .5rem; font-size: .9375rem; font-weight: 600; color: #1F3D2B; }
+.fx-wish svg { width: 13px; height: 13px; fill: #FFD66B; stroke: #1F3D2B; stroke-width: 1; }
+@media (max-width: 600px) { .fx-garland { height: 50px; } .fx-garland svg { width: 194px; height: 50px; } .fx-wish { font-size: .875rem; bottom: .3rem; } }
+@media (prefers-reduced-motion: reduce) { .fx-snow { display: none; } .fx-bulb, .fx-halo { animation: none; opacity: var(--hi, 1); } }
+@media print { .fx-line, .fx-snow, .fx-wish { display: none; } }
