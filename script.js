@@ -89,7 +89,7 @@ function applySettings(s) {
   GIFT = s.gift || null;
   renderGift();
 }
-/* Annonces offertes (Cadeau de Noël) : le serveur décide du nombre et de la date de fin.
+/* Annonces offertes (Cadeau de Noël) : toutes les annonces publiées sont offertes ; le serveur décide de la date de fin.
    Passé cette date, il ne renvoie plus rien et le site reprend ses tarifs habituels. */
 let GIFT = null;
 const giftOn = () => !!GIFT && Date.now() < GIFT.until;
@@ -101,8 +101,6 @@ function renderGift() {
   const n = giftOn() ? giftLeft((account() || {}).tel) : 0;
   $$('[data-gift]').forEach(el => el.hidden = !n);
   $$('[data-nogift]').forEach(el => el.hidden = !!n);
-  $$('[data-gift-n]').forEach(el => el.textContent = !account() ? `vos ${n} premières annonces offertes` : n > 1 ? `${n} annonces offertes` : 'encore 1 annonce offerte');
-  $$('[data-gift-count]').forEach(el => el.textContent = n > 1 ? `${n} offertes` : '1 offerte');
   if (pubDlg.open) syncPubCta();
 }
 rpc('public_settings').then(applySettings).catch(() => {});
@@ -1018,8 +1016,7 @@ function creditNote() {
   const tel = formTel(), w = wallet(tel), own = isOwner();
   if (!tel && !giftLeft(tel)) return '';
   if (own && w.ownUntil > Date.now()) return `Pack professionnel actif jusqu’au ${dateFr(w.ownUntil)} : publication incluse.`;
-  const g = giftLeft(tel);
-  if (g) return `Cadeau de Noël : ${g > 1 ? `vos ${g} prochaines annonces sont offertes` : 'votre prochaine annonce est offerte'} jusqu’au 31 décembre. Aucun paiement.`;
+  if (giftLeft(tel)) return 'Cadeau de Noël : toutes vos annonces sont gratuites jusqu’au 31 décembre. Aucun paiement.';
   const n = own ? w.own : w.sk;
   return n ? `Il vous reste ${plural2(n, 'annonce')} dans votre pack. Une seule sera décomptée, au moment de la publication.` : '';
 }
@@ -1458,8 +1455,7 @@ async function publishNow(fresh = false) {
   render();
   $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
   $('#annonces').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
-  const gl = giftLeft(tel);
-  toast(isNew ? `Annonce en ligne et compte créé. Bienvenue ${prenom} !` : offered ? `Annonce offerte en ligne pour 30 jours.${gl ? ` Il vous en reste ${gl}.` : ''}` : 'Annonce en ligne pour 30 jours.', isNew ? 'user-round-check' : 'circle-check');
+  toast(isNew ? `Annonce en ligne et compte créé. Bienvenue ${prenom} !` : offered ? 'Annonce offerte en ligne pour 30 jours.' : 'Annonce en ligne pour 30 jours.', isNew ? 'user-round-check' : 'circle-check');
   // Niveau de confiance : inviter à vérifier identité et justificatif (requis avant toute location conclue)
   if (own) setTimeout(() => toast('Prochaine étape : vérifiez votre identité et ajoutez votre justificatif (Mon compte → Vérifications).', 'shield-check'), 3400);
 }
@@ -1978,7 +1974,7 @@ suForm.addEventListener('submit', async e => {
     if (!acc) { suDlg.showModal(); suSet('new'); return err(SU_ERR.no_account); }
     store.set('mc_tel', suForm.suTel.value);
     suDlg.close();
-    toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! ${giftLeft(tel) ? `${giftLeft(tel)} annonces vous sont offertes.` : 'Votre compte gratuit est créé.'}` : `Bon retour ${acc.prenom} !`, 'user-round-check');
+    toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! ${giftLeft(tel) ? 'Vos annonces sont gratuites jusqu’au 31 décembre.' : 'Votre compte gratuit est créé.'}` : `Bon retour ${acc.prenom} !`, 'user-round-check');
     if (window.MOTION) { const btn = $('#accountBtn'); mode === 'new' ? MOTION.celebrate(btn) : MOTION.pop(btn); }
     if (mode === 'new' && !suThen) setTimeout(() => { if (!document.querySelector('dialog[open]')) verifPop(true); }, 1600);
     const t = suThen; suThen = null; if (t) t();
@@ -2013,7 +2009,7 @@ function renderAccount() {
   $('#accPlan').innerHTML = `
     <div class="plan-card__top"><span class="plan-card__badge"><i data-lucide="wallet"></i> Mes crédits</span><span>Compte gratuit</span></div>
     <ul class="credits">
-      ${gift ? row('gift', 'Offertes jusqu’au 31 décembre', gift) : ''}
+      ${gift ? row('gift', 'Annonces jusqu’au 31 décembre', 'Gratuites') : ''}
       ${row('key-round', 'Annonces propriétaire', w.ownUntil > now ? `illimitées jusqu’au ${dateFr(w.ownUntil)}` : w.own)}
       ${row('users', 'Annonces colocation', w.sk)}
       ${row('ticket', 'Contacts', w.weekUntil > now ? `illimités jusqu’au ${dateFr(w.weekUntil)}` : w.contacts)}
