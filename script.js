@@ -86,6 +86,24 @@ function applySettings(s) {
   $$('[data-price]').forEach(el => { const k = el.dataset.price; const o = allOffers().find(x => x.key === k); el.textContent = nb(k === 'min' ? minPrice() : o ? o.amount : 0); });
   if (s.email) { $$('[data-support="email"]').forEach(el => el.textContent = s.email); $$('[data-support="mailto"]').forEach(a => a.href = 'mailto:' + s.email); }
   if (s.hours) $$('[data-support="hours"]').forEach(el => el.textContent = s.hours);
+  GIFT = s.gift || null;
+  renderGift();
+}
+/* Annonces offertes (Cadeau de Noël) : le serveur décide du nombre et de la date de fin.
+   Passé cette date, il ne renvoie plus rien et le site reprend ses tarifs habituels. */
+let GIFT = null;
+const giftOn = () => !!GIFT && Date.now() < GIFT.until;
+function giftLeft(tel) {
+  if (!giftOn()) return 0;
+  return account() ? wallet(tel).gift : GIFT.free;   // sans compte : l'offre entière, vérifiée par le serveur à la publication
+}
+function renderGift() {
+  const n = giftOn() ? giftLeft((account() || {}).tel) : 0;
+  $$('[data-gift]').forEach(el => el.hidden = !n);
+  $$('[data-nogift]').forEach(el => el.hidden = !!n);
+  $$('[data-gift-n]').forEach(el => el.textContent = !account() ? `vos ${n} premières annonces offertes` : n > 1 ? `${n} annonces offertes` : 'encore 1 annonce offerte');
+  $$('[data-gift-count]').forEach(el => el.textContent = n > 1 ? `${n} offertes` : '1 offerte');
+  if (pubDlg.open) syncPubCta();
 }
 rpc('public_settings').then(applySettings).catch(() => {});
 const newToken = () => (crypto.randomUUID ? crypto.randomUUID() + crypto.randomUUID() : String(Math.random()).slice(2) + Date.now() + String(Math.random()).slice(2)).replace(/-/g, '');
@@ -639,11 +657,11 @@ grid.addEventListener('click', e => {
 });
 
 /* ---------- Portefeuille : crédits d'annonces et de contacts, par numéro ---------- */
-const EMPTY_WALLET = { own: 0, ownUntil: 0, sk: 0, contacts: 0, weekUntil: 0 };
+const EMPTY_WALLET = { gift: 0, own: 0, ownUntil: 0, sk: 0, contacts: 0, weekUntil: 0 };
 // Solde tenu par le serveur ; copie locale pour l'affichage, mise à jour à chaque réponse
 let WALLET = { tel: null, ...EMPTY_WALLET };
 const wallet = (tel = (account() || {}).tel) => (tel && WALLET.tel === tel ? { ...EMPTY_WALLET, ...WALLET } : { ...EMPTY_WALLET });
-function setWallet(tel, w) { if (w) WALLET = { tel, ...EMPTY_WALLET, ...w }; if (typeof accDlg !== 'undefined' && accDlg.open) renderAccount(); }
+function setWallet(tel, w) { if (w) WALLET = { tel, ...EMPTY_WALLET, ...w }; if (typeof accDlg !== 'undefined' && accDlg.open) renderAccount(); renderGift(); }
 const dateFr = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 const plural2 = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
@@ -998,8 +1016,10 @@ $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
 
 function creditNote() {
   const tel = formTel(), w = wallet(tel), own = isOwner();
-  if (!tel) return '';
+  if (!tel && !giftLeft(tel)) return '';
   if (own && w.ownUntil > Date.now()) return `Pack professionnel actif jusqu’au ${dateFr(w.ownUntil)} : publication incluse.`;
+  const g = giftLeft(tel);
+  if (g) return `Cadeau de Noël : ${g > 1 ? `vos ${g} prochaines annonces sont offertes` : 'votre prochaine annonce est offerte'} jusqu’au 31 décembre. Aucun paiement.`;
   const n = own ? w.own : w.sk;
   return n ? `Il vous reste ${plural2(n, 'annonce')} dans votre pack. Une seule sera décomptée, au moment de la publication.` : '';
 }
@@ -1008,7 +1028,7 @@ function syncPubCta() {
   $('#subNote').hidden = !note;
   $('#subNote').textContent = note;
   const ok = canPublish(formTel(), groupOf(pubForm.role.value));
-  $('#pubNext').innerHTML = ok ? 'Publier maintenant <i data-lucide="check"></i>' : 'Continuer vers le paiement <i data-lucide="arrow-right"></i>';
+  $('#pubNext').innerHTML = giftLeft(formTel()) ? 'Publier gratuitement <i data-lucide="gift"></i>' : ok ? 'Publier maintenant <i data-lucide="check"></i>' : 'Continuer vers le paiement <i data-lucide="arrow-right"></i>';
   icons();
 }
 function setRole() {
@@ -1376,6 +1396,7 @@ async function publishNow(fresh = false) {
     });
   }
   const isNew = fresh;
+  let offered = false;
   store.set('mc_tel', tel.replace(/(\d{2})(?=\d)/g, '$1 '));
   const submit = $('#pubForm [type=submit]');
   submit.disabled = true; submit.classList.add('is-loading');
@@ -1400,7 +1421,7 @@ async function publishNow(fresh = false) {
     }));
     const { tel: _t, contact: _c, user: _u, age: _a, at: _at, until: _un, ...payload } = l;
     const res = await rpc('publish_listing', { p_session: sid(), p_listing: { ...payload, id: l.id, contact: l.contact }, p_token: token });
-    l.until = res.until;
+    l.until = res.until; offered = !!res.offered;
     setWallet(tel, res.wallet);
     // 3. preuves des photos (date, GPS, empreinte) : enregistrées à part, GPS exact jamais public
     if (pubPhotos.length && sid()) {
@@ -1417,6 +1438,8 @@ async function publishNow(fresh = false) {
   } catch (e) {
     submit.disabled = false; submit.classList.remove('is-loading');
     $('#pubErr').textContent = `Annonce non publiée. ${sbError(e)}`;
+    // Plus d'annonce offerte ni de crédit (offre terminée entre-temps) : le bouton repasse au paiement
+    if (e.code === 'no_credit') { setWallet(tel, { ...wallet(tel), gift: 0, own: 0, sk: 0 }); syncPubCta(); }
     return;
   }
   submit.disabled = false; submit.classList.remove('is-loading');
@@ -1435,7 +1458,8 @@ async function publishNow(fresh = false) {
   render();
   $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
   $('#annonces').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
-  toast(isNew ? `Annonce en ligne et compte créé. Bienvenue ${prenom} !` : 'Annonce en ligne pour 30 jours.', isNew ? 'user-round-check' : 'circle-check');
+  const gl = giftLeft(tel);
+  toast(isNew ? `Annonce en ligne et compte créé. Bienvenue ${prenom} !` : offered ? `Annonce offerte en ligne pour 30 jours.${gl ? ` Il vous en reste ${gl}.` : ''}` : 'Annonce en ligne pour 30 jours.', isNew ? 'user-round-check' : 'circle-check');
   // Niveau de confiance : inviter à vérifier identité et justificatif (requis avant toute location conclue)
   if (own) setTimeout(() => toast('Prochaine étape : vérifiez votre identité et ajoutez votre justificatif (Mon compte → Vérifications).', 'shield-check'), 3400);
 }
@@ -1451,7 +1475,7 @@ pubForm.addEventListener('submit', e => {
       try { await signIn(tel, pubForm.prenom.value.trim(), pubForm.role.value); }
       catch (e) { $('#pubErr').textContent = sbError(e); return; }
     }
-    if (canPublish(tel, group)) return publishNow(fresh);
+    if (giftLeft(tel) || canPublish(tel, group)) return publishNow(fresh);
     pay({
       title: 'Choisissez votre pack',
       lead: 'En ligne dès le paiement. Les crédits restants sont gardés sur votre compte.',
@@ -1853,6 +1877,7 @@ async function signIn(tel, prenom, role, email) {
 }
 function renderAccountBtn() {
   const acc = account();
+  renderGift();
   $('#accountBtn').hidden = !acc;
   if (typeof loadNotifs === 'function') { if (acc) loadNotifs(); else $('#bellBtn').hidden = true; }
   $('#signupBtn').hidden = !!acc;
@@ -1873,6 +1898,7 @@ function suSet(mode) {
   suMode = mode;
   $$('.su-new', suDlg).forEach(x => x.hidden = mode !== 'new');
   $('#suTitle').textContent = mode === 'new' ? 'Créer mon compte' : 'Me connecter';
+  $('.gift-note', suDlg).hidden = mode !== 'new' || !giftLeft();
   $('#suLead').textContent = mode === 'new' ? 'Gratuit et sans mot de passe : un code de confirmation à 6 caractères s’affiche à l’écran.' : 'Entrez le numéro et l’e-mail de votre compte : un code de confirmation s’affiche à l’écran.';
   $('#suSwitchText').textContent = mode === 'new' ? 'Déjà un compte ?' : 'Pas encore de compte ?';
   $('#suSwitch').textContent = mode === 'new' ? 'Se connecter' : 'Créer un compte';
@@ -1952,7 +1978,7 @@ suForm.addEventListener('submit', async e => {
     if (!acc) { suDlg.showModal(); suSet('new'); return err(SU_ERR.no_account); }
     store.set('mc_tel', suForm.suTel.value);
     suDlg.close();
-    toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! Votre compte gratuit est créé.` : `Bon retour ${acc.prenom} !`, 'user-round-check');
+    toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! ${giftLeft(tel) ? `${giftLeft(tel)} annonces vous sont offertes.` : 'Votre compte gratuit est créé.'}` : `Bon retour ${acc.prenom} !`, 'user-round-check');
     if (window.MOTION) { const btn = $('#accountBtn'); mode === 'new' ? MOTION.celebrate(btn) : MOTION.pop(btn); }
     if (mode === 'new' && !suThen) setTimeout(() => { if (!document.querySelector('dialog[open]')) verifPop(true); }, 1600);
     const t = suThen; suThen = null; if (t) t();
@@ -1981,11 +2007,13 @@ function renderAccount() {
   $('#accTel').textContent = `+225 ${acc.tel.replace(/(\d{2})(?=\d)/g, '$1 ')}`;
   $('#accSince').textContent = `Membre gratuit depuis le ${dateFr(acc.since)}`;
   const row = (ic, label, val) => `<li><i data-lucide="${ic}"></i><span>${label}</span><strong>${val}</strong></li>`;
-  const active = w.own || w.ownUntil > now || w.sk || w.contacts || w.weekUntil > now;
+  const gift = giftLeft(acc.tel);
+  const active = gift || w.own || w.ownUntil > now || w.sk || w.contacts || w.weekUntil > now;
   $('#accPlan').className = `plan-card${active ? ' is-active' : ''}`;
   $('#accPlan').innerHTML = `
     <div class="plan-card__top"><span class="plan-card__badge"><i data-lucide="wallet"></i> Mes crédits</span><span>Compte gratuit</span></div>
     <ul class="credits">
+      ${gift ? row('gift', 'Offertes jusqu’au 31 décembre', gift) : ''}
       ${row('key-round', 'Annonces propriétaire', w.ownUntil > now ? `illimitées jusqu’au ${dateFr(w.ownUntil)}` : w.own)}
       ${row('users', 'Annonces colocation', w.sk)}
       ${row('ticket', 'Contacts', w.weekUntil > now ? `illimités jusqu’au ${dateFr(w.weekUntil)}` : w.contacts)}

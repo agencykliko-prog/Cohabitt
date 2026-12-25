@@ -2217,3 +2217,14 @@ details[open] > summary .vf-chip--todo, details[open] > summary .vf-chip--bad { 
   .foot__bottom > span { width: 100%; padding-top: .25rem; order: 3; }
   .foot__up { margin-left: 0; }
 }
+
+/* Annonces offertes : visible seulement tant que le serveur déclare l'offre active */
+.gift { display: flex; align-items: center; gap: .7rem; width: fit-content; max-width: 100%; margin: 1.1rem auto 0; padding: .7rem 1.1rem .7rem .8rem; border: 1px solid rgba(31, 61, 43, .14); border-radius: 18px; background: var(--white); color: var(--forest); font: inherit; font-size: .9375rem; line-height: 1.35; letter-spacing: normal; text-align: left; cursor: pointer; transition: transform .25s cubic-bezier(.16, 1, .3, 1), border-color .2s; }
+.gift:hover { transform: translateY(-2px); border-color: var(--forest); }
+.gift svg { flex: none; width: 34px; height: 34px; padding: 8px; border-radius: 50%; background: var(--bamboo); }
+.gift strong { font-weight: 700; }
+.gift[hidden], .gift-note[hidden], .menu__count[hidden] { display: none; }
+.hero:has(.gift:not([hidden])) .fx-wish { display: none; }
+.gift-note { display: flex; align-items: center; gap: .6rem; margin: .9rem 0; padding: .65rem .85rem; border-radius: 12px; background: rgba(201, 224, 122, .32); color: var(--forest); font-size: .875rem; font-weight: 600; line-height: 1.35; }
+.gift-note svg { flex: none; width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { .gift, .gift:hover { transform: none; transition: none; } }
