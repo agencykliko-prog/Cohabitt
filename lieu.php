@@ -110,16 +110,29 @@ $metaDesc = $T
        : $T['pl'] . " $at sur Cohabitt : loyers affichés, propriétaires et agences vérifiés, photos prises sur place, contact direct sur WhatsApp.")
   : ($n
   ? "$n annonce" . ($n > 1 ? 's' : '') . " de colocation et de logement $at" . ($prices ? ', dès ' . fcfa($prices[0]) . ' par personne et par mois' : '') . '. Annonceurs vérifiés, contact direct sur WhatsApp.'
-  : "Colocation et chambres à louer $at sur Cohabitt : annonceurs vérifiés, photos prises sur place, contact direct sur WhatsApp. Publiez gratuitement votre recherche.");
+  : "Colocation et chambres à louer $at sur Cohabitt : annonceurs vérifiés, photos prises sur place, contact direct sur WhatsApp.");
 $url = SITE . $canon;
 $lieuParam = $commune ? 'c:' . $commune : ($ville ? 'v:' . $ville : '');
 $appUrl = '/' . ($lieuParam ? '?lieu=' . rawurlencode($lieuParam) : '') . '#annonces';
-$indexable = $ville === null || $n > 0 || ($T && $ville === 'Abidjan' && !$commune);
+$indexable = $ville === null || $n > 0 || ($ville === 'Abidjan' && !$commune);
 
 $crumbs = [['Cohabitt', SITE . '/'], $T ? [$T['menu'] . ' à louer', SITE . type_url($type)] : ['Colocation', SITE . '/colocation']];
 if ($ville) $crumbs[] = [$ville, SITE . $link($ville)];
 if ($commune) $crumbs[] = [$commune, $url];
-$ld = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => array_map(fn($c, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => $c[1]], $crumbs, array_keys($crumbs))];
+// Cadeau de Noël : publication offerte jusqu'au 31 décembre 2026 minuit (Abidjan = UTC) ; la mention disparaît ensuite d'elle-même
+$gift = time() < gmmktime(0, 0, 0, 1, 1, 2027);
+$faq = [];   // réponses en HTML écrit ici ; les noms de lieux viennent des listes ci-dessus
+if ($T) $faq[] = ['Comment trouver un' . ($type === 'maison' ? 'e maison' : ($type === 'chambre' ? 'e chambre' : ' ' . $type)) . " à louer $at ?",
+  'Filtrez les annonces par commune, budget et date d’arrivée, puis contactez directement l’annonceur sur WhatsApp. Visitez toujours avant de payer, et vérifiez que la caution et l’avance respectent les plafonds légaux (deux mois chacune). <a href="/conseils/caution-avance-frais-agence-cote-divoire.html">Ce que dit la loi</a>.'];
+$faq[] = ["Comment trouver une colocation $at ?", 'Parcourez les annonces de logements et de chambres ' . h($at) . ', ou publiez votre recherche de colocataires. Chaque annonce indique le prix par personne, la disponibilité et le niveau de vérification de l’annonceur.'];
+$faq[] = ["Combien coûte une annonce $at ?", ($gift ? 'Rien jusqu’au 31 décembre 2026 : publier est gratuit et sans limite, c’est le cadeau de Noël de Cohabitt. Ensuite, comptez' : 'Comptez') . ' 1 000 F pour 3 annonces de propriétaire ou 2 annonces de recherche de colocataires, payés par Wave. Une annonce reste en ligne 30 jours.'];
+$faq[] = ['Comment contacter un annonceur ?', 'Ouvrez l’annonce puis touchez « Contacter » : vous obtenez le WhatsApp de l’annonceur dès 1 000 F, payés par Wave. L’inscription est gratuite et sans mot de passe.'];
+$faq[] = ['Comment éviter les arnaques ?', 'Privilégiez les comptes certifiés (badge orange) et les photos vérifiées, visitez toujours le logement avant de payer et ne versez jamais de caution ou d’avance avant la visite. <a href="/conseils/eviter-arnaques-logement-abidjan.html">Nos conseils pour éviter les arnaques</a>.'];
+$graph = [['@type' => 'BreadcrumbList', 'itemListElement' => array_map(fn($c, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => $c[1]], $crumbs, array_keys($crumbs))]];
+$graph[] = ['@type' => 'CollectionPage', '@id' => $url . '#page', 'url' => $url, 'name' => $h1, 'description' => $metaDesc, 'inLanguage' => 'fr-CI', 'isPartOf' => ['@id' => SITE . '/#site'], 'publisher' => ['@id' => SITE . '/#org']]
+  + ($n && $ville ? ['mainEntity' => ['@type' => 'ItemList', 'numberOfItems' => $n, 'itemListElement' => array_map(fn($l, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $l['title'], 'url' => SITE . '/annonce/' . rawurlencode((string) $l['id']) . '/' . slug((string) $l['title'])], array_slice($here, 0, 24), array_keys(array_slice($here, 0, 24)))]] : []);
+$graph[] = ['@type' => 'FAQPage', '@id' => $url . '#faq', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => html_entity_decode(strip_tags($f[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8')]], $faq)];
+$ld = ['@context' => 'https://schema.org', '@graph' => $graph];
 
 $card = function (array $l): string {
   $d = (array) $l['data'];
@@ -157,6 +170,8 @@ header('Cache-Control: public, max-age=600');
   <meta property="og:description" content="<?= h($metaDesc) ?>">
   <meta property="og:url" content="<?= h($url) ?>">
   <meta property="og:image" content="<?= SITE ?>/assets/og-cohabitt.png?v=4">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/assets/favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -266,10 +281,8 @@ header('Cache-Control: public, max-age=600');
 
     <section class="faq">
       <h2>Questions fréquentes</h2>
-      <?php if ($T): ?><details><summary><?= h('Comment trouver un' . ($type === 'maison' ? 'e maison' : ($type === 'chambre' ? 'e chambre' : ' ' . $type)) . ' à louer ' . $at) ?> ?</summary><p>Filtrez les annonces par commune, budget et date d’arrivée, puis contactez directement l’annonceur sur WhatsApp. Visitez toujours avant de payer, et vérifiez que la caution et l’avance respectent les plafonds légaux (deux mois chacune). <a href="/conseils/caution-avance-frais-agence-cote-divoire.html">Ce que dit la loi</a>.</p></details><?php endif; ?>
-      <details><summary>Comment trouver une colocation <?= h($at) ?> ?</summary><p>Parcourez les annonces de logements et de chambres <?= h($at) ?>, ou publiez gratuitement votre recherche de colocataires. Chaque annonce indique le prix par personne, la disponibilité et le niveau de vérification de l’annonceur.</p></details>
-      <details><summary>Comment contacter un annonceur ?</summary><p>Ouvrez l’annonce puis touchez « Contacter » : vous obtenez le WhatsApp de l’annonceur dès 1 000 F, payés par Wave. L’inscription est gratuite et sans mot de passe.</p></details>
-      <details><summary>Comment éviter les arnaques ?</summary><p>Privilégiez les comptes certifiés (badge orange) et les photos vérifiées, visitez toujours le logement avant de payer et ne versez jamais de caution ou d’avance avant la visite. <a href="/conseils/eviter-arnaques-logement-abidjan.html">Nos conseils pour éviter les arnaques</a>.</p></details>
+      <?php foreach ($faq as [$q, $a]): ?><details><summary><?= h($q) ?></summary><p><?= $a ?></p></details>
+      <?php endforeach; ?>
     </section>
   </main>
   <footer class="wrap">

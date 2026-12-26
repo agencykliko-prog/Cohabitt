@@ -29,7 +29,7 @@ if (!is_array($rows)) { http_response_code(503); header('Retry-After: 300'); exi
 header('Content-Type: application/xml; charset=utf-8');
 header('Cache-Control: public, max-age=900');
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
-$lieux = ['/colocation' => gmdate('Y-m-d')];
+$lieux = ['/colocation' => gmdate('Y-m-d'), '/colocation/abidjan' => gmdate('Y-m-d')];
 $TYPEMAP = ['appartement' => ['Appartement', 'Duplex'], 'studio' => ['Studio'], 'maison' => ['Villa', 'Maison'], 'chambre' => ['Chambre']];
 foreach (array_keys($TYPEMAP) as $t) { $lieux["/location/$t"] = gmdate('Y-m-d'); $lieux["/location/$t/abidjan"] = gmdate('Y-m-d'); }
 foreach ($rows as $r) {
