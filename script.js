@@ -103,7 +103,7 @@ function renderGift() {
   $$('[data-nogift]').forEach(el => el.hidden = !!n);
   if (pubDlg.open) syncPubCta();
 }
-rpc('public_settings').then(applySettings).catch(() => {});
+rpc('public_settings').then(applySettings).then(() => setTimeout(noelPop, 1800)).catch(() => {});
 const newToken = () => (crypto.randomUUID ? crypto.randomUUID() + crypto.randomUUID() : String(Math.random()).slice(2) + Date.now() + String(Math.random()).slice(2)).replace(/-/g, '');
 
 /* ---------- Toast ---------- */
@@ -432,13 +432,29 @@ function verifPop(show) {
 }
 $('#vpClose').addEventListener('click', () => verifPop(false));
 $('#vpGo').addEventListener('click', () => { verifPop(false); openAccountTab('tVerif'); });
-setTimeout(() => {
+function locAuto() {
   if (userPos || document.querySelector('dialog[open]')) return;
   let last = 0; try { last = +localStorage.getItem('mc_locpop_at') || 0; } catch {}
   if (Date.now() - last < LOC_EVERY) return;
   const go = () => locPop(true);
   if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state !== 'granted') go(); }).catch(go); else go();
-}, 4000);
+}
+setTimeout(locAuto, 4000);
+// Pop-up du Cadeau de Noël : une fois par jour au plus, jamais par-dessus une autre fenêtre ni pendant une saisie
+const noelDlg = $('#noelDlg');
+const NOEL_EVERY = 24 * 60 * 60 * 1000;
+function noelPop() {
+  if (!giftOn() || document.querySelector('dialog[open]') || document.body.classList.contains('menu-open')) return;
+  if (/^#(u-|publier)/.test(location.hash) || /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return;
+  let last = 0; try { last = +localStorage.getItem('mc_noel_at') || 0; } catch {}
+  if (Date.now() - last < NOEL_EVERY) return;
+  try { localStorage.setItem('mc_noel_at', String(Date.now())); } catch {}
+  if (!locBox.hidden) locPop(false);
+  noelDlg.showModal();
+}
+$('#noelGo').addEventListener('click', () => { noelDlg.close(); openPublish(); });
+noelDlg.addEventListener('click', e => { if (e.target === noelDlg) noelDlg.close(); });
+noelDlg.addEventListener('close', () => setTimeout(locAuto, 1500));   // la demande de localisation attend son tour
 // Déjà autorisée pendant cette visite : on réactive sans redemander
 try { if (sessionStorage.getItem('mc_geo') && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locAsk(); }).catch(() => {}); } catch {}
 

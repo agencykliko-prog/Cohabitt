@@ -39,11 +39,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp?v=2" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=10" as="script">
-  <link rel="preload" href="script.js?v=103" as="script">
+  <link rel="preload" href="script.js?v=104" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=148">
+  <link rel="stylesheet" href="styles.css?v=149">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -295,6 +295,26 @@
         <li><span>3</span><p>Touchez <strong>Ajouter</strong> : Cohabitt s’ouvre ensuite comme une application.</p></li>
       </ol>
     </div>
+  </div>
+</dialog>
+
+<!-- Cadeau de Noël : une fois par jour au plus, seulement tant que le serveur déclare l'offre active -->
+<dialog class="modal modal--sm noel" id="noelDlg" aria-labelledby="noelTitle" aria-describedby="noelTxt">
+  <button class="icon-btn noel__x" type="button" data-close aria-label="Fermer"><i data-lucide="x"></i></button>
+  <div class="noel__art" aria-hidden="true">
+    <svg viewBox="0 0 240 150">
+      <g class="noel__stars"><path d="M44 40l2.6 7.4L54 50l-7.4 2.6L44 60l-2.6-7.4L34 50l7.4-2.6Z"/><path d="M196 26l2.2 6.3 6.3 2.2-6.3 2.2L196 43l-2.2-6.3-6.3-2.2 6.3-2.2Z"/><path d="M206 88l1.7 4.8 4.8 1.7-4.8 1.7-1.7 4.8-1.7-4.8-4.8-1.7 4.8-1.7Z"/><circle cx="66" cy="22" r="2.6"/><circle cx="28" cy="92" r="2.6"/><circle cx="172" cy="14" r="2.2"/></g>
+      <g class="noel__lid"><rect fill="#C9E07A" x="69" y="84" width="102" height="18" rx="5"/><path fill="#1F3D2B" opacity=".14" d="M76 102h88v4H76z"/><path fill="#FFD66B" d="M112 84h16v18h-16z"/><path fill="none" stroke="#FFD66B" stroke-width="6" stroke-linejoin="round" d="M120 83c-8-17-27-16-25-6 1 6 14 7 25 6Zm0 0c8-17 27-16 25-6-1 6-14 7-25 6Z"/></g>
+      <clipPath id="noelClip"><path d="M0-10h240v152H0z"/></clipPath><g clip-path="url(#noelClip)"><g class="noel__house"><path fill="#FAF9F3" d="M94 58h52v50H94z"/><path fill="#FFD66B" d="M120 24 84 56a3 3 0 0 0 2 5.2h68a3 3 0 0 0 2-5.2Z"/><path fill="#1F3D2B" d="M113 108V82a7 7 0 0 1 14 0v26Z"/></g></g>
+      <path fill="#C9E07A" d="M76 98h88v40a6 6 0 0 1-6 6H82a6 6 0 0 1-6-6Z"/><path fill="#FFD66B" d="M112 98h16v46h-16z"/>
+    </svg>
+  </div>
+  <div class="modal__body noel__body">
+    <p class="noel__tag">Cadeau de Noël</p>
+    <h2 class="modal__title" id="noelTitle">Publiez vos annonces gratuitement</h2>
+    <p class="noel__txt" id="noelTxt">Propriétaire, à la recherche d’un logement ou d’un colocataire : toutes vos annonces sont offertes jusqu’au 31 décembre.</p>
+    <button class="btn btn--dark noel__go" id="noelGo" type="button">Publier gratuitement</button>
+    <button class="noel__later" type="button" data-close>Plus tard</button>
   </div>
 </dialog>
 
@@ -952,7 +972,7 @@
 <script src="assets/vendor/gsap.min.js?v=3125" defer></script>
 <script src="assets/vendor/ScrollToPlugin.min.js?v=3125" defer></script>
 <script src="assets/motion.js?v=4" defer></script>
-<script src="script.js?v=103" defer></script>
+<script src="script.js?v=104" defer></script>
 <script src="/assets/fetes.js?v=2" defer></script>
 </body>
 </html>
