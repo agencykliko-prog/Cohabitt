@@ -9,7 +9,7 @@
 - Recherche gratuite et sans compte, par ville ou commune, budget mensuel et date d’arrivée.
 - Contact de l’annonceur sur WhatsApp à partir de 1 000 F (3 contacts) ou 2 500 F (contacts illimités 7 jours), payés avec Wave.
 - Publication : propriétaires 1 000 F (3 annonces), 2 000 F (10 annonces) ou 5 000 F (illimité 14 jours) ; recherche de colocataires 1 000 F (2 annonces) ou 2 000 F (5 annonces). Une annonce dure 30 jours.
-- Offre en cours : du 25 au 31 décembre 2026 à minuit (heure d’Abidjan), la publication d’annonces est gratuite et sans limite de nombre pour tous les profils. Les tarifs ci-dessus reprennent le 1er janvier 2027. Contacter un annonceur et renouveler une annonce restent payants.
+- Offre en cours : du 25 décembre 2026 au 10 janvier 2027 à minuit (heure d’Abidjan), la publication d’annonces est gratuite et sans limite de nombre pour tous les profils. Les tarifs ci-dessus reprennent le 11 janvier 2027. Contacter un annonceur et renouveler une annonce restent payants.
 - Confiance : comptes certifiés (pièce d’identité vérifiée, badge orange), propriétaires et agences vérifiés (titre ou mandat), photos prises sur place datées et localisées, score de confiance sur 100 qui ne s’achète pas.
 - Règle de sécurité : on visite avant de payer ; une annonce qui réclame des frais de visite est suspendue et le contact remboursé.
 - Réservation : le logement est bloqué 72 h au nom du locataire retenu, qui doit avoir vérifié son identité.
@@ -22,7 +22,7 @@ L’inscription, la recherche, les demandes de visite et la réservation sont gr
 
 ### Peut-on publier une annonce gratuitement ?
 
-Oui, jusqu’au 31 décembre 2026 à minuit (heure d’Abidjan) : c’est le cadeau de Noël de Cohabitt. Propriétaires, personnes qui cherchent un logement et personnes qui cherchent des colocataires publient sans payer et sans limite de nombre. Chaque annonce reste en ligne 30 jours. Les tarifs habituels reprennent le 1er janvier 2027.
+Oui, jusqu’au 10 janvier 2027 à minuit (heure d’Abidjan) : c’est le cadeau de Noël de Cohabitt. Propriétaires, personnes qui cherchent un logement et personnes qui cherchent des colocataires publient sans payer et sans limite de nombre. Chaque annonce reste en ligne 30 jours. Les tarifs habituels reprennent le 11 janvier 2027.
 
 ### Comment trouver un colocataire en Côte d’Ivoire ?
 

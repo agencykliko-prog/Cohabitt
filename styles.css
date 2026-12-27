@@ -1835,6 +1835,20 @@ body { background: var(--paper); }
 .uploads figure .up-proof { position: absolute; left: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border-radius: 99px; background: rgba(31, 61, 43, .82); color: #fff; font-size: .6875rem; font-weight: 700; line-height: 1.3; }
 .uploads figure .up-proof svg { width: 11px; height: 11px; }
 .uploads figure .up-proof--no { background: rgba(122, 31, 20, .78); font-weight: 600; }
+.up-photo__pic { position: relative; display: block; width: 100%; height: 100%; }
+.up-photo.has-room, .pub .uploads .up-photo.has-room, #publish .uploads .up-photo.has-room { width: 148px; height: auto; overflow: visible; }
+.up-photo.has-room .up-photo__pic { height: 100px; border-radius: var(--r-sm); overflow: hidden; }
+.up-room { display: block; width: 100%; min-height: 40px; margin-top: .4rem; padding: .45rem .6rem; border: 1px solid var(--line-strong); border-radius: 10px; background-color: var(--white); color: var(--roast); font: inherit; font-size: .8125rem; font-weight: 600; }
+.up-room:focus { outline: none; border-color: var(--roast); box-shadow: 0 0 0 3px rgba(201, 224, 122, .35); }
+.up-room.is-invalid { border-color: #7A1F14; background-color: #fff6f3; }
+.mine-note { display: flex; gap: .5rem; margin: 0 0 1rem; padding: .75rem .9rem; border-radius: var(--r-sm); background: var(--cream-soft); font-size: .875rem; line-height: 1.45; color: var(--forest); }
+.mine-note svg { width: 17px; height: 17px; flex: none; margin-top: 2px; }
+.mine-note button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (max-width: 600px) {
+  .up-photo.has-room, .pub .uploads .up-photo.has-room, #publish .uploads .up-photo.has-room { width: calc(50% - .3rem); }
+  .up-photo.has-room .up-photo__pic { height: 112px; }
+  .up-room { min-height: 44px; font-size: 1rem; }
+}
 .up-hint { display: block; margin-top: .5rem; font-size: .8125rem; line-height: 1.45; color: var(--forest-70); }
 .up-note { display: flex; gap: .4rem; align-items: flex-start; margin: .4rem 0 0; font-size: .8125rem; line-height: 1.45; color: var(--forest); }
 .up-note:empty { display: none; }

@@ -56,6 +56,10 @@ const SB_ERR = {
   not_owner: 'Cette annonce n’est pas rattachée à cet appareil.', not_found: 'Cette annonce n’est plus en ligne.', bad_tel: 'Numéro WhatsApp invalide.',
   too_big: 'Annonce trop volumineuse : retirez des photos.', network: 'Connexion impossible. Vérifiez votre réseau et réessayez.',
 };
+Object.assign(SB_ERR, {
+  desc_required: 'Ajoutez une description d’au moins 20 caractères.', photo_label_required: 'Précisez ce que montre chaque photo (salon, chambre, cuisine…).',
+  verify_first: 'Le délai de 7 jours est dépassé : envoyez votre pièce d’identité (Mon compte → Vérifications) avant de publier à nouveau.',
+});
 const sbError = e => SB_ERR[e && e.code] || 'Une erreur est survenue. Réessayez dans un instant.';
 SB_ERR.no_session = 'Votre session a expiré : confirmez à nouveau votre numéro.';
 // Session ouverte après vérification du numéro par code WhatsApp (30 jours)
@@ -493,8 +497,8 @@ function openSheet(id) {
     $('#skChips').innerHTML = [['briefcase', l.activite], ['wallet', `${fmt(l.budget)} F / mois max`], ['calendar-days', WHEN[l.dispo]], ['map-pin', lieuCourt(l)]]
       .map(([ic, t]) => `<li><i data-lucide="${ic}"></i>${esc(t)}</li>`).join('');
   } else {
-    track.innerHTML = l.photos.map((p, k) => `<img src="${src(p, 1400, 1050)}" alt="${p.room}, ${esc(l.title)}, ${esc(lieuCourt(l))}" ${k ? 'loading="lazy"' : ''} draggable="false">`).join('');
-    thumbs.innerHTML = l.photos.map((p, k) => `<button class="thumb" role="tab" type="button" data-i="${k}" title="${esc(p.room)}"><img src="${src(p, 200, 134)}" alt=""><span class="sr-only">${p.room}</span></button>`).join('');
+    track.innerHTML = l.photos.map((p, k) => `<img src="${src(p, 1400, 1050)}" alt="${esc(p.room)}, ${esc(l.title)}, ${esc(lieuCourt(l))}" ${k ? 'loading="lazy"' : ''} draggable="false">`).join('');
+    thumbs.innerHTML = l.photos.map((p, k) => `<button class="thumb" role="tab" type="button" data-i="${k}" title="${esc(p.room)}"><img src="${src(p, 200, 134)}" alt=""><span class="sr-only">${esc(p.room)}</span></button>`).join('');
   }
   $('#sPlace').textContent = seek ? `Recherche à ${lieu(l)} · ${WHEN[l.dispo]}` : `${lieu(l)} · ${DISPO[l.dispo]}`;
   $('#sStatus').innerHTML = statusBadge(l);
@@ -985,7 +989,10 @@ const isOwner = () => pubForm.role.value === 'proprietaire';
 const hasHome = () => pubForm.role.value !== 'locataire';   // propriétaire ou occupant : un logement à montrer
 const groupOf = role => role === 'proprietaire' ? 'own' : 'sk';
 const canPublish = (tel, group) => { const w = wallet(tel); return group === 'own' ? w.ownUntil > Date.now() || w.own > 0 : w.sk > 0; };
-let pubPhotos = [];   // { blob, url } : photos réduites, prêtes à être publiées
+// Délai de 7 jours pour confirmer son identité après la première publication (fixé par le serveur)
+const idDeadline = () => { const a = account(); return a && a.idStatus === 'none' && a.verifyBy ? a.verifyBy : 0; };
+const jourMois = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/^1 /, '1er ');
+let pubPhotos = [];   // { blob, url, room } : photos réduites, prêtes à être publiées, et ce qu'elles montrent
 let pubBusy = 0;      // photos en cours de préparation
 let pubDirty = false;
 
@@ -1019,6 +1026,8 @@ async function loadListings() {
   const live = new Set(rows.map(r => r.id));
   for (let i = LISTINGS.length - 1; i >= 0; i--) if (!LISTINGS[i].user && !live.has(LISTINGS[i].id)) LISTINGS.splice(i, 1);   // masquées par la modération
   rows.filter(r => !r.demo && !LISTINGS.some(l => l.id === r.id)).reverse().forEach(r => LISTINGS.unshift(fromRow(r)));
+  // Annonces de ce compte qui ne sont plus en ligne (supprimées faute d'identité, retirées par l'équipe)
+  if (rows.length < 500) store.set('mc_my', store.get('mc_my', []).map(m => ({ ...m, off: !live.has(m.id) })));
   await Promise.all([syncAccount(), loadResa(), loadScores()]);
   render();
   $('#menuNew').textContent = LISTINGS.filter(x => x.age < 48).length;
@@ -1032,7 +1041,7 @@ function creditNote() {
   const tel = formTel(), w = wallet(tel), own = isOwner();
   if (!tel && !giftLeft(tel)) return '';
   if (own && w.ownUntil > Date.now()) return `Pack professionnel actif jusqu’au ${dateFr(w.ownUntil)} : publication incluse.`;
-  if (giftLeft(tel)) return 'Cadeau de Noël : toutes vos annonces sont gratuites jusqu’au 31 décembre. Aucun paiement.';
+  if (giftLeft(tel)) return 'Cadeau de Noël : toutes vos annonces sont gratuites jusqu’au 10 janvier. Aucun paiement.';
   const n = own ? w.own : w.sk;
   return n ? `Il vous reste ${plural2(n, 'annonce')} dans votre pack. Une seule sera décomptée, au moment de la publication.` : '';
 }
@@ -1103,7 +1112,8 @@ pubForm.wantType.addEventListener('change', toggleWantPieces);
 pubForm.coloc.addEventListener('change', () => { $('#occField').hidden = !pubForm.coloc.checked; updateCalc(); });
 [pubForm.caution, pubForm.avance, pubForm.occupants].forEach(x => x.addEventListener('change', updateCalc));
 pubForm.besoin.addEventListener('change', updateCalcSk);
-pubForm.desc.addEventListener('input', () => { $('#descCount').textContent = `${pubForm.desc.value.length} / 400`; });
+pubForm.desc.addEventListener('input', () => { syncDesc(); });
+function syncDesc() { const n = pubForm.desc.value.trim().length; $('#descCount').textContent = n && n < MIN_DESC ? `encore ${plural2(MIN_DESC - n, 'caractère')}` : `${pubForm.desc.value.length} / 400`; }
 // Une erreur corrigée disparaît tout de suite
 ['input', 'change'].forEach(ev => pubForm.addEventListener(ev, e => {
   pubDirty = true;
@@ -1114,8 +1124,23 @@ pubForm.desc.addEventListener('input', () => { $('#descCount').textContent = `${
 }));
 
 const MAX_PHOTOS = 10;
+const MIN_DESC = 20;
+// Ce que montre chaque photo : choix obligatoire, ou texte libre avec « Autre »
+const ROOMS = ['Salon', 'Chambre', 'Cuisine', 'Salle de bain', 'Toilettes', 'Salle à manger', 'Entrée / couloir', 'Balcon / terrasse', 'Cour / jardin', 'Façade', 'Parking'];
+const roomOk = p => (p.room || '').trim().length >= 2;
+function roomField(p, i) {
+  if (p.free) return `<input class="up-room" data-room="${i}" type="text" maxlength="40" value="${esc(p.room || '')}" placeholder="Ex. buanderie" aria-label="Description de la photo ${i + 1}">`;
+  return `<select class="up-room" data-room="${i}" aria-label="Ce que montre la photo ${i + 1}"><option value="">Quelle pièce ?</option>${ROOMS.map(r => `<option${p.room === r ? ' selected' : ''}>${r}</option>`).join('')}<option value="*">Autre…</option></select>`;
+}
+// Deux photos « Chambre » deviennent « Chambre 1 » et « Chambre 2 » dans l'annonce
+function roomNames(list) {
+  const names = list.map(p => (p.room || '').replace(/[<>"]/g, '').trim().replace(/\s+/g, ' '));
+  return names.map((n, i) => names.filter(x => x === n).length > 1 ? `${n} ${names.slice(0, i + 1).filter(x => x === n).length}` : n);
+}
 const MAX_MB = 10;                      // taille maximale d'une photo importée
 function renderUploads() {
+  const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.room : undefined;
+  const missing = new Set($$('#uploads .up-room.is-invalid').map(x => +x.dataset.room));
   $$('#uploads figure').forEach(f => f.remove());
   const add = $('#uploads .upload');
   $$('#uploads .upload').forEach(u => { u.hidden = pubPhotos.length + pubBusy >= MAX_PHOTOS; });
@@ -1123,7 +1148,9 @@ function renderUploads() {
     : pubPhotos.length ? `(${pubPhotos.length} / ${MAX_PHOTOS})`
     : hasHome() ? `(une par pièce, ${MAX_PHOTOS} max.)` : '';
   pubPhotos.forEach((p, i) => add.insertAdjacentHTML('beforebegin',
-    `<figure><img src="${p.url}" alt="Photo ${i + 1}" decoding="async"><button type="button" data-rm="${i}" aria-label="Retirer la photo ${i + 1}"><i data-lucide="x"></i></button>${proofOk(p.proof) ? `<span class="up-proof" title="Date et position enregistrées"><i data-lucide="map-pin"></i>${new Date(p.proof.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span>` : '<span class="up-proof up-proof--no" title="Sans date ni position : la photo ne sera pas vérifiée">Non vérifiée</span>'}</figure>`));
+    `<figure class="up-photo${hasHome() ? ' has-room' : ''}"><span class="up-photo__pic"><img src="${p.url}" alt="Photo ${i + 1}" decoding="async"><button type="button" data-rm="${i}" aria-label="Retirer la photo ${i + 1}"><i data-lucide="x"></i></button>${proofOk(p.proof) ? `<span class="up-proof" title="Date et position enregistrées"><i data-lucide="map-pin"></i>${new Date(p.proof.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span>` : '<span class="up-proof up-proof--no" title="Sans date ni position : la photo ne sera pas vérifiée">Non vérifiée</span>'}</span>${hasHome() ? roomField(p, i) : ''}</figure>`));
+  $$('#uploads .up-room').forEach(x => x.classList.toggle('is-invalid', missing.has(+x.dataset.room) && !roomOk(pubPhotos[+x.dataset.room])));
+  if (focus !== undefined) $(`#uploads [data-room="${focus}"]`)?.focus();
   const nv = pubPhotos.filter(x => proofOk(x.proof)).length;
   $('#photoProofNote').innerHTML = !pubPhotos.length ? '' : nv === pubPhotos.length
     ? '<i data-lucide="badge-check"></i> Toutes vos photos sont datées et localisées : l’annonce affichera « Photos vérifiées ».'
@@ -1303,8 +1330,20 @@ $('#uploads').addEventListener('click', e => {
   if (!b) return;
   const [p] = pubPhotos.splice(+b.dataset.rm, 1);
   if (p) URL.revokeObjectURL(p.url);
+  $$('#uploads .up-room').forEach(x => x.classList.remove('is-invalid'));
   renderUploads();
 });
+const onRoom = e => {
+  const el = e.target.closest('[data-room]');
+  const p = el && pubPhotos[+el.dataset.room];
+  if (!p) return;
+  if (el.tagName === 'SELECT' && el.value === '*') { p.free = true; p.room = ''; renderUploads(); $(`#uploads [data-room="${el.dataset.room}"]`)?.focus(); return; }
+  p.room = el.value;
+  // Champ libre laissé vide : retour à la liste
+  if (e.type === 'change' && p.free && !el.value.trim()) { p.free = false; p.room = ''; renderUploads(); }
+};
+$('#uploads').addEventListener('change', onRoom);
+$('#uploads').addEventListener('input', onRoom);
 const money = (el, after) => el.addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = d ? fmt(+d) : ''; after(); });
 money(pubForm.loyer, updateCalc);
 money(pubForm.budget, updateCalcSk);
@@ -1351,6 +1390,9 @@ function validate() {
   }
   mark(f.ville, !f.ville.value, 'la ville');
   mark(f.commune, f.ville.value === 'Abidjan' && !f.commune.value, 'la commune');
+  const noRoom = own ? $$('#uploads .up-room').filter(x => !roomOk(pubPhotos[+x.dataset.room])) : [];
+  noRoom.forEach((x, i) => { x.classList.add('is-invalid'); if (!i) errs.push([x, noRoom.length > 1 ? `ce que montrent ${noRoom.length} photos` : 'ce que montre la photo']); });
+  mark(f.desc, f.desc.value.trim().length < MIN_DESC, own ? `la description (${MIN_DESC} caractères minimum)` : `votre présentation (${MIN_DESC} caractères minimum)`);
   if (!account()) {
     mark(f.prenom, f.prenom.value.trim().length < 2, 'votre prénom');
     mark(f.tel, f.tel.value.replace(/\D/g, '').length !== 10, 'votre numéro WhatsApp (10 chiffres)');
@@ -1375,7 +1417,7 @@ async function publishNow(fresh = false) {
   const l = {
     id: `u-${at}`, user: true, role: f.role.value, at, until: at + LISTING_DAYS * 864e5,
     ville: f.ville.value, commune: f.commune.value, quartier: f.quartier.value.trim(), age: 0,
-    desc: f.desc.value.trim() || 'Pas encore de description.',
+    desc: f.desc.value.trim(),
     near: [], tel, contact: `${prenom} · ${{ proprietaire: f.ownerStatus.value === 'mandataire' ? 'agence / mandataire' : 'propriétaire', occupant: 'occupant du logement', locataire: 'cherche des colocataires' }[f.role.value]}`,
     photos: [],
   };
@@ -1428,9 +1470,10 @@ async function publishNow(fresh = false) {
   }
   try {
     // 1. photos vers le stockage (photo + miniature), 2. publication : le serveur vérifie et décompte le crédit
+    const rooms = own ? roomNames(pubPhotos) : [];
     l.photos = await Promise.all(pubPhotos.map(async (p, i) => {
       const [full, thumb] = await Promise.all([uploadPhoto(`${l.id}/${i}.jpg`, p.blob), uploadPhoto(`${l.id}/t${i}.jpg`, p.thumb || p.blob)]);
-      return { room: `Photo ${i + 1}`, src: full, thumb };
+      return { room: rooms[i] || `Photo ${i + 1}`, src: full, thumb };
     }));
     const { tel: _t, contact: _c, user: _u, age: _a, at: _at, until: _un, ...payload } = l;
     const res = await rpc('publish_listing', { p_session: sid(), p_listing: { ...payload, id: l.id, contact: l.contact }, p_token: token });
@@ -1473,12 +1516,17 @@ async function publishNow(fresh = false) {
   $('#annonces').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   toast(isNew ? `Annonce en ligne et compte créé. Bienvenue ${prenom} !` : offered ? 'Annonce offerte en ligne pour 30 jours.' : 'Annonce en ligne pour 30 jours.', isNew ? 'user-round-check' : 'circle-check');
   // Niveau de confiance : inviter à vérifier identité et justificatif (requis avant toute location conclue)
-  if (own) setTimeout(() => toast('Prochaine étape : vérifiez votre identité et ajoutez votre justificatif (Mon compte → Vérifications).', 'shield-check'), 3400);
+  await syncAccount();
+  const by = idDeadline();
+  if (by) setTimeout(() => toast(`Confirmez votre identité avant le ${jourMois(by)} (Mon compte → Vérifications), sinon vos annonces seront supprimées.`, 'shield-check'), 3400);
+  else if (own) setTimeout(() => toast('Prochaine étape : ajoutez votre justificatif (Mon compte → Vérifications).', 'shield-check'), 3400);
 }
 
 pubForm.addEventListener('submit', e => {
   e.preventDefault();
   if (!validate()) return;
+  // Délai d'identité dépassé : inutile de payer, la publication serait refusée
+  if (idDeadline() && idDeadline() < Date.now()) { $('#pubErr').textContent = SB_ERR.verify_first; return; }
   const tel = formTel();
   const group = groupOf(pubForm.role.value);
   const go = async () => {
@@ -1801,6 +1849,7 @@ function printAgreement(det) {
     <p class="foot">Accord accepté en ligne par chaque partie sur Cohabitt et archivé dans leur compte. Il ne remplace pas le contrat de bail.</p></body></html>`);
   w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
 }
+$('#tabMine').addEventListener('click', e => { if (e.target.closest('[data-goto-verif]')) openAccountTab('tVerif'); });
 $('#sResa').addEventListener('click', async e => {
   const pa = e.target.closest('[data-print-agreement]'); if (pa) return printAgreement(pa.closest('details'));
   if (e.target.closest('[data-goto-verif]')) { sheet.close(); return openAccountTab('tVerif'); }
@@ -1990,7 +2039,7 @@ suForm.addEventListener('submit', async e => {
     if (!acc) { suDlg.showModal(); suSet('new'); return err(SU_ERR.no_account); }
     store.set('mc_tel', suForm.suTel.value);
     suDlg.close();
-    toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! ${giftLeft(tel) ? 'Vos annonces sont gratuites jusqu’au 31 décembre.' : 'Votre compte gratuit est créé.'}` : `Bon retour ${acc.prenom} !`, 'user-round-check');
+    toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! ${giftLeft(tel) ? 'Vos annonces sont gratuites jusqu’au 10 janvier.' : 'Votre compte gratuit est créé.'}` : `Bon retour ${acc.prenom} !`, 'user-round-check');
     if (window.MOTION) { const btn = $('#accountBtn'); mode === 'new' ? MOTION.celebrate(btn) : MOTION.pop(btn); }
     if (mode === 'new' && !suThen) setTimeout(() => { if (!document.querySelector('dialog[open]')) verifPop(true); }, 1600);
     const t = suThen; suThen = null; if (t) t();
@@ -2025,7 +2074,7 @@ function renderAccount() {
   $('#accPlan').innerHTML = `
     <div class="plan-card__top"><span class="plan-card__badge"><i data-lucide="wallet"></i> Mes crédits</span><span>Compte gratuit</span></div>
     <ul class="credits">
-      ${gift ? row('gift', 'Annonces jusqu’au 31 décembre', 'Gratuites') : ''}
+      ${gift ? row('gift', 'Annonces jusqu’au 10 janvier', 'Gratuites') : ''}
       ${row('key-round', 'Annonces propriétaire', w.ownUntil > now ? `illimitées jusqu’au ${dateFr(w.ownUntil)}` : w.own)}
       ${row('users', 'Annonces colocation', w.sk)}
       ${row('ticket', 'Contacts', w.weekUntil > now ? `illimités jusqu’au ${dateFr(w.weekUntil)}` : w.contacts)}
@@ -2034,12 +2083,12 @@ function renderAccount() {
   $('#accCountMine').textContent = mine.length;
   $('#accCountContacts').textContent = w.weekUntil > now ? '∞' : w.contacts;
   $('#tabMine').innerHTML = mine.length
-    ? `<ul class="rows">${mine.map(m => {
-        const exp = m.until && m.until < now;
-        return `<li class="row${exp ? ' is-expired' : ''}"><span class="row__ico"><i data-lucide="${m.kind === 'recherche' ? 'users' : 'home'}"></i></span>
-          <span class="row__main"><strong>${esc(m.title)}</strong><small>${esc(m.lieu)} · ${exp ? `expirée le ${dateFr(m.until)}` : m.until ? `en ligne jusqu’au ${dateFr(m.until)}` : `publiée le ${dateFr(m.at)}`}</small>
-            <span class="row__acts">${exp ? `<button type="button" class="row__btn row__btn--main" data-renew="${m.id}"><i data-lucide="refresh-cw"></i> Renouveler</button>` : ''}<button type="button" class="row__btn" data-del="${m.id}">Supprimer</button></span></span>
-          <span class="pill ${exp ? 'pill--pending' : 'pill--live'}">${exp ? 'Expirée' : 'En ligne'}</span></li>`;
+    ? `${idDeadline() > now && mine.some(m => !m.off) ? `<p class="mine-note"><i data-lucide="shield-check"></i><span>Confirmez votre identité avant le <strong>${jourMois(idDeadline())}</strong>, sinon vos annonces seront supprimées. <button type="button" data-goto-verif>Envoyer ma pièce</button></span></p>` : ''}<ul class="rows">${mine.map(m => {
+        const exp = m.until && m.until < now, off = !!m.off;
+        return `<li class="row${exp || off ? ' is-expired' : ''}"><span class="row__ico"><i data-lucide="${m.kind === 'recherche' ? 'users' : 'home'}"></i></span>
+          <span class="row__main"><strong>${esc(m.title)}</strong><small>${esc(m.lieu)} · ${off ? 'n’est plus en ligne' : exp ? `expirée le ${dateFr(m.until)}` : m.until ? `en ligne jusqu’au ${dateFr(m.until)}` : `publiée le ${dateFr(m.at)}`}</small>
+            <span class="row__acts">${exp && !off ? `<button type="button" class="row__btn row__btn--main" data-renew="${m.id}"><i data-lucide="refresh-cw"></i> Renouveler</button>` : ''}<button type="button" class="row__btn" data-del="${m.id}">Supprimer</button></span></span>
+          <span class="pill ${exp || off ? 'pill--pending' : 'pill--live'}">${off ? 'Retirée' : exp ? 'Expirée' : 'En ligne'}</span></li>`;
       }).join('')}</ul>`
     : `<div class="empty-state"><i data-lucide="home"></i><p>Aucune annonce pour l’instant.</p><button class="btn btn--dark btn--sm" type="button" data-publish>Publier une annonce</button></div>`;
   $('#tabContacts').innerHTML = contacts.length
@@ -2478,7 +2527,7 @@ async function renderVerif() {
   const idSt = idState === 'verified' ? 'verified' : idState === 'pending' ? 'pending' : idState === 'rejected' ? 'rejected' : 'todo';
   steps.push({ st: idSt, html: (open) => step(idSt, 'Pièce d’identité',
     idSt === 'verified' ? 'Vous pouvez réserver et conclure un accord' : idSt === 'pending' ? 'Reçue · vérification sous 24 h'
-      : idSt === 'rejected' ? `Refusée${v.identity_note ? ` : ${esc(v.identity_note)}` : ''} · renvoyez-la` : 'Recto de la pièce et un selfie',
+      : idSt === 'rejected' ? `Refusée${v.identity_note ? ` : ${esc(v.identity_note)}` : ''} · renvoyez-la` : idDeadline() ? (idDeadline() > Date.now() ? `À envoyer avant le ${jourMois(idDeadline())} pour garder vos annonces en ligne` : 'Nécessaire pour publier à nouveau') : 'Recto de la pièce et un selfie',
     `<form class="vf-form" data-verif="identity">
        <div class="vf-files">
          ${fileTile('front', 'id-card', 'Recto', 'CNI, passeport ou titre de séjour')}
