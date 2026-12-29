@@ -204,7 +204,7 @@ function channelMsg(l) {
   const d = l.data || {}, money = n => fmt(Math.max(0, Number(n) || 0));
   const head = l.kind === 'recherche' ? `🤝 Cherche ${Math.max(1, Number(d.besoin) || 1)} colocataire${Number(d.besoin) > 1 ? 's' : ''}` : l.kind === 'location' ? `🏠 ${d.type || 'Logement'} à louer` : '🏠 Place en colocation';
   const prix = l.kind === 'recherche' ? `budget ${money(d.budget)} F / pers.` : l.kind === 'location' && !d.coloc ? `${money(d.loyer)} F / mois` : `${money(l.per)} F / pers. / mois`;
-  return `${head}\n*${l.title}*\n📍 ${l.lieu} · ${prix}\n👉 ${location.origin}/#${l.id}`;
+  return `${head}\n*${l.title}*\n📍 ${l.lieu} · ${prix}\n👉 https://cohabitt.com/#${l.id}`;
 }
 function channelCard() {
   const list = toChannel(), sent = DB.listings.filter(l => l.channelAt).sort((a, b) => b.channelAt - a.channelAt);

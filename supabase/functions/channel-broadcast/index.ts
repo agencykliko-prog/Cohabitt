@@ -20,11 +20,12 @@
 //        WA_BRIDGE_SECRET   la valeur WEBHOOK_SECRET du pont
 //   2. Whapi.Cloud (service payant), seulement si le pont n'est pas configuré :
 //        WHAPI_TOKEN, WHAPI_CHANNEL_ID
-//   SITE_URL   facultatif ; adresse publique du site (défaut : https://cohabitt.com)
+// Les liens des messages pointent toujours vers https://cohabitt.com (constante SITE).
 // Secrets : Supabase → Edge Functions → Secrets — jamais dans le site.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const env = (k: string) => Deno.env.get(k) || '';
+const SITE = 'https://cohabitt.com';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -120,7 +121,7 @@ Deno.serve(async (req) => {
   if (b.action === 'auto' || !(ids && ids.length)) q = q.is('channel_at', null);
   const { data: rows, error } = await q.order('created_at', { ascending: true }).limit(10);
   if (error) return json({ error: 'server' }, 500);
-  const site = (env('SITE_URL') || 'https://cohabitt.com').replace(/\/+$/, '');
+  const site = SITE;
   if (b.action === 'preview') return json({ ok: true, configured: configured(), items: (rows as Row[] || []).map(l => ({ id: l.id, title: l.title, text: message(l, site) })) });
   if (b.action === 'mark') {
     if (!ids || !ids.length || !rows || !rows.length) return json({ ok: true, marked: 0 });

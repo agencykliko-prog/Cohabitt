@@ -9,9 +9,9 @@
 Cohabitt aide plusieurs personnes à **louer ensemble un logement en Côte d’Ivoire, en sécurité**.
 Le site met en relation ceux qui ont une place et ceux qui en cherchent, et vérifie qui est qui.
 
-- Site public : https://moncolloc.vercel.app
-- Centre de contrôle (équipe) : https://moncolloc.vercel.app/connexion-admin.html
-- Guide pour les utilisateurs : https://moncolloc.vercel.app/guide.html
+- Site public : https://cohabitt.com
+- Centre de contrôle (équipe) : https://cohabitt.com/connexion-admin.html
+- Guide pour les utilisateurs : https://cohabitt.com/guide.html
 
 Notre promesse : **pas le plus d’annonces, mais les plus fiables.**
 
