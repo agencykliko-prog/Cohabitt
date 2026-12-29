@@ -36,3 +36,22 @@ self.addEventListener('fetch', e => {
     return hit || net;
   }));
 });
+
+/* Rappels envoyés par Cohabitt (fonction push-notify) : affichés sur l'écran du téléphone, même application fermée */
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(d.title || 'Cohabitt', {
+    body: d.body || '', icon: '/assets/pwa-192.png', lang: 'fr', tag: d.tag || 'cohabitt', renotify: true, data: { url: d.url || '/' },
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL(e.notification.data && e.notification.data.url || '/', self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async list => {
+    const w = list.find(c => new URL(c.url).origin === self.location.origin && !/^\/(admin|connexion-admin)/.test(new URL(c.url).pathname));
+    if (w) { try { await w.focus(); if (await w.navigate(url.href)) return; } catch {} }
+    return self.clients.openWindow(url.href);
+  }));
+});

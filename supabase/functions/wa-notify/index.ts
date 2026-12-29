@@ -13,8 +13,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const env = (k: string) => Deno.env.get(k) || '';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-const KINDS = new Set(['verify_docs']);
-const LINKS: Record<string, string> = { 'account:verif': '/?compte=verifications' };
+const KINDS = new Set(['verify_docs', 'profile_todo']);
+const LINKS: Record<string, string> = { 'account:verif': '/?compte=verifications', 'account:todo': '/?compte=profil' };
 
 Deno.serve(async (req) => {
   if (req.method === 'GET') return json({ configured: !!env('WHAPI_TOKEN') });

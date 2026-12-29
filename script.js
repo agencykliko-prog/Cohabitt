@@ -61,6 +61,7 @@ Object.assign(SB_ERR, {
   verify_first: 'Le délai de 7 jours est dépassé : envoyez votre pièce d’identité (Mon compte → Vérifications) avant de publier à nouveau.',
 });
 const sbError = e => SB_ERR[e && e.code] || 'Une erreur est survenue. Réessayez dans un instant.';
+Object.assign(SB_ERR, { not_online: 'Cette annonce n’est plus en ligne.', has_photo: 'Cette annonce a déjà une photo.', bad_photo: 'La photo n’a pas pu être envoyée. Réessayez.' });
 SB_ERR.no_session = 'Votre session a expiré : confirmez à nouveau votre numéro.';
 // Session ouverte après vérification du numéro par code WhatsApp (30 jours)
 const session = () => store.get('mc_session', null);
@@ -990,7 +991,7 @@ const hasHome = () => pubForm.role.value !== 'locataire';   // propriétaire ou 
 const groupOf = role => role === 'proprietaire' ? 'own' : 'sk';
 const canPublish = (tel, group) => { const w = wallet(tel); return group === 'own' ? w.ownUntil > Date.now() || w.own > 0 : w.sk > 0; };
 // Délai de 7 jours pour confirmer son identité après la première publication (fixé par le serveur)
-const idDeadline = () => { const a = account(); return a && a.idStatus === 'none' && a.verifyBy ? a.verifyBy : 0; };
+const idDeadline = () => { const a = account(); return a && ['none', 'rejected'].includes(a.idStatus) && a.verifyBy ? a.verifyBy : 0; };
 const jourMois = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/^1 /, '1er ');
 let pubPhotos = [];   // { blob, url, room } : photos réduites, prêtes à être publiées, et ce qu'elles montrent
 let pubBusy = 0;      // photos en cours de préparation
@@ -1518,7 +1519,8 @@ async function publishNow(fresh = false) {
   // Niveau de confiance : inviter à vérifier identité et justificatif (requis avant toute location conclue)
   await syncAccount();
   const by = idDeadline();
-  if (by) setTimeout(() => toast(`Confirmez votre identité avant le ${jourMois(by)} (Mon compte → Vérifications), sinon vos annonces seront supprimées.`, 'shield-check'), 3400);
+  if ((todoOf() || {}).photo) setTimeout(() => toast(`Il manque votre photo${todoOf()?.docs ? ' et votre pièce d’identité' : ''} : ajoutez-les dans Mon compte.`.replace('-les', todoOf()?.docs ? '-les' : '-la'), 'image-plus'), 3400);
+  else if (by) setTimeout(() => toast(`Confirmez votre identité avant le ${jourMois(by)} (Mon compte → Vérifications), sinon vos annonces seront supprimées.`, 'shield-check'), 3400);
   else if (own) setTimeout(() => toast('Prochaine étape : ajoutez votre justificatif (Mon compte → Vérifications).', 'shield-check'), 3400);
 }
 
@@ -1849,7 +1851,11 @@ function printAgreement(det) {
     <p class="foot">Accord accepté en ligne par chaque partie sur Cohabitt et archivé dans leur compte. Il ne remplace pas le contrat de bail.</p></body></html>`);
   w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
 }
-$('#tabMine').addEventListener('click', e => { if (e.target.closest('[data-goto-verif]')) openAccountTab('tVerif'); });
+$('#tabMine').addEventListener('click', e => {
+  if (e.target.closest('[data-goto-verif]')) openAccountTab('tVerif');
+  if (e.target.closest('[data-push-on]')) pushOn(true);
+});
+$('#tabMine').addEventListener('change', e => { if (e.target.matches('[data-todo-photo]')) addPhoto(e.target); });
 $('#sResa').addEventListener('click', async e => {
   const pa = e.target.closest('[data-print-agreement]'); if (pa) return printAgreement(pa.closest('details'));
   if (e.target.closest('[data-goto-verif]')) { sheet.close(); return openAccountTab('tVerif'); }
@@ -2080,17 +2086,18 @@ function renderAccount() {
       ${row('ticket', 'Contacts', w.weekUntil > now ? `illimités jusqu’au ${dateFr(w.weekUntil)}` : w.contacts)}
     </ul>
     ${active ? '' : `<p class="plan-card__text">Les crédits s’achètent à la publication ou au premier contact, dès ${fmt(minPrice())} F.</p>`}`;
+  const todo = todoOf();
   $('#accCountMine').textContent = mine.length;
   $('#accCountContacts').textContent = w.weekUntil > now ? '∞' : w.contacts;
   $('#tabMine').innerHTML = mine.length
-    ? `${idDeadline() > now && mine.some(m => !m.off) ? `<p class="mine-note"><i data-lucide="shield-check"></i><span>Confirmez votre identité avant le <strong>${jourMois(idDeadline())}</strong>, sinon vos annonces seront supprimées. <button type="button" data-goto-verif>Envoyer ma pièce</button></span></p>` : ''}<ul class="rows">${mine.map(m => {
+    ? `${todo ? todoCard(todo) : idDeadline() > now && mine.some(m => !m.off) ? `<p class="mine-note"><i data-lucide="shield-check"></i><span>Confirmez votre identité avant le <strong>${jourMois(idDeadline())}</strong>, sinon vos annonces seront supprimées. <button type="button" data-goto-verif>Envoyer ma pièce</button></span></p>` : ''}<ul class="rows">${mine.map(m => {
         const exp = m.until && m.until < now, off = !!m.off;
         return `<li class="row${exp || off ? ' is-expired' : ''}"><span class="row__ico"><i data-lucide="${m.kind === 'recherche' ? 'users' : 'home'}"></i></span>
           <span class="row__main"><strong>${esc(m.title)}</strong><small>${esc(m.lieu)} · ${off ? 'n’est plus en ligne' : exp ? `expirée le ${dateFr(m.until)}` : m.until ? `en ligne jusqu’au ${dateFr(m.until)}` : `publiée le ${dateFr(m.at)}`}</small>
             <span class="row__acts">${exp && !off ? `<button type="button" class="row__btn row__btn--main" data-renew="${m.id}"><i data-lucide="refresh-cw"></i> Renouveler</button>` : ''}<button type="button" class="row__btn" data-del="${m.id}">Supprimer</button></span></span>
           <span class="pill ${exp || off ? 'pill--pending' : 'pill--live'}">${off ? 'Retirée' : exp ? 'Expirée' : 'En ligne'}</span></li>`;
       }).join('')}</ul>`
-    : `<div class="empty-state"><i data-lucide="home"></i><p>Aucune annonce pour l’instant.</p><button class="btn btn--dark btn--sm" type="button" data-publish>Publier une annonce</button></div>`;
+    : `${todo ? todoCard(todo) : ''}<div class="empty-state"><i data-lucide="home"></i><p>Aucune annonce pour l’instant.</p><button class="btn btn--dark btn--sm" type="button" data-publish>Publier une annonce</button></div>`;
   $('#tabContacts').innerHTML = contacts.length
     ? `<ul class="rows">${contacts.map(l => `<li class="row">${l.photos.length ? `<img class="row__img" src="${src(l.photos[0], 120, 90)}" alt="">` : `<span class="row__ico"><i data-lucide="users"></i></span>`}<span class="row__main"><strong>${esc(l.title)}</strong><small>${esc(lieuCourt(l))} · ${fmt(per(l))} FCFA / mois</small></span><button class="row__go" type="button" data-goto="${l.id}" aria-label="Ouvrir ${esc(l.title)}"><i data-lucide="arrow-right"></i></button></li>`).join('')}</ul>`
     : `<div class="empty-state"><i data-lucide="key-round"></i><p>Les contacts que vous débloquez apparaissent ici. Un annonceur ne se paie qu’une fois.</p></div>`;
@@ -2158,7 +2165,8 @@ accDlg.addEventListener('click', e => {
   if (g) { accDlg.close(); openSheet(g.dataset.goto); }
 });
 $('#logout').addEventListener('click', () => {
-  if (sid()) rpc('session_end', { p_session: sid() }).catch(() => {});
+  const s = sid(); todoPop(false);
+  if (s) pushOff(s).finally(() => rpc('session_end', { p_session: s }).catch(() => {}));
   store.set('mc_session', null);
   store.set('mc_account', null);
   WALLET = { tel: null, ...EMPTY_WALLET };
@@ -2582,7 +2590,7 @@ async function renderVerif() {
     try {
       await sendVerification(kind, files, kind === 'identity' ? {} : { listing: f.dataset.listing, declared: { status: f.declared.value } });
       toast('Documents envoyés : vérification sous 24 h', 'badge-check');
-      renderVerif(); loadListings();
+      renderVerif(); loadListings().then(loadNotifs);
     } catch (x) { btn.disabled = false; err.textContent = VERIF_ERR[x.code] || sbError(x); }
   }));
   icons();
@@ -2598,8 +2606,8 @@ const ntDlg = $('#notifs');
 let NOTIFS = { unread: 0, items: [] }, ALERTS = [];
 const NT_ICON = { alert_match: 'search', search_reminder: 'search', listing_published: 'circle-check', listing_expiring: 'clock-3', listing_expired: 'clock-3',
   visit_request: 'calendar-clock', visit_confirmed: 'calendar-check', visit_proposed: 'calendar-clock', visit_declined: 'calendar-clock', visit_cancelled: 'calendar-clock',
-  payment_ok: 'wallet', payment_failed: 'circle-alert', listing_removed: 'flag', listing_unavailable: 'flag', verify_docs: 'shield-check' };
-const NT_TONE = { verify_docs: 'warn', payment_failed: 'bad', listing_removed: 'bad', listing_unavailable: 'bad', listing_expired: 'warn', listing_expiring: 'warn', visit_request: 'new', alert_match: 'new' };
+  payment_ok: 'wallet', profile_todo: 'image-plus', payment_failed: 'circle-alert', listing_removed: 'flag', listing_unavailable: 'flag', verify_docs: 'shield-check' };
+const NT_TONE = { verify_docs: 'warn', profile_todo: 'warn', payment_failed: 'bad', listing_removed: 'bad', listing_unavailable: 'bad', listing_expired: 'warn', listing_expiring: 'warn', visit_request: 'new', alert_match: 'new' };
 const agoShort = t => { const m = Math.round((Date.now() - Date.parse(t)) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} j`; };
 async function loadNotifs() {
   if (!sid()) { $('#bellBtn').hidden = true; return; }
@@ -2678,17 +2686,22 @@ ntDlg.addEventListener('click', async e => {
   ntDlg.close();
   const link = x.link || '';
   if (link === 'account') return openAccount();
+  if (link === 'account:todo') return openAccountTab('tMine');
   if (link === 'account:verif') return openAccountTab('tVerif');   // envoyer ses documents
   if (link.startsWith('search:')) { await loadAlerts(); const a = ALERTS.find(y => y.id === link.slice(7)); return a ? applyAlert(a) : null; }
   if (LISTINGS.some(l => l.id === link)) return openSheet(link);
   toast('Cette annonce n’est plus en ligne.', 'info');
 });
 setInterval(() => { if (!document.hidden && sid()) loadNotifs(); }, 60000);
-// Lien reçu par WhatsApp (…/?compte=verifications) : ouvre directement Mon compte → Vérifications
-if (new URLSearchParams(location.search).get('compte') === 'verifications') {
-  history.replaceState(null, '', location.pathname + location.hash);
-  setTimeout(() => account() ? openAccountTab('tVerif')
-    : openSignup({ mode: 'login', reason: 'Connectez-vous pour envoyer vos documents de vérification.', then: () => openAccountTab('tVerif') }), 900);
+// Lien reçu par WhatsApp ou notification du téléphone (…/?compte=verifications, …/?compte=profil) : ouvre Mon compte au bon endroit
+const COMPTE = { verifications: ['tVerif', 'Connectez-vous pour envoyer vos documents de vérification.'], profil: ['tMine', 'Connectez-vous pour compléter votre annonce.'] };
+{
+  const [tab, reason] = COMPTE[new URLSearchParams(location.search).get('compte')] || [];
+  if (tab) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    const go = () => syncAccount().finally(() => openAccountTab(tab));
+    setTimeout(() => { const d = document.querySelector('dialog[open]'); if (d) d.close(); account() ? go() : openSignup({ mode: 'login', reason, then: go }); }, 900);
+  }
 }
 setTimeout(loadNotifs, 1200);
 
@@ -2769,6 +2782,100 @@ $('#sVisit').addEventListener('submit', async e => {
 });
 
 
+/* ---------- Annonce à compléter (recherche de colocataires) : photo et pièce d'identité ----------
+   Ce qui manque est calculé par le serveur (compte.todo) ; null dès que la photo est ajoutée et la pièce envoyée. */
+const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const todoOf = () => (account() || {}).todo || null;
+const pushReady = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function todoCard(t) {
+  const by = idDeadline(), refused = account().idStatus === 'rejected';
+  const line = (done, ic, title, small, act) => `<li class="${done ? 'is-done' : ''}"><i data-lucide="${done ? 'check' : ic}"></i><span><strong>${title}</strong><small>${small}</small></span>${done ? '' : act}</li>`;
+  return `<section class="todo" aria-labelledby="todoH"><h3 class="todo__h" id="todoH">Complétez votre annonce</h3><ul class="todo__list">
+    ${line(!t.photo, 'image-plus', 'Votre photo', t.photo ? `Pour « ${esc(t.title)} »` : 'Ajoutée', `<label class="btn btn--dark btn--sm todo__file">Ajouter<input type="file" accept="image/*" class="sr-only" data-todo-photo="${esc(t.photo || '')}"></label>`)}
+    ${line(!t.docs, 'shield-check', 'Votre pièce d’identité', !t.docs ? 'Envoyée' : refused ? 'Refusée : renvoyez-en une' : by ? `Avant le ${jourMois(by)}, sinon vos annonces sont supprimées` : 'Pour confirmer votre compte', '<button type="button" class="btn btn--dark btn--sm" data-goto-verif>Envoyer</button>')}
+    </ul>${pushReady() && Notification.permission === 'default' ? '<button type="button" class="todo__push" data-push-on><i data-lucide="bell"></i> Me le rappeler sur ce téléphone</button>' : ''}</section>`;
+}
+async function addPhoto(input) {
+  const file = input.files[0], id = input.dataset.todoPhoto, label = input.closest('label');
+  input.value = '';
+  if (!file || !id || label.classList.contains('is-loading')) return;
+  if (!isImage(file)) return toast('Ce fichier n’est pas une image.', 'image-off');
+  if (file.size > MAX_MB * 1048576) return toast(`Photo trop lourde (${MAX_MB} Mo maximum).`, 'image-off');
+  label.classList.add('is-loading'); input.disabled = true;
+  try {
+    const proof = await photoProof(file, false).catch(() => null), r = await shrink(file).catch(() => null);
+    if (!r) { toast('Format non reconnu : essayez une photo JPG.', 'image-off'); return; }
+    const dup = r.hash ? await rpc('photo_dupes', { p_session: sid(), p_hashes: [r.hash] }).catch(() => []) : [];
+    if (dup && dup.length) { toast('Cette photo figure déjà dans l’annonce d’une autre personne.', 'triangle-alert'); return; }
+    const folder = `${id}-${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}`;
+    await Promise.all([uploadPhoto(`${folder}/0.jpg`, r.blob), uploadPhoto(`${folder}/t0.jpg`, r.thumb)]);
+    const l = LISTINGS.find(x => x.id === id);
+    const res = await rpc('listing_add_photo', { p_session: sid(), p_listing: id, p_folder: folder, p_room: l && l.kind === 'coloc' ? 'Logement' : null });
+    if (l) l.photos = res.photos;
+    store.set('mc_account', { ...account(), todo: res.todo });
+    if (r.hash) {
+      const pc = await rpc('photo_proofs_submit', { p_session: sid(), p_listing: id, p_proofs: [{ idx: 0, hash: r.hash, source: proof?.source || null, taken_at: proof?.at ? new Date(proof.at).toISOString() : null, lat: proof?.lat ?? null, lng: proof?.lng ?? null, accuracy: null, km: null }] }).catch(() => null);
+      if (pc && l) l.photo_check = pc.check;
+    }
+    render(); loadNotifs();
+    toast(res.todo?.photo ? 'Photo ajoutée. Une autre de vos annonces n’en a pas encore.' : res.todo ? 'Photo ajoutée. Il reste votre pièce d’identité à envoyer.' : 'Photo ajoutée : votre annonce est complète.', 'circle-check');
+  } catch (e) { toast(sbError(e), 'circle-alert'); }
+  finally { if (accDlg.open && account()) renderAccount(); }
+}
+// Abonnement de ce téléphone aux rappels ; ask = demander l'autorisation (toujours après un geste de la personne)
+async function pushOn(ask) {
+  if (!pushReady() || !sid()) return false;
+  try {
+    const perm = ask && Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    if (perm !== 'granted') { if (ask) { toast('Rappels non activés. Vous les retrouverez dans la cloche.', 'bell'); if (accDlg.open) renderAccount(); } return false; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const { publicKey } = await sbFetch('/functions/v1/push-notify');
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) });
+    }
+    const j = sub.toJSON();
+    await rpc('push_save', { p_session: sid(), p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+    if (ask) { toast('Rappels activés sur ce téléphone', 'bell'); if (accDlg.open) renderAccount(); }
+    return true;
+  } catch (e) { if (ask) toast('Rappels indisponibles sur cet appareil pour le moment.', 'bell'); return false; }
+}
+// Déconnexion : ce téléphone ne reçoit plus les rappels du compte
+async function pushOff(s) {
+  try {
+    const reg = pushReady() && await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { await rpc('push_drop', { p_session: s, p_endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+  } catch {}
+}
+// Application installée : petit rappel à l'écran, une fois par jour au plus, tant qu'il manque quelque chose
+const tpBox = $('#todoPop'), TODO_EVERY = 24 * 60 * 60 * 1000;
+function todoPop(show) {
+  if (show) {
+    const t = todoOf();
+    $('#tpTitle').textContent = t.photo && t.docs ? 'Votre annonce est incomplète' : t.photo ? 'Il manque votre photo' : 'Confirmez votre compte';
+    $('#tpMsg').textContent = t.photo && t.docs ? 'Ajoutez votre photo et votre pièce d’identité' : t.photo ? 'Ajoutez-la à votre annonce' : 'Envoyez votre pièce d’identité';
+    if (!locBox.hidden) locPop(false);
+    tpBox.hidden = false; void tpBox.offsetWidth; tpBox.classList.add('is-in');
+  } else {
+    tpBox.classList.remove('is-in');
+    setTimeout(() => { if (!tpBox.classList.contains('is-in')) tpBox.hidden = true; }, 450);
+  }
+}
+function todoAuto() {
+  if (!STANDALONE || document.hidden || !todoOf() || document.querySelector('dialog[open]') || document.body.classList.contains('menu-open')) return;
+  if (Date.now() - store.get('mc_todo_at', 0) < TODO_EVERY) return;
+  store.set('mc_todo_at', Date.now());
+  todoPop(true);
+}
+$('#tpClose').addEventListener('click', () => todoPop(false));
+$('#tpGo').addEventListener('click', () => {
+  todoPop(false);
+  if (pushReady() && Notification.permission === 'default') pushOn(true);
+  openAccountTab('tMine');
+});
+setTimeout(() => { if (sid() && pushReady() && Notification.permission === 'granted') pushOn(false); }, 5000);
+setInterval(todoAuto, 15000);   // dès que l'écran est libre
+
 /* ---------- Application installable (PWA Android et iOS) ---------- */
 if ('serviceWorker' in navigator && window.isSecureContext && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
@@ -2776,10 +2883,9 @@ if ('serviceWorker' in navigator && window.isSecureContext && !/^(localhost|127\
 (() => {
   const btn = $('#installBtn'), dlg = $('#installDlg');
   if (!btn) return;
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let deferred = null;
-  if (standalone) return;
+  if (STANDALONE) return;
   if (ios) btn.hidden = false;                                     // iPhone / iPad : instructions « Sur l'écran d'accueil »
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; btn.hidden = false; });   // Android, Chrome, Edge
   addEventListener('appinstalled', () => { btn.hidden = true; deferred = null; toast('Cohabitt est installée sur votre appareil', 'circle-check'); });

@@ -39,11 +39,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp?v=2" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=10" as="script">
-  <link rel="preload" href="script.js?v=105" as="script">
+  <link rel="preload" href="script.js?v=106" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=150">
+  <link rel="stylesheet" href="styles.css?v=151">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -330,6 +330,13 @@
   <p class="locate__txt"><strong id="vpTitle">Certifiez votre compte</strong><span id="vpMsg">Envoyez vos documents</span></p>
   <button class="btn btn--dark btn--sm locate__btn" id="vpGo" type="button">Envoyer</button>
   <button class="locpop__close" id="vpClose" type="button" aria-label="Plus tard"><i data-lucide="x"></i></button>
+</div>
+
+<div class="locpop vpop" id="todoPop" role="dialog" aria-labelledby="tpTitle" aria-describedby="tpMsg" hidden>
+  <span class="locate__ico" aria-hidden="true"><i data-lucide="image-plus"></i></span>
+  <p class="locate__txt"><strong id="tpTitle">Votre annonce est incomplète</strong><span id="tpMsg">Ajoutez votre photo et votre pièce d’identité</span></p>
+  <button class="btn btn--dark btn--sm locate__btn" id="tpGo" type="button">Compléter</button>
+  <button class="locpop__close" id="tpClose" type="button" aria-label="Plus tard"><i data-lucide="x"></i></button>
 </div>
 
 <!-- ============ FICHE APPARTEMENT + VISITE PHOTOS ============ -->
@@ -973,7 +980,7 @@
 <script src="assets/vendor/gsap.min.js?v=3125" defer></script>
 <script src="assets/vendor/ScrollToPlugin.min.js?v=3125" defer></script>
 <script src="assets/motion.js?v=4" defer></script>
-<script src="script.js?v=105" defer></script>
+<script src="script.js?v=106" defer></script>
 <script src="/assets/fetes.js?v=2" defer></script>
 </body>
 </html>

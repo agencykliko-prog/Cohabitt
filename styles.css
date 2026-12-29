@@ -1841,8 +1841,25 @@ body { background: var(--paper); }
 .up-room { display: block; width: 100%; min-height: 40px; margin-top: .4rem; padding: .45rem .6rem; border: 1px solid var(--line-strong); border-radius: 10px; background-color: var(--white); color: var(--roast); font: inherit; font-size: .8125rem; font-weight: 600; }
 .up-room:focus { outline: none; border-color: var(--roast); box-shadow: 0 0 0 3px rgba(201, 224, 122, .35); }
 .up-room.is-invalid { border-color: #7A1F14; background-color: #fff6f3; }
-.mine-note { display: flex; gap: .5rem; margin: 0 0 1rem; padding: .75rem .9rem; border-radius: var(--r-sm); background: var(--cream-soft); font-size: .875rem; line-height: 1.45; color: var(--forest); }
+.mine-note { display: flex; gap: .5rem; margin: 0 0 1rem; padding: .75rem .9rem; border-radius: var(--r-sm); background: #EFF4DA; font-size: .875rem; line-height: 1.45; color: var(--forest); }
 .mine-note svg { width: 17px; height: 17px; flex: none; margin-top: 2px; }
+/* Annonce à compléter : photo et pièce d'identité */
+.todo { margin: 0 0 1rem; padding: .9rem; border-radius: var(--r-sm); background: #EFF4DA; color: var(--forest); }
+.todo__h { margin: 0 0 .3rem; font-size: .9688rem; font-weight: 700; }
+.todo__list { list-style: none; margin: 0; padding: 0; }
+.todo__list li { display: flex; align-items: center; gap: .7rem; padding: .6rem 0; }
+.todo__list li + li { border-top: 1px solid rgba(31, 61, 43, .1); }
+.todo__list li > svg { width: 18px; height: 18px; flex: none; }
+.todo__list span { flex: 1; min-width: 0; display: grid; }
+.todo__list strong { font-size: .9063rem; font-weight: 650; }
+.todo__list small { font-size: .8125rem; line-height: 1.4; color: var(--forest-70); overflow-wrap: anywhere; }
+.todo__list .is-done { color: var(--forest-70); }
+.todo__list .btn { flex: none; }
+.todo__file { cursor: pointer; }
+.todo__file.is-loading { opacity: .55; pointer-events: none; }
+.todo__file:focus-within { outline: 2px solid var(--forest); outline-offset: 2px; }
+.todo__push { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 44px; padding: .5rem 0 0; border: 0; background: none; font: inherit; font-size: .875rem; font-weight: 650; color: inherit; cursor: pointer; }
+.todo__push svg { width: 16px; height: 16px; }
 .mine-note button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (max-width: 600px) {
   .up-photo.has-room, .pub .uploads .up-photo.has-room, #publish .uploads .up-photo.has-room { width: calc(50% - .3rem); }
