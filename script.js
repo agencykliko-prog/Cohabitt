@@ -1612,6 +1612,7 @@ async function publishNow(fresh = false) {
   else if (own) setTimeout(() => toast('Prochaine étape : ajoutez votre justificatif (Mon compte → Vérifications).', 'shield-check'), 3400);
 }
 
+let pubCodeBusy = false;
 pubForm.addEventListener('submit', e => {
   e.preventDefault();
   if (!validate()) return;
@@ -1636,7 +1637,18 @@ pubForm.addEventListener('submit', e => {
       onSuccess: () => publishNow(fresh),
     });
   };
-  return isVerified(tel) ? go() : verifyPhone(tel, go, () => { pubForm.tel.focus(); pubForm.tel.select(); });
+  if (isVerified(tel)) return go();
+  if (pubCodeBusy) return;
+  pubCodeBusy = true;
+  requestCode(tel).then(data => {
+    // Code par e-mail et numéro sans compte : on demande l'e-mail (inscription), puis la publication reprend
+    if (data.error === 'email_needed') return openSignup({
+      reason: 'Créez votre compte gratuit pour publier : votre annonce est gardée.',
+      tel: tel.replace(/(\d{2})(?=\d)/g, '$1 '), nom: pubForm.prenom.value.trim(),
+      then: () => { pubForm.tel.value = suForm.suTel.value; pubForm.requestSubmit(); },
+    });
+    verifyPhone(tel, go, () => { pubForm.tel.focus(); pubForm.tel.select(); }, {}, data);
+  }).finally(() => { pubCodeBusy = false; });
 });
 
 /* ---------- Renouveler / supprimer une de mes annonces ---------- */
@@ -1725,11 +1737,15 @@ function showCode(data) {
   const onScreen = !!(data && data.ok && data.code);
   $('#otpDemoCode').textContent = onScreen ? data.code : '';
   $('#otpDemo').hidden = !onScreen;
-  $('#otpLeadText').textContent = onScreen ? 'Code de confirmation généré pour le' : 'Nous avons envoyé un code de 6 caractères sur WhatsApp au';
+  const mail = !!(data && data.via === 'email');
+  $('#otpLeadText').textContent = onScreen ? 'Code de confirmation généré pour le' : mail ? 'Nous avons envoyé un code de 6 caractères à' : 'Nous avons envoyé un code de 6 caractères sur WhatsApp au';
+  if (mail) $('#otpTel').textContent = otp.extra.email || 'l’adresse e-mail de votre compte';
+  $('#otpSpam').hidden = !mail;
 }
 async function sendCode(tel, extra = {}, pre = null) {
   otp = { tel, extra, resendAt: Date.now() + 60000 };
   $('#otpDemo').hidden = true;
+  $('#otpSpam').hidden = true;
   $('#otpErr').textContent = '';
   tickResend();
   const data = pre || await requestCode(tel, extra);
@@ -1742,8 +1758,10 @@ async function sendCode(tel, extra = {}, pre = null) {
     too_soon: 'Un code vient d’être envoyé : patientez avant d’en demander un autre.',
     too_many: 'Trop de demandes de code. Réessayez dans une heure.',
     bad_tel: 'Ce numéro n’est pas valide.',
+    bad_email: 'L’adresse e-mail du compte n’est pas valide. Écrivez au service client.',
+    no_email: 'Ce compte n’a pas encore d’adresse e-mail. Écrivez au service client pour l’ajouter.',
     send_failed: 'Envoi du code impossible pour le moment. Réessayez dans un instant.',
-    not_configured: 'La vérification par WhatsApp est momentanément indisponible.',
+    not_configured: 'La confirmation par code est momentanément indisponible.',
   }[data.error] || 'Connexion impossible. Vérifiez votre réseau puis demandez un nouveau code.';
 }
 function tickResend() {
@@ -1801,7 +1819,7 @@ $('#otpForm').addEventListener('submit', async e => {
     if (m.startsWith('otp_wrong')) { const left = err.left ?? +(m.split(':')[1] || 0); return fail(left > 0 ? `Code incorrect. Il vous reste ${left} essai${left > 1 ? 's' : ''}.` : 'Trop d’erreurs. Demandez un nouveau code.'); }
     if (m === 'otp_locked') { otp.resendAt = Date.now(); tickResend(); return fail('3 essais incorrects : ce code est annulé. Demandez un nouveau code.'); }
     if (m === 'otp_flow') { otp.resendAt = Date.now(); tickResend(); return fail('Ce code ne correspond pas à cette demande. Demandez un nouveau code.'); }
-    if (m === 'otp_expired') { otp.resendAt = Date.now(); tickResend(); return fail('Ce code n’est plus valable (expiré après 5 minutes ou annulé). Demandez-en un nouveau.'); }
+    if (m === 'otp_expired') { otp.resendAt = Date.now(); tickResend(); return fail('Ce code n’est plus valable (expiré ou annulé). Demandez-en un nouveau.'); }
     return fail(sbError(err));
   }
   otpBusy = false;
@@ -1812,7 +1830,7 @@ $('#otpForm').addEventListener('submit', async e => {
   toast('Code confirmé', 'badge-check');
   const done = otpDone; otpDone = null; done && done();
 });
-$('#otpResend').addEventListener('click', () => { sendCode(otp.tel, otp.extra); boxes.forEach(b => { b.value = ''; b.classList.remove('is-invalid'); }); $('#otpErr').textContent = ''; boxes[0].focus(); toast('Nouveau code généré', 'message-circle'); });
+$('#otpResend').addEventListener('click', () => { sendCode(otp.tel, otp.extra); boxes.forEach(b => { b.value = ''; b.classList.remove('is-invalid'); }); $('#otpErr').textContent = ''; boxes[0].focus(); toast('Nouveau code demandé', 'refresh-cw'); });
 $('#otpChange').addEventListener('click', () => { otpDlg.close(); otpBack && otpBack(); });
 otpDlg.addEventListener('close', () => clearInterval(otpTimerId));
 
@@ -2055,7 +2073,7 @@ function suSet(mode) {
   $$('.su-new', suDlg).forEach(x => x.hidden = mode !== 'new');
   $('#suTitle').textContent = mode === 'new' ? 'Créer mon compte' : 'Me connecter';
   $('.gift-note', suDlg).hidden = mode !== 'new' || !giftLeft();
-  $('#suLead').textContent = mode === 'new' ? 'Gratuit et sans mot de passe : un code de confirmation à 6 caractères s’affiche à l’écran.' : 'Entrez le numéro et l’e-mail de votre compte : un code de confirmation s’affiche à l’écran.';
+  $('#suLead').textContent = mode === 'new' ? 'Gratuit et sans mot de passe : vous recevez un code de confirmation par e-mail.' : 'Entrez le numéro et l’e-mail de votre compte : vous recevez un code de confirmation par e-mail.';
   $('#suSwitchText').textContent = mode === 'new' ? 'Déjà un compte ?' : 'Pas encore de compte ?';
   $('#suSwitch').textContent = mode === 'new' ? 'Se connecter' : 'Créer un compte';
   $('#suErr').textContent = '';
@@ -2066,7 +2084,8 @@ function openSignup(o = {}) {
   suThen = o.then || null;
   suForm.reset();
   const saved = store.get('mc_tel', '');
-  if (saved) suForm.suTel.value = saved;
+  if (o.tel || saved) suForm.suTel.value = o.tel || saved;
+  if (o.nom) suForm.suNom.value = o.nom;
   suSet(o.mode || 'new');
   $('#suReason').hidden = !o.reason;
   $('#suReason').textContent = o.reason || '';
@@ -2098,8 +2117,9 @@ const SU_ERR = {
   email_mismatch: 'Cet e-mail ne correspond pas au compte de ce numéro.',
   email_taken: 'Cet e-mail est déjà utilisé par un autre compte.',
   bad_email: 'Cette adresse e-mail n’est pas valide.',
+  no_email: 'Ce compte n’a pas encore d’adresse e-mail. Écrivez au service client pour l’ajouter.',
   bad_tel: 'Ce numéro n’est pas valide.',
-  too_soon: 'Un code vient d’être généré : patientez une minute avant d’en demander un autre.',
+  too_soon: 'Un code vient d’être envoyé : patientez une minute avant d’en demander un autre.',
   too_many: 'Trop de demandes de code. Réessayez dans une heure.',
   not_configured: 'La confirmation par code est momentanément indisponible.',
   send_failed: 'Envoi du code impossible pour le moment. Réessayez dans un instant.',
