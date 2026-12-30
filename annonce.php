@@ -163,7 +163,7 @@ header('Cache-Control: public, max-age=300');
   <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
   <script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
   <style>
-    :root { --forest: #1F3D2B; --lime: #C9E07A; --paper: #FAF9F3; --line: rgba(31,61,43,.12); --muted: rgba(31,61,43,.68); --coral: #FF7A45; }
+    :root { --forest: #1F3D2B; --lime: #C9E07A; --paper: #FFFFFF; --line: rgba(31,61,43,.12); --muted: rgba(31,61,43,.68); --coral: #FF7A45; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Manrope", system-ui, sans-serif; background: var(--paper); color: var(--forest); line-height: 1.55; -webkit-font-smoothing: antialiased; }
     a { color: inherit; }
