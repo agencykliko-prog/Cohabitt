@@ -14,8 +14,16 @@ function slug(string $s): string {
   return rtrim(substr($s, 0, 70), '-') ?: 'annonce';
 }
 
+// Recherche de colocataires : titre automatique (même règle que seekTitle dans script.js)
+function titre(string $kind, string $title, ?string $prenom, $besoin, string $lieu): string {
+  if ($kind !== 'recherche') return $title;
+  $p = preg_split('/\s+/u', trim((string) $prenom))[0] ?: 'Quelqu’un';
+  $n = max(1, (int) $besoin);
+  return "$p cherche $n colocataire" . ($n > 1 ? 's' : '') . " à $lieu";
+}
+
 $q = http_build_query([
-  'select' => 'id,title,created_at,ville,commune,kind,data->>type', 'status' => 'eq.published', 'demo' => 'eq.false',
+  'select' => 'id,title,created_at,ville,commune,kind,data->>type,data->>prenom,data->>besoin', 'status' => 'eq.published', 'demo' => 'eq.false',
   'until' => 'gt.' . gmdate('Y-m-d\TH:i:s\Z'), 'order' => 'created_at.desc', 'limit' => '5000',
 ]);
 $ch = curl_init(SB_URL . '/rest/v1/listings?' . $q);
@@ -49,7 +57,7 @@ foreach ($lieux as $p => $day) {
   echo '  <url><loc>' . SITE . htmlspecialchars($p, ENT_XML1) . '</loc><lastmod>' . $day . '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>' . "\n";
 }
 foreach ($rows as $r) {
-  $loc = SITE . '/annonce/' . rawurlencode((string) $r['id']) . '/' . slug((string) $r['title']);
+  $loc = SITE . '/annonce/' . rawurlencode((string) $r['id']) . '/' . slug(titre((string) ($r['kind'] ?? ''), (string) $r['title'], $r['prenom'] ?? '', $r['besoin'] ?? 1, (string) (($r['commune'] ?? '') ?: $r['ville'])));
   echo '  <url><loc>' . htmlspecialchars($loc, ENT_XML1) . '</loc><lastmod>' . gmdate('Y-m-d', strtotime((string) $r['created_at'])) . '</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>' . "\n";
 }
 echo '</urlset>' . "\n";

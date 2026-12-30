@@ -35,6 +35,19 @@ function slug(string $s): string {
   $s = trim((string) preg_replace('/[^a-z0-9]+/', '-', $s), '-');
   return rtrim(substr($s, 0, 70), '-') ?: 'annonce';
 }
+// Lieu sans répétition (quartier identique à la commune)
+function lieu_txt(array $p): string {
+  $out = [];
+  foreach ($p as $x) { $x = trim((string) $x); if ($x !== '') $out[mb_strtolower($x, 'UTF-8')] ??= $x; }
+  return implode(', ', $out);
+}
+// Recherche de colocataires : titre automatique (même règle que seekTitle dans script.js)
+function titre(string $kind, string $title, ?string $prenom, $besoin, string $lieu): string {
+  if ($kind !== 'recherche') return $title;
+  $p = preg_split('/\s+/u', trim((string) $prenom))[0] ?: 'Quelqu’un';
+  $n = max(1, (int) $besoin);
+  return "$p cherche $n colocataire" . ($n > 1 ? 's' : '') . " à $lieu";
+}
 function place_url(string $ville, ?string $commune = null): string {
   return '/colocation/' . slug($ville) . ($commune ? '/' . slug($commune) : '');
 }
@@ -60,6 +73,8 @@ function listings(): array {
   $raw = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
   $rows = ($raw !== false && $code < 300) ? json_decode((string) $raw, true) : null;
   if (!is_array($rows)) { http_response_code(503); header('Retry-After: 60'); readfile(__DIR__ . '/404.html'); exit; }
+  foreach ($rows as &$r) $r['title'] = titre((string) $r['kind'], (string) $r['title'], $r['data']['prenom'] ?? '', $r['data']['besoin'] ?? 1, (string) ($r['commune'] ?: $r['ville']));
+  unset($r);
   return $rows;
 }
 // Prix comparable : par personne et par mois (comme sur le site)
@@ -143,7 +158,7 @@ $card = function (array $l): string {
     $src = (string) ($p['thumb'] ?? $p['src'] ?? '');
     if (str_starts_with($src, SB_URL . '/storage/v1/object/public/')) { $photo = $src; break; }
   }
-  $lieu = implode(', ', array_filter([trim((string) ($l['quartier'] ?? '')), trim((string) ($l['commune'] ?? '')) ?: $l['ville']]));
+  $lieu = lieu_txt([$l['quartier'] ?? '', trim((string) ($l['commune'] ?? '')) ?: $l['ville']]);
   $price = fcfa(per($l)) . ($seek ? ' max / pers.' : ' / pers.');
   $kind = $seek ? 'Cherche ' . max(1, (int) ($d['besoin'] ?? 1)) . ' colocataire' . ((int) ($d['besoin'] ?? 1) > 1 ? 's' : '') : ($l['kind'] === 'location' ? 'À louer' : 'Chambre en colocation');
   $media = $photo ? '<img src="' . h($photo) . '" alt="" loading="lazy" decoding="async" width="400" height="300">'
@@ -199,7 +214,7 @@ header('Cache-Control: public, max-age=600');
     h2 { font-size: 1.25rem; letter-spacing: -.01em; margin: 2rem 0 .8rem; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; padding: 0; margin: 0; list-style: none; }
     .card { display: grid; height: 100%; text-decoration: none; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
-    .card img, .card .ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: grid; place-items: center; background: #FFC9A8; font-size: 2rem; font-weight: 800; }
+    .card img, .card .ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: grid; place-items: center; background: #EFF4DA; font-size: 2rem; font-weight: 800; }
     .card__b { display: grid; gap: .2rem; padding: .8rem .9rem 1rem; }
     .card__b small { font-size: .75rem; font-weight: 700; color: var(--muted); }
     .card__b strong { font-size: .95rem; line-height: 1.3; }

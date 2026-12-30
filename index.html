@@ -39,11 +39,11 @@
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link rel="preload" href="assets/cohabitt-logo.webp?v=2" as="image" type="image/webp">
   <link rel="preload" href="assets/icons.js?v=10" as="script">
-  <link rel="preload" href="script.js?v=106" as="script">
+  <link rel="preload" href="script.js?v=108" as="script">
   <meta name="format-detection" content="telephone=no">
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=151">
+  <link rel="stylesheet" href="styles.css?v=152">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -186,7 +186,7 @@
             </select></span>.</span>
         </p>
         <div class="phrase__actions">
-          <a href="#annonces" class="btn btn--dark btn--lg" id="seeBtn"><span>Voir les <strong id="count">6</strong> <span id="countWord">annonces</span></span><i data-lucide="arrow-down"></i></a>
+          <a href="#annonces" class="btn btn--dark btn--lg" id="seeBtn"><span>Voir les <strong id="count" hidden></strong> <span id="countWord">annonces</span></span><i data-lucide="arrow-down"></i></a>
           <button class="btn btn--ghost btn--lg" type="button" data-publish><i data-lucide="plus"></i> Publier une annonce</button>
         </div>
         <p class="hero__guide"><a href="guide.html">Comment ça marche&nbsp;?</a></p>
@@ -200,7 +200,7 @@
   <section class="results" id="annonces" aria-labelledby="resTitle">
     <div class="wrap">
       <div class="results__bar" id="nouveautes">
-        <h2 class="results__title" id="resTitle"><span id="resCount">6</span> <span id="resWord">annonces</span></h2>
+        <h2 class="results__title" id="resTitle"><span id="resCount" hidden></span> <span id="resWord">Annonces</span></h2>
         <div class="kinds" role="radiogroup" aria-label="Type d’annonce">
           <button role="radio" aria-checked="true" data-kind="all">Tout</button>
           <button role="radio" aria-checked="false" data-kind="logement">Logements</button>
@@ -217,7 +217,7 @@
         <p id="emptyText"><strong>Rien ici pour l’instant.</strong> Suivez la chaîne WhatsApp Cohabitt : chaque nouvelle annonce y arrive dès sa sortie.</p>
         <div class="empty__actions">
           <a href="https://whatsapp.com/channel/0029VbEzXPEJ93wYmmn2ML3m" target="_blank" rel="noopener" class="btn btn--wa btn--sm"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#wa"/></svg>Recevoir les annonces</a>
-          <button class="btn btn--ghost btn--sm" id="clear" type="button">Voir tout Abidjan</button>
+          <button class="btn btn--ghost btn--sm" id="clear" type="button">Voir toutes les annonces</button>
           <button class="btn btn--dark btn--sm" id="emptyPublish" type="button" data-publish hidden>Publier une annonce</button>
         </div>
       </div>
@@ -318,13 +318,6 @@
   </div>
 </dialog>
 
-<!-- Pop-up de localisation : glisse depuis le haut, au plus une fois par heure -->
-<div class="locpop" id="locate" role="dialog" aria-labelledby="locTitle" aria-describedby="locMsg" hidden>
-  <span class="locate__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></span>
-  <p class="locate__txt"><strong id="locTitle">Activer la localisation</strong><span id="locMsg">Pour voir les annonces près de chez toi</span></p>
-  <button class="btn btn--dark btn--sm locate__btn" id="locBtn" type="button">Activer</button>
-  <button class="locpop__close" id="locClose" type="button" aria-label="Plus tard"><i data-lucide="x"></i></button>
-</div>
 <div class="locpop vpop" id="verifPop" role="dialog" aria-labelledby="vpTitle" aria-describedby="vpMsg" hidden>
   <span class="locate__ico" aria-hidden="true"><i data-lucide="shield-check"></i></span>
   <p class="locate__txt"><strong id="vpTitle">Certifiez votre compte</strong><span id="vpMsg">Envoyez vos documents</span></p>
@@ -345,7 +338,6 @@
     <div class="seeker" id="seeker" hidden>
       <span class="seeker__avatar" id="skAvatar">A</span>
       <p class="seeker__name" id="skName"></p>
-      <p class="seeker__want" id="skWant"></p>
       <ul class="seeker__chips" id="skChips"></ul>
     </div>
     <div class="tour" id="tour">
@@ -419,8 +411,14 @@
       <button class="icon-btn" type="button" id="pubClose" aria-label="Fermer"><i data-lucide="x"></i></button>
     </header>
 
-    <div class="modal__body pub" data-step="1">
-      <fieldset class="pub__sec">
+    <div class="pub__steps">
+      <p id="pubStepTxt" tabindex="-1"></p>
+      <div class="pub__bar" id="pubBar" aria-hidden="true"></div>
+    </div>
+
+    <div class="modal__body pub">
+      <p class="pub__draft" id="pubDraft" hidden><span>Brouillon repris.</span> <button type="button" id="pubReset">Tout effacer</button></p>
+      <fieldset class="pub__sec" data-sec="role">
         <legend class="pub__h">Vous êtes</legend>
         <div class="who">
           <label class="who__opt"><input type="radio" name="role" value="proprietaire" checked><span><strong>Propriétaire</strong><small>Je mets un logement en location</small></span></label>
@@ -429,7 +427,7 @@
         </div>
       </fieldset>
 
-      <section class="pub__sec" data-for="proprietaire occupant" aria-labelledby="pubOwn1">
+      <section class="pub__sec" data-sec="logement" aria-labelledby="pubOwn1">
         <h3 class="pub__h" id="pubOwn1">Le logement</h3>
         <label class="field">
           <span>Titre</span>
@@ -461,12 +459,8 @@
         </fieldset>
       </section>
 
-      <section class="pub__sec" data-for="locataire" aria-labelledby="pubSk1" hidden>
+      <section class="pub__sec" data-sec="recherche" aria-labelledby="pubSk1">
         <h3 class="pub__h" id="pubSk1">Votre recherche</h3>
-        <label class="field">
-          <span>Titre</span>
-          <input name="titleSk" maxlength="60" placeholder="Ex. Étudiante cherche 2 colocataires à Cocody">
-        </label>
         <div class="field-row">
           <label class="field">
             <span>Logement souhaité</span>
@@ -479,7 +473,7 @@
         </div>
       </section>
 
-      <section class="pub__sec" aria-labelledby="pubWhere">
+      <section class="pub__sec" data-sec="lieu" aria-labelledby="pubWhere">
         <h3 class="pub__h" id="pubWhere"><b data-own>Adresse du logement</b><b data-sk hidden>Où voulez-vous habiter&nbsp;?</b></h3>
         <div class="field-row">
           <label class="field">
@@ -497,7 +491,7 @@
         </label>
       </section>
 
-      <section class="pub__sec" data-for="proprietaire" aria-labelledby="pubOwn2">
+      <section class="pub__sec" data-sec="loyer" aria-labelledby="pubOwn2">
         <h3 class="pub__h" id="pubOwn2">Loyer et conditions</h3>
         <label class="field">
           <span>Loyer mensuel</span>
@@ -533,7 +527,7 @@
       </section>
 
       <!-- Parcours A : rejoindre un logement déjà occupé -->
-      <section class="pub__sec" data-for="occupant" aria-labelledby="pubOcc1" hidden>
+      <section class="pub__sec" data-sec="accueil" aria-labelledby="pubOcc1">
         <h3 class="pub__h" id="pubOcc1">Votre droit d’accueillir</h3>
         <label class="field">
           <span>Votre situation dans le logement</span>
@@ -556,7 +550,7 @@
         </div>
       </section>
 
-      <section class="pub__sec" data-for="occupant" aria-labelledby="pubOcc2" hidden>
+      <section class="pub__sec" data-sec="regles" aria-labelledby="pubOcc2">
         <h3 class="pub__h" id="pubOcc2">Contribution et règles</h3>
         <div class="field-row">
           <label class="field">
@@ -605,7 +599,7 @@
         </label>
       </section>
 
-      <section class="pub__sec" data-for="locataire" aria-labelledby="pubSk2" hidden>
+      <section class="pub__sec" data-sec="budget" aria-labelledby="pubSk2">
         <h3 class="pub__h" id="pubSk2">Budget et colocataires</h3>
         <div class="field-row">
           <label class="field">
@@ -624,7 +618,7 @@
         <p class="calc" id="calcSk" aria-live="polite">Indiquez votre budget pour estimer le loyer total visé.</p>
       </section>
 
-      <section class="pub__sec" data-for="locataire" aria-labelledby="pubSk3" hidden>
+      <section class="pub__sec" data-sec="profil" aria-labelledby="pubSk3">
         <h3 class="pub__h" id="pubSk3">Votre profil</h3>
         <div class="field-row">
           <label class="field">
@@ -652,7 +646,7 @@
         </label>
       </section>
 
-      <section class="pub__sec" aria-labelledby="pubMedia">
+      <section class="pub__sec" data-sec="photos" aria-labelledby="pubMedia">
         <h3 class="pub__h" id="pubMedia"><b data-own>Photos et description</b><b data-sk hidden>Photo et présentation</b></h3>
         <div class="field">
           <span class="field__label"><b data-own>Photos</b><b data-sk hidden>Photo <small>(facultatif)</small></b> <small id="photoCount"></small></span>
@@ -676,7 +670,7 @@
         </label>
       </section>
 
-      <section class="pub__sec" aria-labelledby="pubMe" id="pubMeSec">
+      <section class="pub__sec" data-sec="contact" aria-labelledby="pubMe" id="pubMeSec">
         <h3 class="pub__h" id="pubMe">Vos coordonnées</h3>
         <div class="account-box" id="accountBox"></div>
         <div class="field-row" id="meFields">
@@ -691,7 +685,7 @@
         </div>
       </section>
 
-      <p class="consent">En ligne pour 30 jours. <strong>Vous avez 7 jours pour confirmer votre identité</strong> : passé ce délai, vos annonces sont supprimées. En publiant, vous acceptez les <a href="conditions.html" target="_blank">conditions</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
+      <p class="consent" id="pubConsent">En ligne pour 30 jours. <strong>Vous avez 7 jours pour confirmer votre identité</strong> : passé ce délai, vos annonces sont supprimées. En publiant, vous acceptez les <a href="conditions.html" target="_blank">conditions</a> et la <a href="confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
     </div>
 
     <p class="modal__sub" id="subNote" hidden></p>
@@ -703,6 +697,7 @@
         <button class="btn btn--ghost btn--sm" type="button" id="pubStay">Continuer</button>
         <button class="btn btn--dark btn--sm" type="button" id="pubQuit">Quitter</button>
       </div>
+      <button class="btn btn--ghost" type="button" id="pubBack" hidden>Retour</button>
       <button class="btn btn--dark" type="submit" id="pubNext">Continuer <i data-lucide="arrow-right"></i></button>
     </footer>
   </form>
@@ -980,7 +975,7 @@
 <script src="assets/vendor/gsap.min.js?v=3125" defer></script>
 <script src="assets/vendor/ScrollToPlugin.min.js?v=3125" defer></script>
 <script src="assets/motion.js?v=4" defer></script>
-<script src="script.js?v=106" defer></script>
+<script src="script.js?v=108" defer></script>
 <script src="/assets/fetes.js?v=2" defer></script>
 </body>
 </html>

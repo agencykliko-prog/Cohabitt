@@ -17,6 +17,19 @@ function slug(string $s): string {
   $s = trim((string) preg_replace('/[^a-z0-9]+/', '-', $s), '-');
   return rtrim(substr($s, 0, 70), '-') ?: 'annonce';
 }
+// Lieu sans répétition (quartier identique à la commune)
+function lieu_txt(array $p): string {
+  $out = [];
+  foreach ($p as $x) { $x = trim((string) $x); if ($x !== '') $out[mb_strtolower($x, 'UTF-8')] ??= $x; }
+  return implode(', ', $out);
+}
+// Recherche de colocataires : titre automatique (même règle que seekTitle dans script.js)
+function titre(string $kind, string $title, ?string $prenom, $besoin, string $lieu): string {
+  if ($kind !== 'recherche') return $title;
+  $p = preg_split('/\s+/u', trim((string) $prenom))[0] ?: 'Quelqu’un';
+  $n = max(1, (int) $besoin);
+  return "$p cherche $n colocataire" . ($n > 1 ? 's' : '') . " à $lieu";
+}
 function not_found(): void {
   http_response_code(404);
   header('Cache-Control: no-cache');
@@ -41,6 +54,7 @@ $rows = json_decode((string) $raw, true);
 $l = is_array($rows) && isset($rows[0]) ? $rows[0] : null;
 if (!$l || (!empty($l['until']) && strtotime($l['until']) < time())) not_found();
 
+$l['title'] = titre($l['kind'], (string) $l['title'], $l['data']['prenom'] ?? '', $l['data']['besoin'] ?? 1, (string) ($l['commune'] ?: $l['ville']));
 // Adresse canonique : /annonce/<id>/<titre>
 $canon = '/annonce/' . rawurlencode($l['id']) . '/' . slug((string) $l['title']);
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
@@ -52,7 +66,7 @@ $seek = $kind === 'recherche';
 $rent = $kind === 'location';
 $commune = trim((string) ($l['commune'] ?? ''));
 $ville = trim((string) $l['ville']);
-$lieu = implode(', ', array_filter([trim((string) ($l['quartier'] ?? '')), $commune, $ville]));
+$lieu = lieu_txt([$l['quartier'] ?? '', $commune, $ville]);
 $lieuCourt = $commune !== '' ? "$commune, $ville" : $ville;
 $pieces = fn($n) => (int) $n . ' pièce' . ((int) $n > 1 ? 's' : '');
 $type = (string) ($d['type'] ?? '');
@@ -69,7 +83,7 @@ if ($seek) {
     'Recherche' => !empty($d['wantType']) ? trim($d['wantType'] . (!empty($d['wantPieces']) ? ' · ' . $pieces($d['wantPieces']) : '')) : 'Tout type de logement',
     'Colocataires recherchés' => (string) $besoin,
     'Emménagement' => $when,
-    'Profil' => trim(($d['prenom'] ?? '') . (!empty($d['years']) ? ', ' . (int) $d['years'] . ' ans' : '') . (!empty($d['activite']) ? ' · ' . $d['activite'] : '')),
+    'Profil' => trim(($d['prenom'] ?? '') . (!empty($d['years']) ? ', ' . (int) $d['years'] . ' ans' : '') . (!empty($d['activite']) && $d['activite'] !== 'Autre' ? ' · ' . $d['activite'] : '')),
   ]);
   $hab = ['nonfumeur' => 'Non-fumeur', 'calme' => 'Calme', 'ordonne' => 'Ordonné(e)', 'cuisine' => 'Aime cuisiner', 'sport' => 'Sportif(ve)'];
   $chips = array_values(array_filter(array_map(fn($k) => $hab[$k] ?? null, (array) ($d['habits'] ?? []))));
@@ -95,7 +109,8 @@ if ($seek) {
 
 $desc = trim((string) ($d['desc'] ?? ''));
 if ($desc === 'Pas encore de description.') $desc = '';
-$title = $l['title'] . ' · ' . $lieuCourt . ' — Cohabitt';
+$titreLieu = $seek ? $l['title'] : $l['title'] . ' · ' . $lieuCourt;
+$title = $titreLieu . ' — Cohabitt';
 $metaDesc = ($seek ? $label . ' à ' . $lieuCourt . ', budget ' . $price . ' / mois. ' : $label . ' à ' . $lieuCourt . ', ' . $price . ' ' . $priceNote . '. ')
   . ($desc !== '' ? mb_substr(preg_replace('/\s+/', ' ', $desc), 0, 110, 'UTF-8') . '… ' : '') . 'Annonce sur Cohabitt, colocation en Côte d’Ivoire.';
 $ogImage = $photos ? $photos[0]['src'] : SITE . '/assets/og-cohabitt.png?v=4';
@@ -135,7 +150,7 @@ header('Cache-Control: public, max-age=300');
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Cohabitt">
   <meta property="og:locale" content="fr_CI">
-  <meta property="og:title" content="<?= h($l['title'] . ' · ' . $lieuCourt) ?>">
+  <meta property="og:title" content="<?= h($titreLieu) ?>">
   <meta property="og:description" content="<?= h($metaDesc) ?>">
   <meta property="og:url" content="<?= h($url) ?>">
   <meta property="og:image" content="<?= h($ogImage) ?>">
@@ -162,7 +177,7 @@ header('Cache-Control: public, max-age=300');
     .media { display: grid; gap: 6px; grid-template-columns: repeat(4, 1fr); margin-top: 4px; }
     .media img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; display: block; background: #eee; }
     .media img:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 10; border-radius: 20px; }
-    .seek { display: grid; place-items: center; text-align: center; gap: .4rem; padding: 2.2rem 1rem; border-radius: 20px; background: #FFC9A8; }
+    .seek { display: grid; place-items: center; text-align: center; gap: .4rem; padding: 2.2rem 1rem; border-radius: 20px; background: #EFF4DA; }
     .seek b { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; font-size: 1.9rem; background: var(--forest); color: var(--paper); }
     .kind { display: inline-block; margin-top: 1.4rem; font-size: .8125rem; font-weight: 700; padding: .3rem .7rem; border-radius: 999px; background: rgba(201,224,122,.5); }
     h1 { font-size: clamp(1.6rem, 1.1rem + 2.2vw, 2.4rem); line-height: 1.15; letter-spacing: -.02em; margin: .6rem 0 .4rem; }
@@ -198,7 +213,7 @@ header('Cache-Control: public, max-age=300');
     <?php endif; ?>
     <span class="kind"><?= h($label) ?></span>
     <h1><?= h($l['title']) ?></h1>
-    <p class="place"><?= h(($seek ? 'Recherche à ' : '') . $lieu) ?><?= $certified ? '<span class="cert" title="Compte vérifié et certifié par Cohabitt">✓ Compte certifié</span>' : '' ?></p>
+    <p class="place"><?= h($lieu) ?><?= $certified ? '<span class="cert" title="Compte vérifié et certifié par Cohabitt">✓ Compte certifié</span>' : '' ?></p>
     <div class="price"><strong><?= h($price) ?></strong><span><?= h($priceNote) ?></span></div>
     <?php if ($facts): ?><dl><?php foreach ($facts as $k => $v): ?><dt><?= h($k) ?></dt><dd><?= h((string) $v) ?></dd><?php endforeach; ?></dl><?php endif; ?>
     <?php if ($chips): ?><ul class="chips"><?php foreach ($chips as $c): ?><li><?= h($c) ?></li><?php endforeach; ?></ul><?php endif; ?>
