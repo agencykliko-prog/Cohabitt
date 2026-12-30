@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://api.fontshare.com">
   <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=153">
-  <link rel="stylesheet" href="admin.css?v=45">
+  <link rel="stylesheet" href="admin.css?v=46">
   <script src="admin-auth.js?v=30"></script>
   <script>document.documentElement.classList.add('auth-check'); var COLOC_SESSION = COLOC_AUTH.guard(); if (COLOC_SESSION) document.documentElement.classList.remove('auth-check');</script>
 </head>
@@ -54,12 +54,13 @@
       <p class="cc-top__crumb" id="crumb">Centre de contrôle</p>
       <h1 class="cc-top__title" id="title">Vue d’ensemble</h1>
       <p class="cc-top__sub" id="sub" hidden></p>
-      <div class="cc-top__acts">
-        <button type="button" class="cc-pill" id="ccRefresh"><i data-lucide="refresh-cw"></i> Actualiser</button>
-        <a class="cc-pill cc-pill--site" href="index.html" target="_blank" rel="noopener"><i data-lucide="external-link"></i> Voir le site</a>
-      </div>
+      <ul class="cc-top__stats" id="bandStats" aria-label="Chiffres du jour"></ul>
     </div>
-    <dl class="cc-top__stats" id="bandStats" aria-label="Chiffres du jour"></dl>
+    <div class="cc-top__acts">
+      <button type="button" class="cc-pill" id="ccRefresh"><i data-lucide="refresh-cw"></i> Actualiser</button>
+      <a class="cc-pill cc-pill--site" href="index.html" target="_blank" rel="noopener"><i data-lucide="external-link"></i> Voir le site</a>
+      <a class="cc-pill cc-pill--todo" id="ccTodo" href="#verifications" hidden>À traiter</a>
+    </div>
   </div>
   <div class="cc-tools">
     <a href="#equipe" class="cc-who" title="Mon profil et l’équipe"><span data-me-av="" class="av av--txt" aria-hidden="true"></span><span class="cc-who__txt"><strong data-me-name>Administrateur</strong><small id="meRole">Administrateur</small></span></a>
@@ -106,6 +107,6 @@
 <script src="assets/vendor/gsap.min.js?v=3125"></script>
 <script src="assets/vendor/ScrollToPlugin.min.js?v=3125"></script>
 <script src="assets/motion.js?v=5"></script>
-<script src="admin.js?v=68"></script>
+<script src="admin.js?v=69"></script>
 </body>
 </html>

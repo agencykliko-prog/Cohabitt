@@ -211,13 +211,13 @@ function channelMsg(l) {
 function channelCard() {
   const list = toChannel(), sent = DB.listings.filter(l => l.channelAt).sort((a, b) => b.channelAt - a.channelAt);
   return `<section class="card channel" aria-labelledby="chTitle">
-    <header class="card__head"><h2 id="chTitle">Chaîne WhatsApp</h2><span class="chip2${list.length ? '' : ' chip2--mute'}">${list.length ? `${list.length} à diffuser` : 'Tout est diffusé'}</span>
-      <a class="card__link" href="${CHANNEL_URL}" target="_blank" rel="noopener">Ouvrir la chaîne <i data-lucide="arrow-up-right"></i></a></header>
-    ${list.length ? `<ul class="chq">${list.slice(0, 5).map(l => `<li><strong>${esc(l.title)}</strong><small>${esc(l.lieu)} · publiée ${ago(l.created)}</small></li>`).join('')}</ul>
-      ${list.length > 5 ? `<p class="muted chq__more">+ ${list.length - 5} autre${list.length - 5 > 1 ? 's' : ''} (10 par diffusion)</p>` : ''}
+    <header class="bd-head"><h2 id="chTitle">${icoBox('send', 'white')} Chaîne WhatsApp</h2><span class="chip2${list.length ? '' : ' chip2--mute'}">${list.length ? `${list.length} à diffuser` : 'Tout est diffusé'}</span></header>
+    ${list.length ? `<ul class="chq">${list.slice(0, 4).map(l => `<li><strong>${esc(l.title)}</strong><small>${esc(l.lieu)} · publiée ${ago(l.created)}</small></li>`).join('')}</ul>
+      ${list.length > 4 ? `<p class="muted chq__more">+ ${list.length - 4} autre${list.length - 4 > 1 ? 's' : ''} (10 par diffusion)</p>` : ''}
       <button class="btn btn--dark btn--block" type="button" id="chSend"><i data-lucide="send"></i> Diffuser ${Math.min(10, list.length)} annonce${Math.min(10, list.length) > 1 ? 's' : ''} dans la chaîne</button>
       ${CH_AUTO === false ? '<p class="muted chq__mode"><i data-lucide="info"></i> Publication automatique pas encore branchée : le bouton prépare les messages, vous les collez dans la chaîne.</p>' : ''}`
       : `<p class="empty-line muted">Les nouvelles annonces apparaissent ici. Un clic les publie dans la chaîne.</p>`}
+    <a class="chq__open" href="${CHANNEL_URL}" target="_blank" rel="noopener">Ouvrir la chaîne <i data-lucide="arrow-up-right"></i></a>
     ${sent.length ? `<p class="muted chq__last">Dernière diffusion ${ago(sent[0].channelAt)}</p>` : ''}
   </section>`;
 }
@@ -290,33 +290,34 @@ function revWindow(k) {
   return { from: 0, to: now };
 }
 const REV_AUD = [['own', '#1F3D2B'], ['sk', '#7F9A3A'], ['contact', '#C9E07A']];
+const icoBox = (ico, tone = '') => `<span class="ibox${tone ? ` ibox--${tone}` : ''}"><i data-lucide="${ico}"></i></span>`;
+const pillSel = (id, label, opts, cur) => `<span class="psel"><select id="${id}" aria-label="${label}">${opts.map(([k, t]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${t}</option>`).join('')}</select></span>`;
+// Graduation ronde juste au-dessus d'un montant : 1, 2, 4, 5, 8 ou 10 × une puissance de 10
+const niceMax = v => { if (v <= 0) return 0; const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 4, 5, 8, 10].find(m => m * p >= v) * p; };
 function finCard() {
   const w = revWindow(revPeriod);
-  const inW = (p, a, b) => p.at >= a && p.at < b;
+  const inW = (p, a, b) => p.at >= a && p.at < b, sum = l => l.reduce((a, p) => a + p.amount, 0);
   const paid = DB.payments.filter(p => p.status === 'paid');
-  const cur = paid.filter(p => inW(p, w.from, w.to)), ca = cur.reduce((a, p) => a + p.amount, 0);
-  const prev = w.pf != null ? paid.filter(p => inW(p, w.pf, w.pt)).reduce((a, p) => a + p.amount, 0) : null;
+  const cur = paid.filter(p => inW(p, w.from, w.to)), ca = sum(cur);
+  const prev = w.pf != null ? sum(paid.filter(p => inW(p, w.pf, w.pt))) : null;
   const delta = prev ? Math.round((ca - prev) / prev * 100) : null;
-  const refunded = DB.payments.filter(p => p.status === 'refunded' && inW(p, w.from, w.to)).reduce((a, p) => a + p.amount, 0);
-  const total = paid.reduce((a, p) => a + p.amount, 0);
-  const pending = DB.payments.filter(p => p.status === 'pending');
-  const trend = prev == null ? '' : prev === 0 ? (ca ? '<span class="fin-chip is-up" title="Aucune vente sur la période précédente">Premières ventes</span>' : '')
-    : `<span class="fin-chip ${delta >= 0 ? 'is-up' : 'is-down'}" title="${esc(w.vs)}"><i data-lucide="${delta >= 0 ? 'trending-up' : 'trending-down'}"></i>${delta >= 0 ? '+' : ''}${delta} %</span>`;
-  // Répartition par public : un segment par public, zone hachurée quand il n'y a rien
+  const refunded = sum(DB.payments.filter(p => p.status === 'refunded' && inW(p, w.from, w.to)));
+  const pendList = DB.payments.filter(p => p.status === 'pending'), pend = sum(pendList);
+  const chip = delta != null ? `<span class="fin-chip ${delta >= 0 ? 'is-up' : 'is-down'}">${delta >= 0 ? '+' : ''}${fmt(delta)} %</span>` : prev === 0 && ca ? '<span class="fin-chip is-up">Premières ventes</span>' : '';
   const audOf = id => (PRODUCTS.find(p => p[0] === id) || [])[3];
-  const seg = REV_AUD.map(([k, color]) => ({ k, color, v: cur.filter(p => audOf(p.product) === k).reduce((a, p) => a + p.amount, 0) }));
-  const tile = (ico, label, value, unit, note) => `<a class="tile" href="#paiements"><span class="tile__ico"><i data-lucide="${ico}"></i></span><span class="tile__label">${label}</span><span class="tile__value fin-card__value"><span>${value}</span>${unit ? `<small>${unit}</small>` : ''}</span><small class="tile__note">${note}</small></a>`;
-  return `<section class="card bd-fin" aria-labelledby="finTitle">
-    <header class="bd-head"><h2 id="finTitle"><i data-lucide="wallet"></i> Chiffre d’affaires</h2>
-      <div class="rev__tabs" role="tablist" aria-label="Période">${REV_P.map(([k, t]) => `<button type="button" role="tab" data-rp="${k}" aria-selected="${k === revPeriod}">${t}</button>`).join('')}</div></header>
-    <div class="bd-fin__top"><p class="big flow__value">${fmt(ca)} <small>FCFA</small></p>${trend}<p class="muted bd-fin__src">${trend && delta != null ? esc(w.vs.replace(/^par rapport /, 'Par rapport ')) : 'Paiements confirmés par SasPay'}</p></div>
-    <div class="split" role="img" aria-label="Répartition : ${seg.map(s => `${AUD[s.k]} ${fmt(s.v)} FCFA`).join(', ')}">${ca ? seg.filter(s => s.v).map(s => `<i style="flex:${s.v};background:${s.color}"></i>`).join('') : '<i class="is-empty"></i>'}</div>
-    <ul class="split__key">${seg.map(s => `<li><i style="background:${s.color}"></i>${AUD[s.k]} <strong>${fmt(s.v)} F</strong></li>`).join('')}</ul>
-    <div class="tiles">
-      ${tile('receipt', 'Ventes', fmt(cur.length), '', `Panier moyen ${fmt(cur.length ? ca / cur.length : 0)} F${refunded ? ` · remboursé ${fmt(refunded)} F` : ''}`)}
-      ${tile('landmark', 'Total encaissé', fmt(total), 'F', 'Depuis le lancement')}
-      ${tile('hourglass', 'En attente', fmt(pending.length), '', pending.length ? `${fmt(pending.reduce((a, p) => a + p.amount, 0))} F à confirmer` : 'Aucun paiement en attente')}
+  const seg = REV_AUD.map(([k, color]) => ({ k, color, v: sum(cur.filter(p => audOf(p.product) === k)) }));
+  // Jauge : encaissé par public, puis en hachuré ce qui attend la confirmation de SasPay
+  const max = niceMax(ca + pend), pc = v => (max ? v / max * 100 : 0), at = pc(ca + pend / 2);
+  return `<section class="card bd-top" aria-labelledby="finTitle">
+    <header class="bd-head"><h2 id="finTitle">${icoBox('wallet', 'lime')} Chiffre d’affaires</h2>${pillSel('revSel', 'Période', REV_P, revPeriod)}</header>
+    <div class="bd-num"><p class="big flow__value">${fmt(ca)} <small>FCFA</small></p>${chip}</div>
+    <p class="muted bd-sub">${delta != null ? `${esc(w.vs.replace(/^par rapport /, 'Par rapport '))} · ` : ''}<b>${fmt(cur.length)}</b> vente${cur.length > 1 ? 's' : ''}${cur.length ? `, panier moyen <b>${fmt(ca / cur.length)} F</b>` : ''}${refunded ? ` · remboursé ${fmt(refunded)} F` : ''}</p>
+    <div class="gauge">
+      <div class="gauge__bar" role="img" aria-label="Encaissé ${fmt(ca)} FCFA, en attente ${fmt(pend)} FCFA">${seg.filter(x => x.v).map(x => `<i style="width:${pc(x.v)}%;background-color:${x.color}"></i>`).join('')}${pend ? `<i class="is-pend" style="width:${pc(pend)}%"></i>` : ''}</div>
+      <div class="gauge__axis" aria-hidden="true">${[0, .25, .5, .75, 1].map(t => `<span>${max ? fmt(max * t) : t ? '' : '0'}</span>`).join('')}</div>
+      ${pend ? `<span class="gauge__stem" style="left:${at}%" aria-hidden="true"></span><a class="gauge__call" href="#paiements" style="left:clamp(84px, ${at}%, calc(100% - 84px))">En attente <b>${fmt(pend)} F</b><em>${pendList.length}</em></a>` : ''}
     </div>
+    <dl class="figs">${seg.map(x => `<div><dt><i style="background:${x.color}"></i>${AUD[x.k]}</dt><dd>${fmt(x.v)} F</dd></div>`).join('')}</dl>
   </section>`;
 }
 
@@ -348,36 +349,57 @@ const last30 = pick => Array.from({ length: 30 }, (_, i) => {
 });
 const T30 = [0, 7, 14, 21, 29];
 
-// Évolution du chiffre d'affaires : 30 derniers jours ou 12 derniers mois
+// Évolution des ventes : total cumulé de la période, comparé à la période d'avant
 let chartMode = 'd30';
 function flowCard() {
-  const paid = DB.payments.filter(p => p.status === 'paid'), now = new Date();
-  const sumOf = (from, to) => { const ps = paid.filter(p => p.at >= from && p.at < to); return { total: ps.reduce((a, p) => a + p.amount, 0), n: ps.length }; };
-  const D = chartMode === 'm12' ? Array.from({ length: 12 }, (_, i) => {
-    const from = new Date(now.getFullYear(), now.getMonth() - (11 - i), 1).getTime(), to = new Date(now.getFullYear(), now.getMonth() - (10 - i), 1).getTime();
-    return { from, label: new Date(from).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }), short: new Date(from).toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''), ...sumOf(from, to) };
-  }) : last30(sumOf);
-  const sum = D.reduce((a, d) => a + d.total, 0), span = chartMode === 'm12' ? '12 derniers mois' : '30 derniers jours';
-  return `<section class="card bd-flow" aria-labelledby="flowTitle">
-    <header class="bd-head"><h2 id="flowTitle"><i data-lucide="trending-up"></i> Évolution des ventes</h2>
-      <div class="rev__tabs" role="tablist" aria-label="Échelle du graphique"><button type="button" role="tab" data-cm="d30" aria-selected="${chartMode === 'd30'}">30 jours</button><button type="button" role="tab" data-cm="m12" aria-selected="${chartMode === 'm12'}">12 mois</button></div></header>
-    <p class="big flow__value">${fmt(sum)} <small>FCFA</small></p><p class="muted bd-sub">${span}</p>
-    ${curve('cvCa', D, { label: `Chiffre d’affaires, ${span} : ${fmt(sum)} FCFA`, unit: 'FCFA', count: true, ticks: chartMode === 'm12' ? [0, 3, 6, 9, 11] : T30 })}
+  const paid = DB.payments.filter(p => p.status === 'paid'), now = new Date(), m12 = chartMode === 'm12', N = m12 ? 12 : 30;
+  const sumOf = (from, to) => { const ps = paid.filter(p => p.at >= from && p.at < to); return { v: ps.reduce((a, p) => a + p.amount, 0), n: ps.length }; };
+  const start = i => (m12 ? new Date(now.getFullYear(), now.getMonth() - 11 + i, 1) : new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29 + i));
+  let cum = 0, pcum = 0;
+  const D = Array.from({ length: N }, (_, i) => {
+    const d = start(i), c = sumOf(d.getTime(), start(i + 1).getTime()), p = sumOf(start(i - N).getTime(), start(i - N + 1).getTime());
+    cum += c.v; pcum += p.v;
+    return { label: m12 ? d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : dFr(d, { weekday: 'long', day: 'numeric', month: 'long' }), day: c.v, n: c.n, total: cum, prev: pcum };
+  });
+  const span = m12 ? '12 derniers mois' : '30 derniers jours', delta = pcum ? Math.round((cum - pcum) / pcum * 100) : null;
+  D.forEach(d => { d.note = `${m12 ? 'Ce mois' : 'Ce jour'} : ${fmt(d.day)} F${pcum ? ` · période d’avant : ${fmt(d.prev)} F` : ''}`; });
+  CURVES.cvCa = { D, unit: 'F cumulés' };
+  const W = 400, H = 190, pt = 48, base = H - 10, px = 6, max = Math.max(cum, pcum), X = i => px + i * (W - 2 * px) / (N - 1), Y = v => (max ? base - (base - pt) * v / max : base);
+  const path = k => D.map((d, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(d[k]).toFixed(1)}`).join('');
+  const last = D[N - 1], bw = (W - 2 * px) / (N - 1);
+  return `<section class="card bd-top" aria-labelledby="flowTitle">
+    <header class="bd-head"><h2 id="flowTitle">${icoBox('trending-up', 'brume')} Évolution des ventes</h2>${pillSel('flowSel', 'Échelle du graphique', [['d30', '30 jours'], ['m12', '12 mois']], chartMode)}</header>
+    <div class="bd-num"><p class="big flow__value">${fmt(cum)} <small>FCFA</small></p>${delta != null ? `<span class="fin-chip ${delta >= 0 ? 'is-up' : 'is-down'}">${delta >= 0 ? '+' : ''}${fmt(delta)} %</span>` : ''}</div>
+    <p class="muted bd-sub">Total cumulé, ${span}</p>
+    <div class="chart race" data-chart="cvCa"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventes cumulées, ${span} : ${fmt(cum)} FCFA${pcum ? `, contre ${fmt(pcum)} FCFA sur la période précédente` : ''}">
+      <defs><linearGradient id="raceA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE3DF" stop-opacity=".75"/><stop offset="1" stop-color="#BFE3DF" stop-opacity="0"/></linearGradient></defs>
+      <line class="ch-grid" x1="0" x2="${W}" y1="${base}" y2="${base}"/>
+      ${max ? `<path class="ch-area" d="${path('total')}L${X(N - 1)},${base}L${X(0)},${base}Z" fill="url(#raceA)"/>` : ''}${pcum ? `<path class="ch-prev" d="${path('prev')}"/>` : ''}<path class="ch-line" pathLength="1" d="${path('total')}"/>
+      <circle class="ch-peak" cx="${X(N - 1)}" cy="${Y(last.total)}" r="4.5"/>
+      ${D.map((d, i) => `<g class="ch-col" data-i="${i}"><rect class="ch-hit" x="${(X(i) - bw / 2).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}"/><line class="ch-cross" x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${pt - 12}" y2="${base}"/><circle class="ch-dot" cx="${X(i).toFixed(1)}" cy="${Y(d.total).toFixed(1)}" r="4.5"/></g>`).join('')}</svg>
+      ${last.day ? `<span class="race__call" style="bottom:${((H - Y(last.total)) / H * 100 + 5).toFixed(1)}%">${m12 ? 'Ce mois-ci' : 'Aujourd’hui'} <b>+${fmt(last.day)} F</b></span>` : ''}<div class="ch-tip" hidden></div></div>
+    <div class="race__foot"><span>${m12 ? D[0].label : dFr(start(0))}</span><ul><li><i></i>Cette période</li>${pcum ? '<li><i class="is-prev"></i>Celle d’avant</li>' : ''}</ul><span>${m12 ? 'ce mois-ci' : 'aujourd’hui'}</span></div>
     <details class="rev__data"><summary>Voir en tableau</summary>
-      <table class="tbl tbl--compact"><thead><tr><th>${chartMode === 'm12' ? 'Mois' : 'Jour'}</th><th class="num">Paiements</th><th class="num">Montant (FCFA)</th></tr></thead>
-      <tbody>${D.slice().reverse().map(d => `<tr><td>${esc(d.label)}</td><td class="num">${d.n}</td><td class="num">${fmt(d.total)}</td></tr>`).join('')}</tbody></table>
+      <table class="tbl tbl--compact"><thead><tr><th>${m12 ? 'Mois' : 'Jour'}</th><th class="num">Paiements</th><th class="num">Montant (FCFA)</th></tr></thead>
+      <tbody>${D.slice().reverse().map(d => `<tr><td>${esc(d.label)}</td><td class="num">${d.n}</td><td class="num">${fmt(d.day)}</td></tr>`).join('')}</tbody></table>
     </details>
   </section>`;
 }
 function signupCard() {
   const D = last30((a, b) => ({ total: DB.users.filter(u => u.since >= a && u.since < b).length }));
-  const sum = D.reduce((a, d) => a + d.total, 0), since = NOW - 30 * DAY;
+  const sum = D.reduce((a, d) => a + d.total, 0), wk = D.slice(-7).reduce((a, d) => a + d.total, 0), since = NOW - 30 * DAY;
   const unlocks = DB.unlocks.filter(u => u.at >= since).length, rented = DB.resa.filter(r => r.state === 'rented' && r.closedAt >= since).length;
-  return `<section class="card bd-sign" aria-labelledby="sgTitle">
-    <header class="bd-head"><h2 id="sgTitle"><i data-lucide="users"></i> Inscriptions</h2><a class="round-link" href="#utilisateurs" aria-label="Voir les utilisateurs"><i data-lucide="arrow-up-right"></i></a></header>
-    <p class="big flow__value">${fmt(sum)} </p><p class="muted bd-sub">30 derniers jours</p>
-    ${curve('cvSg', D, { label: `Inscriptions, 30 derniers jours : ${sum}`, unit: 'inscription(s)', ticks: [0, 10, 20, 29], W: 300 })}
-    <ul class="duo"><li><strong>${fmt(unlocks)}</strong> contact${unlocks > 1 ? 's' : ''} débloqué${unlocks > 1 ? 's' : ''}</li><li><strong>${fmt(rented)}</strong> logement${rented > 1 ? 's' : ''} loué${rented > 1 ? 's' : ''}</li></ul>
+  CURVES.cvSg = { D, unit: 'inscription(s)' };
+  const W = 300, H = 96, bw = W / 30, max = Math.max(1, ...D.map(d => d.total));
+  return `<section class="card bd-top" aria-labelledby="sgTitle">
+    <header class="bd-head"><h2 id="sgTitle">${icoBox('users', 'peche')} Inscriptions</h2><a class="round-link" href="#utilisateurs" aria-label="Voir les utilisateurs"><i data-lucide="arrow-right"></i></a></header>
+    <div class="bd-num"><p class="big flow__value">${fmt(sum)} </p>${wk ? `<span class="fin-chip is-up">+${fmt(wk)} en 7 jours</span>` : ''}</div>
+    <p class="muted bd-sub">Nouveaux comptes, 30 derniers jours</p>
+    <div class="chart ubars" data-chart="cvSg"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Inscriptions par jour, 30 derniers jours : ${sum}, dont ${wk} ces 7 derniers jours">
+      <defs><linearGradient id="ubG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9E07A"/><stop offset="1" stop-color="#7F9A3A"/></linearGradient></defs>
+      ${D.map((d, i) => { const h = d.total ? 14 + (H - 14) * d.total / max : 7; return `<g class="ch-col" data-i="${i}"><rect class="ch-hit" x="${i * bw}" y="0" width="${bw}" height="${H}"/><rect class="ch-bar${i > 22 ? ' is-new' : ''}" x="${(i * bw + 1.5).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${bw - 3}" height="${h.toFixed(1)}" rx="3.5"/></g>`; }).join('')}</svg><div class="ch-tip" hidden></div></div>
+    <div class="people"><dl class="figs"><div><dt>Visiteurs</dt><dd>${DB.visits ? fmt(DB.visits.d30.visitors) : '–'}</dd></div><div><dt>Contacts débloqués</dt><dd>${fmt(unlocks)}</dd></div><div><dt>Logements loués</dt><dd>${fmt(rented)}</dd></div></dl>
+      <a href="#visiteurs">Voir les visiteurs du site <i data-lucide="arrow-right"></i></a></div>
   </section>`;
 }
 const onlineListings = () => DB.listings.filter(l => l.status === 'published' && !isExpired(l));
@@ -393,11 +415,15 @@ function todoList() {
     ...DB.payments.filter(p => p.status === 'pending').map(p => ({ at: p.at, ico: 'wallet', tone: 'wait', text: 'Paiement en attente de confirmation', sub: `${fmt(p.amount)} FCFA · ${p.label || ''}`, go: '#paiements' })),
   ].sort((a, b) => (b.tone === 'bad') - (a.tone === 'bad') || b.at - a.at);
 }
-// Grands chiffres du bandeau, visibles sur toutes les sections
+// Pastilles du bandeau et bouton « À traiter », visibles sur toutes les sections
 function bandStats() {
   const wk = NOW - 7 * DAY, on = onlineListings(), nl = on.filter(l => l.created >= wk).length, nu = DB.users.filter(u => u.since >= wk).length;
-  const st = (n, label, chip) => `<div><dt>${label}</dt><dd>${loaded ? fmt(n) : '–'}${loaded && chip ? `<em title="7 derniers jours">+${chip}</em>` : ''}</dd></div>`;
-  $('#bandStats').innerHTML = st(on.length, 'Annonces en ligne', nl) + st(DB.users.length, 'Utilisateurs', nu) + st(loaded ? todoList().length : 0, 'À traiter');
+  const st = (n, one, many, chip, ico) => `<li><i data-lucide="${ico}"></i>${loaded ? `<b>${fmt(n)}</b>` : '–'} ${n > 1 ? many : one}${loaded && chip ? `<em title="7 derniers jours">+${chip}</em>` : ''}</li>`;
+  $('#bandStats').innerHTML = st(on.length, 'annonce en ligne', 'annonces en ligne', nl, 'home') + st(DB.users.length, 'utilisateur', 'utilisateurs', nu, 'users')
+    + (DB.visits ? st(DB.visits.d1.visitors, 'visiteur aujourd’hui', 'visiteurs aujourd’hui', 0, 'eye') : '');
+  const todo = loaded ? todoList() : [], b = $('#ccTodo');
+  b.hidden = !loaded; b.href = todo.length ? todo[0].go : '#annonces'; b.classList.toggle('is-calm', !todo.length);
+  b.innerHTML = todo.length ? `À traiter <em>${todo.length}</em><i data-lucide="arrow-right"></i>` : '<i data-lucide="circle-check"></i> Tout est à jour';
 }
 VIEWS.vue = () => {
   const paid30 = DB.payments.filter(p => p.status === 'paid' && p.at >= NOW - 30 * DAY), rev30 = paid30.reduce((a, p) => a + p.amount, 0);
@@ -413,58 +439,58 @@ VIEWS.vue = () => {
   const oldest = list => list.length ? Math.min(...list.map(x => x.at)) : 0;
   const nbw = (n, one, many) => `${n} ${n > 1 ? many : one}`;
   const focus = feeOpen.length ? { kicker: 'Priorité absolue', n: feeOpen.length, title: `Signalement${feeOpen.length > 1 ? 's' : ''} de frais de visite`, meta: `Le plus ancien date de ${ago(oldest(feeOpen)).replace('il y a ', '')} · règle : masquer, rembourser, suspendre`, go: '#signalements', cta: 'Traiter les signalements', icon: 'flag' }
-    : verifPending.length ? { kicker: 'À traiter aujourd’hui', n: verifPending.length, title: `Vérification${verifPending.length > 1 ? 's' : ''} en attente de votre décision`, meta: `La plus ancienne date de ${ago(oldest(verifPending)).replace('il y a ', '')} · objectif : sous 24 h`, go: '#verifications', cta: 'Ouvrir les vérifications', icon: 'shield-check' }
-    : repOpen.length ? { kicker: 'À traiter aujourd’hui', n: repOpen.length, title: `Signalement${repOpen.length > 1 ? 's' : ''} ouvert${repOpen.length > 1 ? 's' : ''}`, meta: `Le plus ancien date de ${ago(oldest(repOpen)).replace('il y a ', '')}`, go: '#signalements', cta: 'Voir les signalements', icon: 'flag' }
+    : verifPending.length ? { kicker: 'Priorité du jour', n: verifPending.length, title: `Vérification${verifPending.length > 1 ? 's' : ''} en attente de votre décision`, meta: `La plus ancienne date de ${ago(oldest(verifPending)).replace('il y a ', '')} · objectif : sous 24 h`, go: '#verifications', cta: 'Ouvrir les vérifications', icon: 'shield-check' }
+    : repOpen.length ? { kicker: 'Priorité du jour', n: repOpen.length, title: `Signalement${repOpen.length > 1 ? 's' : ''} ouvert${repOpen.length > 1 ? 's' : ''}`, meta: `Le plus ancien date de ${ago(oldest(repOpen)).replace('il y a ', '')}`, go: '#signalements', cta: 'Voir les signalements', icon: 'flag' }
     : { kicker: 'Tout est à jour', n: 0, title: 'Rien ne vous attend', meta: `${nbw(active, 'annonce en ligne', 'annonces en ligne')} · ${nbw(resas.length, 'réservation en cours', 'réservations en cours')}`, go: '#annonces', cta: 'Voir les annonces', icon: 'circle-check' };
   const secondary = [verifPending.length && focus.go !== '#verifications' ? ['#verifications', `Vérifications · ${verifPending.length}`] : null,
     repOpen.length && focus.go !== '#signalements' ? ['#signalements', `Signalements · ${repOpen.length}`] : null].filter(Boolean);
 
   return `
   <div class="bd">
-    ${signupCard()}
     ${finCard()}
     ${flowCard()}
+    ${signupCard()}
 
     <section class="card bd-ann" aria-labelledby="raTitle">
-      <header class="bd-head"><h2 id="raTitle"><i data-lucide="home"></i> Dernières annonces</h2><a class="round-link" href="#annonces" aria-label="Voir toutes les annonces"><i data-lucide="arrow-up-right"></i></a></header>
-      ${recent.length ? `<table class="tbl tbl--rows"><thead><tr><th>Annonce</th><th>Annonceur</th><th>Publiée</th><th>Statut</th></tr></thead><tbody>${recent.map(l => `<tr>
-        <td><a class="cell-row" href="#annonces/${l.id}"><span class="cell-row__ico"><i data-lucide="${KICO[l.kind] || 'home'}"></i></span><span><strong>${esc(l.title)}</strong><small>${esc(l.lieu)}</small></span></a></td>
-        <td>${esc(user(l.owner).name)}</td><td>${dFr(l.created)}</td><td>${l.status === 'published' ? (isExpired(l) ? badge('expired') : availBadge(l, false)) : badge(l.status)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty-line muted">Les nouvelles annonces s’afficheront ici.</p>'}
+      <header class="bd-head bd-head--lg"><h2 id="raTitle">Dernières annonces</h2><div class="bd-acts"><a class="btn btn--ghost btn--sm" href="#annonces">Toutes les annonces</a><button class="btn btn--dark btn--sm" type="button" id="csvLast"><i data-lucide="download"></i> Exporter (CSV)</button></div></header>
+      ${recent.length ? `<table class="tbl tbl--rows"><thead><tr><th>Annonce</th><th>Annonceur</th><th>Loyer</th><th>Publiée</th><th class="num">Vues</th><th>Statut</th></tr></thead><tbody>${recent.map(l => `<tr>
+        <td><a class="cell-row" href="#annonces/${l.id}"><span class="cell-row__ico cell-row__ico--${l.kind}"><i data-lucide="${KICO[l.kind] || 'home'}"></i></span><span><strong>${esc(l.title)}</strong><small>${esc(l.lieu)}</small></span></a></td>
+        <td>${esc(user(l.owner).name)}</td><td>${fmt(l.kind === 'recherche' ? l.per : l.total)} F</td><td>${dFr(l.created)}</td><td class="num">${fmt(l.views)}</td><td>${l.status === 'published' ? (isExpired(l) ? badge('expired') : availBadge(l, false)) : badge(l.status)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty-line muted">Les nouvelles annonces s’afficheront ici.</p>'}
     </section>
 
-    <section class="card bd-todo" aria-labelledby="tdTitle">
-      <header class="bd-head"><h2 id="tdTitle"><i data-lucide="inbox"></i> À traiter</h2>${todo.length ? `<span class="chip2">${todo.length}</span>` : ''}</header>
-      ${todo.length ? `<ul class="todo2">${todo.slice(0, 6).map(t => `<li><a href="${t.go}"><span class="todo2__ico todo2__ico--${t.tone}"><i data-lucide="${t.ico}"></i></span><span class="todo2__main"><strong>${esc(t.text)}</strong><small>${esc(t.sub || '')}</small></span><span class="todo2__at">${t.at > NOW + 36e5 ? `dans ${leftTxt(t.at)}` : ago(t.at).replace('il y a ', '')}</span></a></li>`).join('')}</ul>${todo.length > 6 ? `<p class="card__more muted">+ ${todo.length - 6} autre${todo.length - 6 > 1 ? 's' : ''}</p>` : ''}` : '<p class="empty-line muted"><i data-lucide="circle-check"></i> Tout est à jour.</p>'}
+    <section class="prio prio--${!focus.n ? 'brume' : focus.go === '#signalements' ? 'corail' : 'soleil'}" aria-labelledby="heroTitle">
+      <h2 class="prio__title" id="heroTitle">${focus.kicker}</h2>
+      <p class="prio__num">${focus.n}</p>
+      <p class="prio__what">${focus.title}</p>
+      <p class="prio__meta">${esc(focus.meta)}</p>
+      <div class="prio__acts"><a class="btn btn--dark" href="${focus.go}">${focus.cta} <i data-lucide="arrow-right"></i></a>${secondary.map(([h, t]) => `<a class="prio__more" href="${h}">${t}</a>`).join('')}</div>
     </section>
 
-    <section class="night" aria-labelledby="heroTitle">
-      <p class="night__kick"><i class="night__dot${focus.n ? '' : ' is-calm'}" aria-hidden="true"></i>${focus.kicker}</p>
-      <p class="night__num">${focus.n}<small>en attente</small></p>
-      <h2 class="night__title" id="heroTitle">${focus.title}</h2>
-      <p class="night__meta">${esc(focus.meta)}</p>
-      <div class="night__acts">${secondary.map(([h, t]) => `<a class="cc-pill" href="${h}">${t}</a>`).join('')}<a class="btn btn--lime btn--sm" href="${focus.go}">${focus.cta} <i data-lucide="arrow-right"></i></a></div>
-    </section>
-
-    <section class="card bd-q" aria-labelledby="rsTitle">
-      <header class="bd-head"><h2 id="rsTitle"><i data-lucide="calendar-clock"></i> Réservations en cours</h2>${resas.length ? `<span class="chip2">${resas.length}</span>` : ''}</header>
-      ${resas.length ? `<ul class="resas">${resas.map(l => { const a = avail(l); return `<li><a href="#annonces/${l.id}"><span class="resas__main"><strong>${esc(l.title)}</strong><small>${esc(l.lieu)} · ${(a.final && (a.final.tenant ? 1 : 0) + (a.final.owner ? 1 : 0)) || 0}/2 confirmations</small>${resaMeter(a)}</span><span class="resas__left">${leftTxt(a.until)}</span></a></li>`; }).join('')}</ul>` : `<p class="empty-line muted">Aucune réservation en cours. Elles expirent après ${RESA_H} h sans confirmation.</p>`}
-    </section>
-    <section class="card bd-q" aria-labelledby="svTitle">
-      <header class="bd-head"><h2 id="svTitle"><i data-lucide="tags"></i> Revenus par service</h2><p class="muted">30 jours</p></header>
-      <ul class="svc">${byProd.filter(p => p.n).sort((a, b) => b.total - a.total).map(p => `<li><span><strong>${esc(p.label)}</strong><small>${p.n} vente${p.n > 1 ? 's' : ''}</small></span><span class="svc__val">${fmt(p.total)} F<span class="svc__bar"><i style="width:${rev30 ? Math.max(4, Math.round(p.total / rev30 * 100)) : 0}%"></i></span></span></li>`).join('') || '<li class="muted">Aucune vente sur la période.</li>'}</ul>
+    <section class="card bd-q" aria-labelledby="tdTitle">
+      <header class="bd-head"><h2 id="tdTitle">${icoBox('inbox', 'soleil')} À traiter</h2>${todo.length ? `<span class="chip2 chip2--soleil">${todo.length}</span>` : ''}</header>
+      ${todo.length ? `<ul class="todo2">${todo.slice(0, 5).map(t => `<li><a href="${t.go}"><span class="todo2__ico todo2__ico--${t.tone}"><i data-lucide="${t.ico}"></i></span><span class="todo2__main"><strong>${esc(t.text)}</strong><small>${esc(t.sub || '')}</small></span><span class="todo2__at">${t.at > NOW + 36e5 ? `dans ${leftTxt(t.at)}` : ago(t.at).replace('il y a ', '')}</span></a></li>`).join('')}</ul>${todo.length > 5 ? `<p class="card__more muted">+ ${todo.length - 5} autre${todo.length - 5 > 1 ? 's' : ''}</p>` : ''}` : '<p class="empty-line muted"><i data-lucide="circle-check"></i> Tout est à jour.</p>'}
     </section>
     ${channelCard()}
-    <section class="card bd-q" aria-labelledby="acTitle">
-      <header class="bd-head"><h2 id="acTitle"><i data-lucide="history"></i> Activité récente</h2></header>
+    <section class="card bd-q" aria-labelledby="svTitle">
+      <header class="bd-head"><h2 id="svTitle">${icoBox('tags', 'lime')} Revenus par service</h2><p class="muted">30 jours</p></header>
+      <ul class="svc">${byProd.filter(p => p.n).sort((a, b) => b.total - a.total).map(p => `<li><span><strong>${esc(p.label)}</strong><small>${p.n} vente${p.n > 1 ? 's' : ''}</small></span><span class="svc__val">${fmt(p.total)} F<span class="svc__bar"><i style="width:${rev30 ? Math.max(4, Math.round(p.total / rev30 * 100)) : 0}%"></i></span></span></li>`).join('') || '<li class="muted">Aucune vente sur la période.</li>'}</ul>
+    </section>
+    <section class="card bd-h" aria-labelledby="rsTitle">
+      <header class="bd-head"><h2 id="rsTitle">${icoBox('calendar-clock', 'peche')} Réservations en cours</h2>${resas.length ? `<span class="chip2 chip2--peche">${resas.length}</span>` : ''}</header>
+      ${resas.length ? `<ul class="resas">${resas.map(l => { const a = avail(l); return `<li><a href="#annonces/${l.id}"><span class="resas__main"><strong>${esc(l.title)}</strong><small>${esc(l.lieu)} · ${(a.final && (a.final.tenant ? 1 : 0) + (a.final.owner ? 1 : 0)) || 0}/2 confirmations</small>${resaMeter(a)}</span><span class="resas__left">${leftTxt(a.until)}</span></a></li>`; }).join('')}</ul>` : `<p class="empty-line muted">Aucune réservation en cours. Elles expirent après ${RESA_H} h sans confirmation.</p>`}
+    </section>
+    <section class="card bd-h" aria-labelledby="acTitle">
+      <header class="bd-head"><h2 id="acTitle">${icoBox('history', 'brume')} Activité récente</h2></header>
       ${DB.log.length ? `<ul class="log">${DB.log.slice(0, 6).map(l => `<li><span>${esc(l.text)}${l.email ? `<small class="block muted">${esc(l.email)}</small>` : ''}</span><time>${ago(l.at).replace('il y a ', '')}</time></li>`).join('')}</ul>` : '<p class="empty-line muted">Vos actions (masquages, remboursements…) s’afficheront ici.</p>'}
     </section>
   </div>`;
 };
 VIEWS.vue.after = () => {
-  $$('[data-rp]').forEach(b => b.addEventListener('click', () => { revPeriod = b.dataset.rp; render(); }));
+  $('#revSel').addEventListener('change', e => { revPeriod = e.target.value; render(); $('#revSel').focus({ preventScroll: true }); });
+  $('#flowSel').addEventListener('change', e => { chartMode = e.target.value; render(); $('#flowSel').focus({ preventScroll: true }); });
   $('#chSend')?.addEventListener('click', e => channelSend(e.currentTarget));
-  $$('[data-cm]').forEach(b => b.addEventListener('click', () => { chartMode = b.dataset.cm; render(); }));
-  $$('.rev__tabs').forEach(t => { const a = $('[aria-selected="true"]', t); if (a && t.scrollWidth > t.clientWidth) t.scrollLeft = a.offsetLeft - t.offsetLeft - (t.clientWidth - a.offsetWidth) / 2; });
+  $('#csvLast').addEventListener('click', () => csv('dernieres-annonces', ['Annonce', 'Lieu', 'Annonceur', 'Loyer (FCFA)', 'Publiée le', 'Vues', 'Statut'],
+    DB.listings.slice().sort((a, b) => b.created - a.created).slice(0, 6).map(l => [l.title, l.lieu, user(l.owner).name, l.kind === 'recherche' ? l.per : l.total, dIso(l.created), l.views, l.status === 'published' ? (isExpired(l) ? 'Expirée' : 'En ligne') : (STATUS[l.status] || [l.status])[0]])));
   chartHover();
 };
 function chartHover() {
@@ -473,7 +499,7 @@ function chartHover() {
     cols.forEach((g, i) => {
       const show = () => {
         const d = D[i];
-        tip.innerHTML = `<strong>${esc(d.label)}</strong><span>${fmt(d.total)} ${unit}</span>${count ? `<small>${d.n} paiement${d.n > 1 ? 's' : ''}</small>` : ''}`;
+        tip.innerHTML = `<strong>${esc(d.label)}</strong><span>${fmt(d.total)} ${unit}</span>${count ? `<small>${d.n} paiement${d.n > 1 ? 's' : ''}</small>` : ''}${d.note ? `<small>${d.note}</small>` : ''}`;
         tip.hidden = false;
         const r = g.getBoundingClientRect(), c = box.getBoundingClientRect();
         tip.style.left = `${Math.min(c.width - tip.offsetWidth, Math.max(0, r.left - c.left + r.width / 2 - tip.offsetWidth / 2))}px`;
@@ -1205,10 +1231,8 @@ function render() {
   if (v === 'vue') {
     const h = new Date().getHours();
     $('#crumb').textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    $('#title').textContent = `${h < 18 ? 'Bonjour' : 'Bonsoir'}${first ? `, ${first}` : ''}`;
-    const parts = [c0.verifications && `${c0.verifications} vérification${c0.verifications > 1 ? 's' : ''}`, c0.signalements && `${c0.signalements} signalement${c0.signalements > 1 ? 's' : ''}`].filter(Boolean);
-    $('#sub').textContent = !loaded ? 'Chargement des données…' : parts.length ? `${parts.join(' et ')} à traiter aujourd’hui.` : 'Tout est à jour aujourd’hui.';
-    $('#sub').hidden = false;
+    $('#title').innerHTML = `${h < 18 ? 'Bonjour' : 'Bonsoir'}${first ? `,<strong>${esc(first)}</strong>` : ''}`;
+    $('#sub').textContent = 'Chargement des données…'; $('#sub').hidden = loaded || !!loadError;
   } else {
     $('#crumb').textContent = 'Centre de contrôle';
     $('#title').textContent = TITLES[v];
