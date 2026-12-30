@@ -511,6 +511,10 @@ function chartHover() {
   });
 }
 
+// Chiffres clés en tête de section : une carte teintée, les autres blanches
+const kpiCard = (label, value, note = '', { id = '', tone = '' } = {}) => `<div class="kpi${tone ? ` kpi--${tone}` : ''}"><span class="kpi__label">${label}</span><span class="kpi__value"${id && ` id="${id}"`}>${value}</span><span class="kpi__delta">${note}</span></div>`;
+const plur = (n, one, many = `${one}s`) => `${fmt(n)} ${n > 1 ? many : one}`;
+
 /* ---- Annonces ---- */
 let annFilter = 'dispo', annQuery = '';
 VIEWS.annonces = () => {
@@ -520,16 +524,23 @@ VIEWS.annonces = () => {
   const q = annQuery.toLowerCase();
   const rows = DB.listings.filter(l => inTab(l, annFilter) && (!q || (l.title + l.lieu + user(l.owner).name).toLowerCase().includes(q)))
     .sort((a, b) => annFilter === 'reserve' ? avail(a).until - avail(b).until : b.created - a.created);
+  const on = onlineListings(), rents = on.filter(l => l.kind !== 'recherche' && l.total), soon = on.filter(expiresSoon).length;
   return `
+  <div class="kpis">
+    ${kpiCard('Vues des annonces', fmt(DB.listings.reduce((a, l) => a + l.views, 0)), '90 derniers jours', { tone: 'brume' })}
+    ${kpiCard('Contacts débloqués', fmt(DB.listings.reduce((a, l) => a + l.unlocks, 0)), 'depuis le lancement')}
+    ${kpiCard('Loyer moyen', `${fmt(rents.length ? rents.reduce((a, l) => a + l.total, 0) / rents.length : 0)} <small>F</small>`, plur(rents.length, 'logement en ligne', 'logements en ligne'))}
+    ${kpiCard('Bientôt à échéance', fmt(soon), soon ? 'à renouveler par l’annonceur' : 'aucune pour l’instant', { tone: soon ? 'soleil' : '' })}
+  </div>
   <div class="toolbar">
     <div class="seg-tabs" role="tablist" aria-label="Statut">${F.map(([k, t]) => `<button role="tab" type="button" data-f="${k}" aria-selected="${k === annFilter}">${t}<em>${DB.listings.filter(l => inTab(l, k)).length}</em></button>`).join('')}</div>
     <label class="search"><i data-lucide="search"></i><span class="sr-only">Rechercher</span><input type="search" id="annQ" placeholder="Titre, lieu, annonceur…" value="${esc(annQuery)}"></label>
-    <button class="btn btn--ghost btn--sm" type="button" id="csvAnn"><i data-lucide="file"></i> Exporter (CSV)</button>
+    <button class="btn btn--dark btn--sm" type="button" id="csvAnn"><i data-lucide="download"></i> Exporter (CSV)</button>
   </div>
   <section class="card card--flush">
     ${rows.length ? `<table class="tbl tbl--rows"><thead><tr><th>Annonce</th><th>Annonceur</th><th class="num">Prix / mois</th><th>${annFilter === 'reserve' ? 'Fin de la réservation' : 'Publiée'}</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
       ${rows.map(l => `<tr data-open="${l.id}" tabindex="0">
-        <td><span class="cell-ann">${l.photos ? `<img src="${photo(l.photo)}" alt="" loading="lazy">` : '<span class="cell-ann__av"><i data-lucide="users"></i></span>'}<span><strong>${esc(l.title)}</strong><small>${KIND[l.kind] || ''} · ${esc(l.lieu)}${l.photos ? ` · ${l.photos} photos` : ''}</small></span></span></td>
+        <td><span class="cell-ann">${l.photos ? `<img src="${photo(l.photo)}" alt="" loading="lazy">` : `<span class="cell-ann__av cell-ann__av--${l.kind}"><i data-lucide="${{ recherche: 'users', coloc: 'bed-double' }[l.kind] || 'home'}"></i></span>`}<span><strong>${esc(l.title)}</strong><small>${KIND[l.kind] || ''} · ${esc(l.lieu)}${l.photos ? ` · ${l.photos} photos` : ''}</small></span></span></td>
         <td>${esc(user(l.owner).name)}<small class="block muted">${user(l.owner).role}</small></td>
         <td class="num">${fmt(l.kind === 'location' ? l.total : l.per)}<small class="block muted">${l.kind === 'location' ? 'loyer' : l.kind === 'recherche' ? 'budget / pers.' : `par pers. · total ${fmt(l.total)}`}</small></td>
         <td>${annFilter === 'reserve' ? `${dFr(avail(l).until, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hFr(avail(l).until)}${resaMeter(avail(l))}` : annFilter === 'expire' ? `${isExpired(l) ? 'Expirée le' : 'Expire le'} ${dFr(l.until, { day: 'numeric', month: 'short' })}<small class="block muted">${l.unlocks} contact${l.unlocks > 1 ? 's' : ''} débloqué${l.unlocks > 1 ? 's' : ''}</small>` : `${dFr(l.created)}<small class="block muted">${l.unlocks} contact${l.unlocks > 1 ? 's' : ''} débloqué${l.unlocks > 1 ? 's' : ''}</small>`}</td>
@@ -636,16 +647,26 @@ VIEWS.utilisateurs = () => {
   const q = usrQuery.toLowerCase();
   const rows = DB.users.filter(u => (usrFilter === 'all' || (usrFilter === 'pending' ? u.id_status === 'pending' : u.suspended)) && (!q || (u.name + u.tel).toLowerCase().includes(q))).sort((a, b) => b.since - a.since);
   const spent = id => DB.payments.filter(p => p.user === id && p.status === 'paid').reduce((a, p) => a + p.amount, 0);
+  const nw = DB.users.filter(u => u.since >= NOW - 7 * DAY).length, idOk = DB.users.filter(u => u.id_status === 'verified').length;
+  const owners = new Set(DB.listings.map(l => l.owner)), withAd = DB.users.filter(u => owners.has(u.id)).length, buyers = new Set(DB.payments.filter(p => p.status === 'paid').map(p => p.user)).size;
+  const part = n => `${DB.users.length ? Math.round(n / DB.users.length * 100) : 0} % des comptes`;
+  const tone = u => ({ 'Propriétaire': 'lime', 'Cherche des colocataires': 'peche' }[u.role] || 'brume');
   return `
+  <div class="kpis">
+    ${kpiCard('Nouveaux comptes', fmt(nw), '7 derniers jours', { tone: 'peche' })}
+    ${kpiCard('Ont publié une annonce', fmt(withAd), part(withAd))}
+    ${kpiCard('Ont déjà payé', fmt(buyers), part(buyers))}
+    ${kpiCard('Identité vérifiée', fmt(idOk), part(idOk))}
+  </div>
   <div class="toolbar">
     <div class="seg-tabs" role="tablist" aria-label="Filtre">${F.map(([k, t]) => `<button role="tab" type="button" data-uf="${k}" aria-selected="${k === usrFilter}">${t}<em>${k === 'all' ? DB.users.length : k === 'pending' ? DB.users.filter(u => u.id_status === 'pending').length : DB.users.filter(u => u.suspended).length}</em></button>`).join('')}</div>
     <label class="search"><i data-lucide="search"></i><span class="sr-only">Rechercher</span><input type="search" id="usrQ" placeholder="Nom ou numéro…" value="${esc(usrQuery)}"></label>
-    <button class="btn btn--ghost btn--sm" type="button" id="csvUsr"><i data-lucide="file"></i> Exporter (CSV)</button>
+    <button class="btn btn--dark btn--sm" type="button" id="csvUsr"><i data-lucide="download"></i> Exporter (CSV)</button>
   </div>
   <section class="card card--flush">
     ${rows.length ? `<table class="tbl tbl--rows"><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Inscrit</th><th class="num">Annonces</th><th class="num">Dépensé (FCFA)</th><th>Identité</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
     ${rows.map(u => `<tr data-user="${u.id}" tabindex="0" class="${u.suspended ? 'is-off' : ''}">
-      <td><span class="cell-user"><span class="av">${u.name.split(' ').map(x => x[0]).slice(0, 2).join('')}</span><span><strong>${esc(u.name)}</strong><small>${tel(u.tel)}</small></span></span></td>
+      <td><span class="cell-user"><span class="av av--${tone(u)}">${u.name.split(' ').map(x => x[0]).slice(0, 2).join('')}</span><span><strong>${esc(u.name)}</strong><small>${tel(u.tel)}</small></span></span></td>
       <td>${u.role}</td><td>${dFr(u.since)}</td>
       <td class="num">${DB.listings.filter(l => l.owner === u.id).length}</td>
       <td class="num">${fmt(spent(u.id))}</td>
@@ -746,15 +767,23 @@ VIEWS.paiements = () => {
   const F = [['all', 'Tous'], ['own', 'Propriétaires'], ['sk', 'Colocataires'], ['contact', 'Contacts'], ['refunded', 'Remboursés']];
   const audOf = k => (PRODUCTS.find(x => x[0] === k) || [])[3];
   const rows = DB.payments.filter(p => payFilter === 'all' || (payFilter === 'refunded' ? p.status === 'refunded' : audOf(p.product) === payFilter));
-  const sum = rows.filter(p => p.status === 'paid').reduce((a, p) => a + p.amount, 0);
+  const paid = rows.filter(p => p.status === 'paid'), sum = paid.reduce((a, p) => a + p.amount, 0);
+  const wait = rows.filter(p => p.status === 'pending'), back = rows.filter(p => p.status === 'refunded');
+  const tot = l => fmt(l.reduce((a, p) => a + p.amount, 0));
   return `
   <div class="toolbar">
     <div class="seg-tabs" role="tablist" aria-label="Type">${F.map(([k, t]) => `<button role="tab" type="button" data-pf="${k}" aria-selected="${k === payFilter}">${t}</button>`).join('')}</div>
-    <p class="toolbar__sum"><strong>${fmt(sum)} FCFA</strong> encaissés · ${rows.length} opérations</p>
-    <button class="btn btn--ghost btn--sm" type="button" id="csvPay"><i data-lucide="file"></i> Exporter (CSV)</button>
+    <button class="btn btn--dark btn--sm" type="button" id="csvPay"><i data-lucide="download"></i> Exporter (CSV)</button>
+  </div>
+  <div class="kpis">
+    ${kpiCard('Encaissé', `${fmt(sum)} <small>F</small>`, plur(paid.length, 'paiement'), { tone: 'lime' })}
+    ${kpiCard('Panier moyen', `${fmt(paid.length ? sum / paid.length : 0)} <small>F</small>`, 'par paiement')}
+    ${kpiCard('En attente', `${tot(wait)} <small>F</small>`, wait.length ? `${plur(wait.length, 'paiement')} à confirmer` : 'rien à confirmer', { tone: wait.length ? 'soleil' : '' })}
+    ${kpiCard('Remboursé', `${tot(back)} <small>F</small>`, plur(back.length, 'remboursement'))}
   </div>
   <section class="card card--flush">
-    <table class="tbl tbl--rows"><thead><tr><th>Date</th><th>Référence</th><th>Client</th><th>Service</th><th class="num">Montant (FCFA)</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+    ${rows.length ? '' : '<p class="empty-line"><i data-lucide="wallet"></i> Aucun paiement ici pour l’instant.</p>'}
+    <table class="tbl tbl--rows"${rows.length ? '' : ' hidden'}><thead><tr><th>Date</th><th>Référence</th><th>Client</th><th>Service</th><th class="num">Montant (FCFA)</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
     ${rows.slice(0, 80).map(p => `<tr>
       <td>${dFr(p.at)}<small class="block muted">${hFr(p.at)}</small></td>
       <td class="mono">${p.id}</td>
@@ -823,7 +852,7 @@ VIEWS.signalements = () => {
   </div>
   ${rows.length ? `<div class="reports">${rows.map(r => { const l = listing(r.listing); const by = user(r.by); const pay = DB.payments.find(p => p.user === r.by && p.listing === r.listing && p.status === 'paid') || DB.payments.find(p => p.listing === r.listing && p.status === 'paid'); return `
     <article class="card report">
-      <header class="report__head">${badge(r.status, isFee(r) ? 'Frais de visite demandés' : r.reason)}<span class="muted">${isFee(r) && r.status === 'open' ? '<strong class="report__prio">Prioritaire</strong> · ' : ''}${ago(r.at)}</span></header>
+      <header class="report__head">${icoBox('flag', r.status === 'open' ? 'corail' : '')}${badge(r.status, isFee(r) ? 'Frais de visite demandés' : r.reason)}<span class="muted">${isFee(r) && r.status === 'open' ? '<strong class="report__prio">Prioritaire</strong> · ' : ''}${ago(r.at)}</span></header>
       ${isFee(r) && r.status === 'open' ? '<p class="report__rule"><i data-lucide="gavel"></i> Règle : si les frais de visite sont confirmés (message, capture, témoignage), masquez l’annonce, remboursez le contact et suspendez l’annonceur. Un intermédiaire sans mandat écrit est suspendu dans tous les cas.</p>' : ''}
       ${r.text ? `<blockquote>« ${esc(r.text)} »</blockquote>` : '<p class="muted">Aucune précision donnée.</p>'}
       <dl class="pn-dl pn-dl--tight">
@@ -862,10 +891,10 @@ VIEWS.avis = () => {
   <div class="toolbar">
     <div class="seg-tabs" role="tablist" aria-label="Filtre">${[['published', 'Publiés'], ['low', 'Notes basses'], ['hidden', 'Masqués']].map(([k, t]) => `<button role="tab" type="button" data-af="${k}" aria-selected="${k === avFilter}">${t}<em>${k === 'low' ? all.filter(r => r.status === 'published' && r.rating <= 2).length : all.filter(r => r.status === k).length}</em></button>`).join('')}</div>
   </div>
-  <p class="muted av-rule"><i data-lucide="info"></i> Seul le locataire d’une location conclue sur Cohabitt peut laisser un avis, une fois par location. Masquez un avis seulement s’il est injurieux, hors sujet ou s’il contient des données personnelles : une note basse mais argumentée doit rester visible.</p>
+  <p class="rule rule--brume"><i data-lucide="info"></i><span>Seul le locataire d’une location conclue sur Cohabitt peut laisser un avis, une fois par location. Masquez un avis seulement s’il est injurieux, hors sujet ou s’il contient des données personnelles : une note basse mais argumentée doit rester visible.</span></p>
   ${rows.length ? `<div class="reports">${rows.map(r => `
     <article class="card report">
-      <header class="report__head"><span class="av-stars av-stars--${r.rating}" aria-label="${r.rating} sur 5">${starTxt(r.rating)}</span><span class="muted">${ago(r.at)}</span></header>
+      <header class="report__head">${icoBox('star', r.rating <= 2 ? 'corail' : 'soleil')}<span class="av-stars av-stars--${r.rating}" aria-label="${r.rating} sur 5">${starTxt(r.rating)}</span><span class="muted">${ago(r.at)}</span></header>
       ${r.text ? `<blockquote>« ${esc(r.text)} »</blockquote>` : '<p class="muted">Sans commentaire.</p>'}
       <dl class="pn-dl pn-dl--tight">
         <dt>Annonceur</dt><dd>${esc(r.owner_name || 'Inconnu')} · ${tel(r.owner)}</dd>
@@ -897,7 +926,7 @@ VIEWS.verifications = () => {
   <div class="toolbar">
     <div class="seg-tabs" role="tablist" aria-label="Statut">${[['pending', 'À vérifier'], ['done', 'Traitées (30 j)']].map(([k, t]) => `<button role="tab" type="button" data-vf="${k}" aria-selected="${k === verFilter}">${t}<em>${DB.verifs.filter(v => k === 'pending' ? v.status === 'pending' : v.status !== 'pending').length}</em></button>`).join('')}</div>
   </div>
-  <section class="card"><p class="muted">Règles : l’identité est exigée avant toute réservation ; le droit d’accueillir (parcours A) ou le titre / mandat et le logement (parcours B) avant toute location conclue. Comparez la pièce et le selfie ; vérifiez que le nom du justificatif correspond.</p></section>
+  <p class="rule rule--brume"><i data-lucide="info"></i><span>L’identité est exigée avant toute réservation ; le droit d’accueillir (parcours A) ou le titre / mandat et le logement (parcours B) avant toute location conclue. Comparez la pièce et le selfie ; vérifiez que le nom du justificatif correspond.</span></p>
   <section class="card card--flush">
     ${rows.length ? `<table class="tbl tbl--rows tbl--stack"><thead><tr><th>Vérification</th><th>Personne</th><th>Annonce</th><th>Envoyée</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
     ${rows.map(v => `<tr>
@@ -950,23 +979,31 @@ VIEWS.stats = () => {
   const rows = Object.values(zones).sort((a, b) => (b.offer + b.seek) - (a.offer + a.seek));
   const avg = a => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0);
   const top = DB.listings.filter(l => l.status === 'published').sort((a, b) => b.unlocks - a.unlocks).slice(0, 5);
-  const maxU = Math.max(1, ...rows.map(r => r.unlocks));
+  const maxU = Math.max(1, ...rows.map(r => r.unlocks)), total = k => rows.reduce((a, r) => a + r[k], 0), maxT = Math.max(1, ...top.map(l => l.unlocks));
+  const sales = PRODUCTS.map(([k, , name, aud]) => { const ps = DB.payments.filter(p => p.product === k && p.status === 'paid' && p.at >= NOW - 30 * DAY); return { aud, name, n: ps.length, v: ps.reduce((a, p) => a + p.amount, 0) }; }).sort((a, b) => b.v - a.v);
+  const maxS = Math.max(1, ...sales.map(x => x.v)), per = rows.flatMap(r => r.per);
   return `
+  <div class="kpis">
+    ${kpiCard('Logements en ligne', fmt(total('offer')), `dans ${plur(rows.filter(r => r.offer).length, 'commune')}`, { tone: 'lime' })}
+    ${kpiCard('Cherchent des colocataires', fmt(total('seek')), 'annonces en ligne')}
+    ${kpiCard('Loyer moyen par personne', `${fmt(avg(per))} <small>F</small>`, 'toutes communes')}
+    ${kpiCard('Contacts débloqués', fmt(total('unlocks')), rows.length && total('unlocks') ? `surtout à ${esc(rows.slice().sort((a, b) => b.unlocks - a.unlocks)[0].name)}` : 'aucun pour l’instant')}
+  </div>
   <div class="cc-grid">
     <section class="card card--wide">
-      <header class="card__head"><h2>Marché par commune</h2><p class="muted">Annonces en ligne · demande mesurée par les contacts débloqués</p></header>
+      <header class="card__head"><h2>${icoBox('map-pin', 'lime')} Marché par commune</h2><p class="muted">Annonces en ligne · demande mesurée par les contacts débloqués</p></header>
       ${rows.length ? `<table class="tbl"><thead><tr><th>Commune / ville</th><th class="num">Logements</th><th class="num">Cherchent des colocataires</th><th class="num">Loyer moyen / pers.</th><th>Contacts débloqués</th><th class="num">Réservées</th><th class="num">Louées</th></tr></thead><tbody>
         ${rows.map(r => `<tr><td><strong>${esc(r.name)}</strong></td><td class="num">${r.offer}</td><td class="num">${r.seek}</td><td class="num">${r.per.length ? `${fmt(avg(r.per))} F` : '–'}</td>
           <td><span class="stat-bar"><span style="width:${Math.round(r.unlocks / maxU * 100)}%"></span></span> ${r.unlocks}</td><td class="num">${r.resa}</td><td class="num">${r.rented}</td></tr>`).join('')}
       </tbody></table>` : '<p class="empty-line muted">Pas encore d’annonce en ligne.</p>'}
     </section>
     <section class="card">
-      <header class="card__head"><h2>Annonces les plus demandées</h2><p class="muted">Par contacts débloqués</p></header>
-      ${top.some(l => l.unlocks) ? `<ul class="mini">${top.filter(l => l.unlocks).map(l => `<li><a href="#annonces/${l.id}">${esc(l.title)}</a><span class="num">${l.unlocks}</span></li>`).join('')}</ul>` : '<p class="empty-line muted">Aucun contact débloqué pour l’instant.</p>'}
+      <header class="card__head"><h2>${icoBox('users', 'peche')} Annonces les plus demandées</h2><p class="muted">Par contacts débloqués</p></header>
+      ${top.some(l => l.unlocks) ? `<ul class="mini vbars">${top.filter(l => l.unlocks).map(l => `<li><span class="vbars__name"><a href="#annonces/${l.id}">${esc(l.title)}</a></span><span class="stat-bar stat-bar--peche" aria-hidden="true"><span style="width:${Math.round(l.unlocks / maxT * 100)}%"></span></span><span class="num">${l.unlocks}</span></li>`).join('')}</ul>` : '<p class="empty-line muted">Aucun contact débloqué pour l’instant.</p>'}
     </section>
     <section class="card">
-      <header class="card__head"><h2>Ventes par offre</h2><p class="muted">30 derniers jours</p></header>
-      <ul class="mini">${PRODUCTS.map(([k, , name, aud]) => { const ps = DB.payments.filter(p => p.product === k && p.status === 'paid' && p.at >= NOW - 30 * DAY); return `<li><span>${AUD[aud]} · ${name}<small class="block muted">${ps.length} vente${ps.length > 1 ? 's' : ''}</small></span><span class="num">${fmt(ps.reduce((a, p) => a + p.amount, 0))} F</span></li>`; }).join('')}</ul>
+      <header class="card__head"><h2>${icoBox('tags', 'lime')} Ventes par offre</h2><p class="muted">30 derniers jours</p></header>
+      <ul class="mini vbars vbars--f">${sales.map(x => `<li><span class="vbars__name">${x.name}<small class="block muted">${AUD[x.aud]} · ${plur(x.n, 'vente')}</small></span><span class="stat-bar" aria-hidden="true"><span style="width:${Math.round(x.v / maxS * 100)}%"></span></span><span class="num">${fmt(x.v)} F</span></li>`).join('')}</ul>
     </section>
   </div>`;
 };
@@ -992,7 +1029,6 @@ VIEWS.visiteurs = () => {
   const V = DB.visits;
   if (!V) return '<section class="card"><p class="empty-line"><i data-lucide="circle-alert"></i> Les visites n’ont pas pu être chargées. Appuyez sur « Actualiser ».</p></section>';
   const x = V[visPeriod], pl = V_P.find(p => p[0] === visPeriod);
-  const kpi = (label, value, note, id = '') => `<div class="kpi"><span class="kpi__label">${label}</span><span class="kpi__value"${id && ` id="${id}"`}>${value}</span><span class="kpi__delta">${note}</span></div>`;
   const bars = (rows, name, empty) => { const m = Math.max(1, ...rows.map(r => r.n)); return rows.length ? `<ul class="mini vbars">${rows.map(r => `<li><span class="vbars__name">${name(r)}</span><span class="stat-bar" aria-hidden="true"><span style="width:${Math.round(r.n / m * 100)}%"></span></span><span class="num">${fmt(r.n)}</span></li>`).join('')}</ul>` : `<p class="empty-line muted">${empty}</p>`; };
   const byDay = Object.fromEntries(V.days.map(d => [d.d, d.n]));
   const D = last30(a => { const d = new Date(a); return { total: byDay[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`] || 0 }; });
@@ -1000,35 +1036,35 @@ VIEWS.visiteurs = () => {
   return `
   <div class="toolbar">
     <div class="seg-tabs" role="tablist" aria-label="Période">${V_P.map(([k, t]) => `<button role="tab" type="button" data-vp="${k}" aria-selected="${k === visPeriod}">${t}</button>`).join('')}</div>
-    <button class="btn btn--ghost btn--sm" type="button" id="csvVis"><i data-lucide="file"></i> Exporter (CSV)</button>
+    <button class="btn btn--dark btn--sm" type="button" id="csvVis"><i data-lucide="download"></i> Exporter (CSV)</button>
   </div>
   <div class="kpis">
-    ${kpi('<i class="live-dot"></i> En ce moment', fmt(V.live), 'sur le site', 'visLive')}
-    ${kpi('Visiteurs', fmt(x.visitors), x.prev ? `${pl[2]} : ${fmt(x.prev)}` : V.since ? `Mesure depuis le ${dFr(ms(V.since), { day: 'numeric', month: 'long' })}` : 'Mesure tout juste lancée')}
-    ${kpi('Pages vues', fmt(x.views), `${(x.visits ? x.views / x.visits : 0).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} par visite`)}
-    ${kpi('Durée moyenne', secTxt(x.secs), `${fmt(x.visits)} visite${x.visits > 1 ? 's' : ''}`)}
+    ${kpiCard('<i class="live-dot"></i> En ce moment', fmt(V.live), 'sur le site', { id: 'visLive', tone: 'brume' })}
+    ${kpiCard('Visiteurs', fmt(x.visitors), x.prev ? `${pl[2]} : ${fmt(x.prev)}` : V.since ? `Mesure depuis le ${dFr(ms(V.since), { day: 'numeric', month: 'long' })}` : 'Mesure tout juste lancée')}
+    ${kpiCard('Pages vues', fmt(x.views), `${(x.visits ? x.views / x.visits : 0).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} par visite`)}
+    ${kpiCard('Durée moyenne', secTxt(x.secs), `${fmt(x.visits)} visite${x.visits > 1 ? 's' : ''}`)}
   </div>
   <div class="cc-grid">
     <section class="card">
-      <header class="card__head"><h2>Visiteurs par jour</h2><p class="muted">30 derniers jours</p></header>
+      <header class="card__head"><h2>${icoBox('trending-up', 'lime')} Visiteurs par jour</h2><p class="muted">30 derniers jours</p></header>
       ${curve('cvVis', D, { label: 'Visiteurs par jour, 30 derniers jours', unit: 'visiteur(s)', ticks: T30, W: innerWidth < 600 ? 320 : 560 })}
       <details class="rev__data"><summary>Voir en tableau</summary><table class="tbl tbl--compact"><thead><tr><th>Jour</th><th class="num">Visiteurs</th></tr></thead><tbody>${D.slice().reverse().map(d => `<tr><td>${esc(d.label)}</td><td class="num">${d.total}</td></tr>`).join('')}</tbody></table></details>
     </section>
     <section class="card">
-      <header class="card__head"><h2>D’où ils viennent</h2><p class="muted">Nombre de visites</p></header>
+      <header class="card__head"><h2>${icoBox('external-link', 'brume')} D’où ils viennent</h2><p class="muted">Nombre de visites</p></header>
       ${bars(x.sources, r => esc(V_SRC[r.k] || r.k), none)}
       <p class="muted vnote">« Accès direct » : adresse tapée, favori, ou lien ouvert depuis une application comme WhatsApp, qui n’indique pas toujours la provenance.</p>
     </section>
     <section class="card">
-      <header class="card__head"><h2>Annonces les plus vues</h2><p class="muted">Nombre de visites</p></header>
+      <header class="card__head"><h2>${icoBox('home', 'peche')} Annonces les plus vues</h2><p class="muted">Nombre de visites</p></header>
       ${bars(x.listings, r => (listing(r.k) ? `<a href="#annonces/${esc(r.k)}">${esc(pageName('', r.k))}</a>` : esc(pageName('', r.k))), 'Aucune annonce ouverte sur cette période.')}
     </section>
     <section class="card">
-      <header class="card__head"><h2>Appareils</h2><p class="muted">Nombre de visites</p></header>
+      <header class="card__head"><h2>${icoBox('smartphone', 'soleil')} Appareils</h2><p class="muted">Nombre de visites</p></header>
       ${bars(x.devices, r => V_DEV[r.k] || esc(r.k), none)}
     </section>
     <section class="card card--wide">
-      <header class="card__head"><h2>Pages les plus vues</h2><p class="muted">Hors annonces</p></header>
+      <header class="card__head"><h2>${icoBox('file', 'brume')} Pages les plus vues</h2><p class="muted">Hors annonces</p></header>
       ${bars(x.pages, r => esc(pageName(r.k)), none)}
     </section>
   </div>
@@ -1062,13 +1098,13 @@ VIEWS.reglages = () => {
   return `
   <form class="cc-grid cc-grid--settings" id="settings">
     <section class="card">
-      <header class="card__head"><h2>Tarifs</h2><p class="muted">Appliqués par le serveur aux nouveaux paiements${s.updatedBy ? ` · modifiés par ${esc(s.updatedBy)} le ${dFr(s.updatedAt, { day: 'numeric', month: 'long' })}` : ''}</p></header>
+      <header class="card__head"><h2>${icoBox('wallet', 'lime')} Tarifs</h2><p class="muted">Appliqués par le serveur aux nouveaux paiements${s.updatedBy ? ` · modifiés par ${esc(s.updatedBy)} le ${dFr(s.updatedAt, { day: 'numeric', month: 'long' })}` : ''}</p></header>
       <div class="form-grid">
         ${PRODUCTS.map(([k, , name, aud]) => money(k, name, AUD[aud])).join('')}
       </div>
     </section>
     <section class="card">
-      <header class="card__head"><h2>Service client</h2><p class="muted">Affiché sur le site</p></header>
+      <header class="card__head"><h2>${icoBox('message-circle', 'peche')} Service client</h2><p class="muted">Affiché sur le site</p></header>
       <div class="form-grid form-grid--1">
         <label class="field"><span>Numéro WhatsApp officiel</span><div class="phone"><span class="phone__prefix">+225</span><input name="whatsapp" type="tel" inputmode="numeric" placeholder="07 00 00 00 00" value="${esc(s.whatsapp)}"></div></label>
         <label class="field"><span>E-mail du support</span><input name="email" type="email" value="${esc(s.email)}"></label>
@@ -1076,16 +1112,16 @@ VIEWS.reglages = () => {
       </div>
     </section>
     <section class="card">
-      <header class="card__head"><h2>Équipe</h2><p class="muted">${DB.admins.length} administrateur${DB.admins.length > 1 ? 's' : ''}</p></header>
+      <header class="card__head"><h2>${icoBox('users', 'peche')} Équipe</h2><p class="muted">${DB.admins.length} administrateur${DB.admins.length > 1 ? 's' : ''}</p></header>
       <p class="muted">Ajoutez ou retirez des administrateurs dans la section Équipe.</p>
       <a class="btn btn--ghost btn--sm" href="#equipe"><i data-lucide="users"></i> Gérer l’équipe</a>
     </section>
     <section class="card">
-      <header class="card__head"><h2>État des services</h2><p class="muted">Ce qui est branché en production</p></header>
+      <header class="card__head"><h2>${icoBox('shield-check', 'brume')} État des services</h2><p class="muted">Ce qui est branché en production</p></header>
       <ul class="mini services" id="services"><li><span>Vérification…</span></li></ul>
     </section>
     <section class="card">
-      <header class="card__head"><h2>Base de données</h2><p class="muted">Supabase · projet cohabitt</p></header>
+      <header class="card__head"><h2>${icoBox('history', 'soleil')} Base de données</h2><p class="muted">Supabase · projet cohabitt</p></header>
       <p class="muted">Annonces, utilisateurs, paiements, signalements, réglages et journal viennent de la base. Les paiements sont encaissés par SasPay et crédités après vérification.</p>
       <button class="btn btn--ghost btn--sm" type="button" id="resetDemo"><i data-lucide="rotate-ccw"></i> Recharger les données</button>
     </section>
@@ -1165,14 +1201,14 @@ const TEAM_ERR = { bad_email: 'Adresse e-mail invalide.', bad_name: 'Indiquez le
 VIEWS.equipe = () => `
   <div class="cc-grid cc-grid--team">
     <section class="card">
-      <header class="card__head"><h2>Administrateurs</h2><p class="muted">${DB.admins.length} personne${DB.admins.length > 1 ? 's' : ''} avec accès au centre de contrôle</p></header>
+      <header class="card__head"><h2>${icoBox('users', 'peche')} Administrateurs</h2><p class="muted">${DB.admins.length} personne${DB.admins.length > 1 ? 's' : ''} avec accès au centre de contrôle</p></header>
       <ul class="team">${DB.admins.map(a => `<li>${avatar(a, 'team__av')}
         <span class="team__main"><strong>${esc(a.name)}${a.email === DB.me ? ' <em class="chip2 chip2--mute">vous</em>' : ''}</strong><small>${esc(a.email)} · depuis le ${dFr(a.since, { day: 'numeric', month: 'long', year: 'numeric' })}</small></span>
         ${a.email === DB.me ? `<span class="team__acts"><label class="btn btn--ghost btn--xs"><i data-lucide="camera"></i> ${a.photo ? 'Changer la photo' : 'Ajouter une photo'}<input type="file" accept="image/jpeg,image/png,image/webp" data-photo hidden></label>${a.photo ? '<button class="btn btn--ghost btn--xs" type="button" data-photo-rm>Retirer</button>' : ''}</span>`
           : DB.admins.length < 2 ? '' : `<button class="btn btn--ghost btn--xs" type="button" data-rm-admin="${esc(a.email)}"><i data-lucide="user-round-minus"></i> Retirer</button>`}</li>`).join('')}</ul>
     </section>
     <section class="card">
-      <header class="card__head"><h2>Ajouter un administrateur</h2><p class="muted">Crée son accès de connexion en une fois</p></header>
+      <header class="card__head"><h2>${icoBox('user-round-plus', 'lime')} Ajouter un administrateur</h2><p class="muted">Crée son accès de connexion en une fois</p></header>
       <form class="form-grid form-grid--1" id="teamForm" novalidate>
         <label class="field"><span>Nom affiché</span><input name="name" maxlength="40" placeholder="Prénom Nom" autocomplete="off"></label>
         <label class="field"><span>Adresse e-mail</span><input name="email" type="email" placeholder="prenom@cohabitt.com" autocomplete="off"></label>
@@ -1211,7 +1247,7 @@ VIEWS.equipe.after = () => {
 /* ---- Journal d'activité : toutes les actions de l'équipe ---- */
 VIEWS.journal = () => `
   <div class="toolbar"><p class="toolbar__sum"><strong>${DB.log.length}</strong> action${DB.log.length > 1 ? 's' : ''} récente${DB.log.length > 1 ? 's' : ''} de l’équipe</p>
-    <button class="btn btn--ghost btn--sm" type="button" id="csvLog"><i data-lucide="file"></i> Exporter (CSV)</button></div>
+    <button class="btn btn--dark btn--sm" type="button" id="csvLog"><i data-lucide="download"></i> Exporter (CSV)</button></div>
   <section class="card card--flush">
     ${DB.log.length ? `<table class="tbl tbl--rows"><thead><tr><th>Date</th><th>Action</th><th>Administrateur</th></tr></thead><tbody>
       ${DB.log.map(l => `<tr><td>${dFr(l.at)}<small class="block muted">${hFr(l.at)}</small></td><td>${esc(l.text)}</td><td class="muted">${esc(l.email || '')}</td></tr>`).join('')}
