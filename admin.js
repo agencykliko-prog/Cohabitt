@@ -77,6 +77,8 @@ async function load() {
     DB.unlocks = (d.unlocks || []).map(u => ({ at: ms(u.at), listing: u.listing }));
     DB.scores = await adminRpc('trust_scores').catch(() => ({})) || {};
     DB.reviews = (await adminRpc('admin_reviews').catch(() => []) || []).map(r => ({ ...r, at: ms(r.at) }));
+    DB.visits = await adminRpc('admin_visits').catch(() => null);
+    if (DB.visits) DB.listings.forEach(l => { l.views = DB.visits.byListing[l.id] || 0; });
     DB.wallets = d.wallets || {};
     DB.admins = (d.admins || []).map(a => ({ email: a.email, name: a.name, role: a.role, since: ms(a.created_at), photo: a.photo || '' }));
     DB.me = d.me || '';
@@ -196,7 +198,7 @@ function counts() {
    VUES
    ========================================================== */
 const VIEWS = {};
-const TITLES = { equipe: 'Équipe', journal: 'Journal d’activité', avis: 'Avis des locataires', verifications: 'Vérifications', vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', stats: 'Statistiques', reglages: 'Réglages' };
+const TITLES = { visiteurs: 'Visiteurs', equipe: 'Équipe', journal: 'Journal d’activité', avis: 'Avis des locataires', verifications: 'Vérifications', vue: 'Vue d’ensemble', annonces: 'Annonces', utilisateurs: 'Utilisateurs', paiements: 'Paiements', signalements: 'Signalements', stats: 'Statistiques', reglages: 'Réglages' };
 
 /* ---- Chaîne WhatsApp : diffusion des nouvelles annonces en 1 clic (fonction channel-broadcast) ---- */
 const toChannel = () => DB.listings.filter(l => l.status === 'published' && !l.demo && !l.channelAt && !isExpired(l)).sort((a, b) => a.created - b.created);
@@ -463,6 +465,9 @@ VIEWS.vue.after = () => {
   $('#chSend')?.addEventListener('click', e => channelSend(e.currentTarget));
   $$('[data-cm]').forEach(b => b.addEventListener('click', () => { chartMode = b.dataset.cm; render(); }));
   $$('.rev__tabs').forEach(t => { const a = $('[aria-selected="true"]', t); if (a && t.scrollWidth > t.clientWidth) t.scrollLeft = a.offsetLeft - t.offsetLeft - (t.clientWidth - a.offsetWidth) / 2; });
+  chartHover();
+};
+function chartHover() {
   $$('[data-chart]').forEach(box => {
     const { D, unit, count } = CURVES[box.dataset.chart], tip = $('.ch-tip', box), cols = $$('.ch-col', box);
     cols.forEach((g, i) => {
@@ -478,7 +483,7 @@ VIEWS.vue.after = () => {
     });
     box.addEventListener('mouseleave', () => { tip.hidden = true; cols.forEach(x => x.classList.remove('is-hover')); });
   });
-};
+}
 
 /* ---- Annonces ---- */
 let annFilter = 'dispo', annQuery = '';
@@ -534,7 +539,7 @@ function openListing(id) {
         : `<dt>${l.kind === 'location' ? 'Loyer mensuel' : 'Loyer total'}</dt><dd>${fmt(l.total)} FCFA</dd>${l.colocs > 1 ? `<dt>Par personne</dt><dd>${fmt(l.per)} FCFA · ${l.colocs} colocataires</dd>` : ''}`}
       <dt>Annonceur</dt><dd>${esc(o.name)} · ${o.role}<small class="block muted">${tel(o.tel)} · identité ${STATUS[o.id_status][0].toLowerCase()}</small></dd>
       <dt>Publication</dt><dd>${l.paidWith === 'Cadeau de Noël' ? 'Annonce offerte' : 'Automatique après paiement'} · ${esc(l.paidWith || 'Une annonce')}<small class="block muted">${dFr(l.created, { day: 'numeric', month: 'long' })} à ${hFr(l.created)}</small></dd>
-      ${l.status === 'published' ? `<dt>Audience</dt><dd>${l.views} vues · ${l.unlocks} contacts débloqués</dd>` : ''}
+      ${l.status === 'published' ? `<dt>Audience</dt><dd>${l.views} vue${l.views > 1 ? 's' : ''} (90 jours) · ${l.unlocks} contacts débloqués</dd>` : ''}
       ${l.reason ? `<dt>Motif</dt><dd>${esc(l.reason)}</dd>` : ''}
       ${!l.demo && (DB.scores || {})[l.id] ? (() => { const sc = DB.scores[l.id]; return `<dt>Score de confiance</dt><dd>${sc.score} / 100<small class="block muted">${sc.declared === 'mandataire' ? 'Agence / mandataire · ' : sc.declared === 'proprietaire' ? 'Propriétaire · ' : ''}${sc.published} annonce${sc.published > 1 ? 's' : ''} publiée${sc.published > 1 ? 's' : ''} · ${sc.rented} location${sc.rented > 1 ? 's' : ''} conclue${sc.rented > 1 ? 's' : ''}${sc.cancel_rate != null ? ` · ${sc.cancel_rate} % d’annulation` : ''}${sc.reviews ? ` · ${String(sc.rating).replace('.', ',')}/5 (${sc.reviews} avis)` : ''}${sc.reply_hours != null ? ` · répond en ${Math.round(sc.reply_hours)} h` : ''}${sc.removed ? ` · ${sc.removed} annonce${sc.removed > 1 ? 's' : ''} retirée${sc.removed > 1 ? 's' : ''}` : ''}</small></dd>`; })() : ''}
       ${!l.demo ? `<dt>Niveau de confiance</dt><dd>${l.trust.level || 0} / 3<small class="block muted">Identité ${l.trust.identity ? 'vérifiée' : 'non vérifiée'} · ${l.kind === 'coloc' ? 'droit d’accueillir' : 'titre ou mandat'} ${l.trust.right === 'verified' ? 'vérifié' : l.trust.right === 'pending' ? 'en cours' : 'non fourni'} · logement ${l.housing ? 'vérifié' : 'non vérifié'}</small></dd>` : ''}
@@ -939,6 +944,90 @@ VIEWS.stats = () => {
     </section>
   </div>`;
 };
+
+/* ---- Visiteurs : fréquentation anonyme (assets/visites.js → visit_hit, lecture admin_visits) ---- */
+const V_SRC = { direct: 'Accès direct', google: 'Google', bing: 'Bing', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', whatsapp: 'WhatsApp', ia: 'Assistants IA (ChatGPT…)', application: 'Application installée' };
+const V_DEV = { telephone: 'Téléphone', tablette: 'Tablette', ordinateur: 'Ordinateur' };
+const V_PAGE = { '/': 'Accueil', '/guide': 'Comment ça marche', '/a-propos': 'À propos', '/contact': 'Contact', '/conditions': 'Conditions', '/confidentialite': 'Confidentialité', '/mentions-legales': 'Mentions légales', '/conseils': 'Conseils', '/colocation': 'Colocation par ville' };
+const slugFr = s => { const t = s.replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+function pageName(p, l) {
+  if (l) { const x = listing(l); return x ? x.title : 'Annonce retirée ou d’exemple'; }
+  if (V_PAGE[p]) return V_PAGE[p];
+  const [, a, b, c, d] = p.split('/');
+  if (a === 'conseils') return `Conseil : ${slugFr(b)}`;
+  if (a === 'colocation') return `Colocation à ${slugFr(c || b)}`;
+  if (a === 'location') return `Location ${b}${c ? ` à ${slugFr(d || c)}` : ''}`;
+  return p;
+}
+const secTxt = s => (s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`);
+const V_P = [['d1', 'Aujourd’hui', 'Hier'], ['d7', '7 jours', '7 jours précédents'], ['d30', '30 jours', '30 jours précédents']];
+let visPeriod = 'd7';
+VIEWS.visiteurs = () => {
+  const V = DB.visits;
+  if (!V) return '<section class="card"><p class="empty-line"><i data-lucide="circle-alert"></i> Les visites n’ont pas pu être chargées. Appuyez sur « Actualiser ».</p></section>';
+  const x = V[visPeriod], pl = V_P.find(p => p[0] === visPeriod);
+  const kpi = (label, value, note, id = '') => `<div class="kpi"><span class="kpi__label">${label}</span><span class="kpi__value"${id && ` id="${id}"`}>${value}</span><span class="kpi__delta">${note}</span></div>`;
+  const bars = (rows, name, empty) => { const m = Math.max(1, ...rows.map(r => r.n)); return rows.length ? `<ul class="mini vbars">${rows.map(r => `<li><span class="vbars__name">${name(r)}</span><span class="stat-bar" aria-hidden="true"><span style="width:${Math.round(r.n / m * 100)}%"></span></span><span class="num">${fmt(r.n)}</span></li>`).join('')}</ul>` : `<p class="empty-line muted">${empty}</p>`; };
+  const byDay = Object.fromEntries(V.days.map(d => [d.d, d.n]));
+  const D = last30(a => { const d = new Date(a); return { total: byDay[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`] || 0 }; });
+  const none = 'Aucune visite sur cette période.';
+  return `
+  <div class="toolbar">
+    <div class="seg-tabs" role="tablist" aria-label="Période">${V_P.map(([k, t]) => `<button role="tab" type="button" data-vp="${k}" aria-selected="${k === visPeriod}">${t}</button>`).join('')}</div>
+    <button class="btn btn--ghost btn--sm" type="button" id="csvVis"><i data-lucide="file"></i> Exporter (CSV)</button>
+  </div>
+  <div class="kpis">
+    ${kpi('<i class="live-dot"></i> En ce moment', fmt(V.live), 'sur le site', 'visLive')}
+    ${kpi('Visiteurs', fmt(x.visitors), x.prev ? `${pl[2]} : ${fmt(x.prev)}` : V.since ? `Mesure depuis le ${dFr(ms(V.since), { day: 'numeric', month: 'long' })}` : 'Mesure tout juste lancée')}
+    ${kpi('Pages vues', fmt(x.views), `${(x.visits ? x.views / x.visits : 0).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} par visite`)}
+    ${kpi('Durée moyenne', secTxt(x.secs), `${fmt(x.visits)} visite${x.visits > 1 ? 's' : ''}`)}
+  </div>
+  <div class="cc-grid">
+    <section class="card">
+      <header class="card__head"><h2>Visiteurs par jour</h2><p class="muted">30 derniers jours</p></header>
+      ${curve('cvVis', D, { label: 'Visiteurs par jour, 30 derniers jours', unit: 'visiteur(s)', ticks: T30, W: innerWidth < 600 ? 320 : 560 })}
+      <details class="rev__data"><summary>Voir en tableau</summary><table class="tbl tbl--compact"><thead><tr><th>Jour</th><th class="num">Visiteurs</th></tr></thead><tbody>${D.slice().reverse().map(d => `<tr><td>${esc(d.label)}</td><td class="num">${d.total}</td></tr>`).join('')}</tbody></table></details>
+    </section>
+    <section class="card">
+      <header class="card__head"><h2>D’où ils viennent</h2><p class="muted">Nombre de visites</p></header>
+      ${bars(x.sources, r => esc(V_SRC[r.k] || r.k), none)}
+      <p class="muted vnote">« Accès direct » : adresse tapée, favori, ou lien ouvert depuis une application comme WhatsApp, qui n’indique pas toujours la provenance.</p>
+    </section>
+    <section class="card">
+      <header class="card__head"><h2>Annonces les plus vues</h2><p class="muted">Nombre de visites</p></header>
+      ${bars(x.listings, r => (listing(r.k) ? `<a href="#annonces/${esc(r.k)}">${esc(pageName('', r.k))}</a>` : esc(pageName('', r.k))), 'Aucune annonce ouverte sur cette période.')}
+    </section>
+    <section class="card">
+      <header class="card__head"><h2>Appareils</h2><p class="muted">Nombre de visites</p></header>
+      ${bars(x.devices, r => V_DEV[r.k] || esc(r.k), none)}
+    </section>
+    <section class="card card--wide">
+      <header class="card__head"><h2>Pages les plus vues</h2><p class="muted">Hors annonces</p></header>
+      ${bars(x.pages, r => esc(pageName(r.k)), none)}
+    </section>
+  </div>
+  <section class="card card--flush vlist">
+    <header class="card__head"><h2>Dernières visites</h2><p class="muted">Les 100 plus récentes · visiteurs anonymes, sans nom ni numéro</p></header>
+    ${V.recent.length ? `<table class="tbl tbl--rows"><thead><tr><th>Arrivée</th><th>Pages vues</th><th>Provenance</th><th>Appareil</th><th class="num">Durée</th></tr></thead><tbody>
+      ${V.recent.map(r => { const ps = r.path || []; return `<tr><td>${dFr(ms(r.at))}<small class="block muted">${hFr(ms(r.at))}</small></td>
+        <td>${ps.slice(0, 4).map(s => esc(pageName(s.p, s.l))).join(' <span class="muted">›</span> ')}${r.pages > 4 ? ` <span class="muted">+ ${r.pages - 4}</span>` : ''}</td>
+        <td>${esc(V_SRC[r.source] || r.source)}</td><td>${V_DEV[r.device] || ''}</td><td class="num">${secTxt(Math.round((ms(r.seen) - ms(r.at)) / 1000))}</td></tr>`; }).join('')}
+    </tbody></table>` : '<p class="empty-line muted">Les visites s’afficheront ici dès la première.</p>'}
+  </section>`;
+};
+VIEWS.visiteurs.after = () => {
+  $$('[data-vp]').forEach(b => b.addEventListener('click', () => { visPeriod = b.dataset.vp; render(); }));
+  chartHover();
+  const c = $('#csvVis');
+  c && c.addEventListener('click', () => csv('visites', ['Arrivée', 'Pages', 'Provenance', 'Appareil', 'Durée (s)'],
+    DB.visits.recent.map(r => [new Date(ms(r.at)).toLocaleString('fr-FR'), (r.path || []).map(s => pageName(s.p, s.l)).join(' > '), V_SRC[r.source] || r.source, V_DEV[r.device] || r.device, Math.round((ms(r.seen) - ms(r.at)) / 1000)])));
+};
+// Le nombre de personnes en ligne se met à jour seul, chaque minute, quand l'onglet est affiché
+setInterval(async () => {
+  if (document.hidden || !DB.visits || !$('#visLive')) return;
+  const r = await adminRpc('admin_visits', { p_live: true }).catch(() => null), el = $('#visLive');
+  if (r) { DB.visits.live = r.live; if (el) el.textContent = fmt(r.live); }
+}, 60000);
 
 /* ---- Réglages ---- */
 VIEWS.reglages = () => {

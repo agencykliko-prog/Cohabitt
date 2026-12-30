@@ -1096,3 +1096,14 @@ body.admin .curve .ch-tip { top: -1.6rem; width: max-content; min-width: 130px; 
   .bd-ann .tbl:not(.tbl--compact) td:first-child { grid-column: 1 / -1; padding: 0; }
   .bd-ann .tbl:not(.tbl--compact) td:nth-child(3) { padding-left: calc(32px + .7rem); color: var(--cc-muted); }
 }
+
+/* Visiteurs */
+.live-dot { display: inline-block; width: 9px; height: 9px; margin-right: .3rem; border-radius: 50%; background: #7F9A3A; box-shadow: 0 0 0 4px rgba(201, 224, 122, .45); }
+.vbars li { display: grid; grid-template-columns: minmax(0, 1fr) 110px 3rem; }
+.vbars__name { overflow-wrap: anywhere; }
+.vbars .stat-bar { width: 100%; margin: 0; }
+.vbars .num { text-align: right; }
+.vnote { margin: .8rem 0 0; font-size: .8125rem; }
+.vlist { margin-top: 1rem; }
+@media (min-width: 861px) and (max-width: 1500px) { body.admin .cc-nav a { padding: 0 .68rem; } }
+@media (max-width: 480px) { .vbars li { grid-template-columns: minmax(0, 1fr) 70px 2.4rem; gap: .7rem; } }

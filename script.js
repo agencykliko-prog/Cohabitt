@@ -545,6 +545,7 @@ function openSheet(id) {
   if (!noPh) go(0);
   if (!sheet.open) sheetReturn = { url: location.pathname + location.search, title: document.title };
   history.replaceState(null, '', l.user ? listingPath(l) : `#${l.id}`);
+  if (window.VISITE) VISITE(l.id);   // mesure anonyme : annonce ouverte
   document.title = `${seek ? l.title : `${l.title} · ${lieuCourt(l)}`} — Cohabitt`;
   sheet.showModal();
   document.body.classList.add('is-locked');
