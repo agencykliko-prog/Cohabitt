@@ -95,9 +95,9 @@ async function act(fn, args, ok, log) {
   return true;
 }
 const save = () => {};   // tout est enregistré côté serveur
-const user = id => DB.users.find(u => u.id === id) || (String(id).startsWith('demo:') ? { name: 'Annonceur d’exemple', tel: '', role: 'Annonce de démonstration', id_status: 'none' } : { name: 'Inconnu', tel: '', role: '', id_status: 'none' });
+const user = id => DB.users.find(u => u.id === id) || (id == null ? { name: 'Compte supprimé', tel: '', role: '', id_status: 'none' } : String(id).startsWith('demo:') ? { name: 'Annonceur d’exemple', tel: '', role: 'Annonce de démonstration', id_status: 'none' } : { name: 'Inconnu', tel: '', role: '', id_status: 'none' });
 const listing = id => DB.listings.find(l => l.id === id);
-const tel = t => '+225 ' + String(t).replace(/(\d{2})(?=\d)/g, '$1 ');
+const tel = t => (t ? '+225 ' + String(t).replace(/(\d{2})(?=\d)/g, '$1 ') : '');
 // Export CSV (séparateur « ; » et BOM : s'ouvre directement dans Excel en français)
 function csv(name, head, rows) {
   const cell = v => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
@@ -619,7 +619,7 @@ VIEWS.utilisateurs = () => {
       <td class="num">${DB.listings.filter(l => l.owner === u.id).length}</td>
       <td class="num">${fmt(spent(u.id))}</td>
       <td>${u.suspended ? badge('failed', 'Suspendu') : badge(u.id_status === 'pending' ? 'pending' : u.id_status, u.id_status === 'pending' ? 'À valider' : null)}</td>
-      <td class="act"><button class="btn btn--ghost btn--xs" type="button" data-user="${u.id}">Ouvrir</button></td></tr>`).join('')}</tbody></table>` : '<p class="empty-line muted">Aucun utilisateur.</p>'}
+      <td class="act"><button class="btn btn--ghost btn--xs" type="button" data-user="${u.id}">Ouvrir</button> <button class="btn btn--ghost btn--xs btn--danger-text" type="button" data-del-user="${u.id}" aria-label="Supprimer ${esc(u.name)}" title="Supprimer"><i data-lucide="trash-2"></i></button></td></tr>`).join('')}</tbody></table>` : '<p class="empty-line muted">Aucun utilisateur.</p>'}
   </section>`;
 };
 VIEWS.utilisateurs.after = () => {
@@ -630,11 +630,38 @@ VIEWS.utilisateurs.after = () => {
   $$('[data-uf]').forEach(b => b.addEventListener('click', () => { usrFilter = b.dataset.uf; render(); }));
   const q = $('#usrQ');
   q.addEventListener('input', () => { usrQuery = q.value; const pos = q.selectionStart; render(); const n = $('#usrQ'); n.focus(); n.setSelectionRange(pos, pos); });
+  $$('[data-del-user]').forEach(b => b.addEventListener('click', () => deleteUser(b.dataset.delUser)));
   $$('[data-user]').forEach(el => {
     el.addEventListener('click', e => { if (el.tagName === 'TR' && e.target.closest('button')) return; openUser(el.dataset.user); });
     if (el.tagName === 'TR') el.addEventListener('keydown', e => { if (e.key === 'Enter') openUser(el.dataset.user); });
   });
 };
+/* Suppression définitive : fonction Edge « user-delete » (compte, annonces, photos et pièces d'identité) */
+const DEL_ERR = { forbidden: 'Compte non administrateur', not_found: 'Ce compte n’existe plus', payment_pending: 'Un paiement est en cours sur ce compte : réessayez dans une heure', network: 'Connexion impossible, réessayez' };
+let deleting = false;
+function deleteUser(id) {
+  const u = user(id);
+  const ls = DB.listings.filter(l => l.owner === id);
+  const nR = DB.resa.filter(r => ['reserved', 'rented'].includes(r.state) && ls.some(l => l.id === r.listing)).length;
+  const paid = DB.payments.filter(p => p.user === id && p.status === 'paid').length;
+  confirmBox({ title: `Supprimer ${u.name} ?`, danger: true, ok: 'Supprimer',
+    body: `<p><strong>Cette action est définitive.</strong> Le compte ${tel(u.tel)} sera effacé avec ${ls.length ? `${ls.length > 1 ? `ses ${ls.length} annonces` : 'son annonce'}, ` : ''}ses photos, ses pièces d’identité, ses crédits et ses réservations.</p>
+      ${nR ? `<p><strong>Attention :</strong> ${nR > 1 ? `${nR} réservations ou locations sont liées` : 'une réservation ou location est liée'} à ses annonces.</p>` : ''}
+      ${paid ? `<p class="muted">${paid > 1 ? `Ses ${paid} paiements restent` : 'Son paiement reste'} dans la comptabilité, sans nom ni numéro. Pour rembourser, faites-le avant.</p>` : ''}
+      <p class="muted">La personne pourra se réinscrire avec le même numéro. Pour l’en empêcher, choisissez plutôt « Suspendre ».</p>
+      <label class="field"><span>Motif (facultatif)</span><input name="reason" maxlength="150" placeholder="Ex. demande de l’utilisateur"></label>
+      <label class="field"><span>Tapez SUPPRIMER pour confirmer</span><input name="word" required pattern="\\s*[Ss][Uu][Pp][Pp][Rr][Ii][Mm][Ee][Rr]\\s*" title="Tapez le mot SUPPRIMER" autocomplete="off" autocapitalize="characters"></label>`,
+    onOk: async fd => {
+      if (deleting) return;
+      deleting = true; toast('Suppression en cours…');
+      const r = await teamCall({ tel: u.tel, reason: String(fd.get('reason') || '') }, 'user-delete');
+      deleting = false;
+      if (!r.ok) return toast(DEL_ERR[r.error] || 'Suppression impossible, réessayez', 'circle-alert');
+      await load(); if (panel.open) panel.close(); render();
+      if (r.filesLeft) toast(`Compte supprimé, mais ${r.filesLeft} fichier(s) n’ont pas pu être effacés`, 'circle-alert');
+      else toast(`Compte supprimé : ${u.name}`);
+    } });
+}
 function openUser(id) {
   const u = user(id);
   const ls = DB.listings.filter(l => l.owner === id);
@@ -654,7 +681,8 @@ function openUser(id) {
     ${ls.length ? `<ul class="mini">${ls.map(l => `<li><span>${esc(l.title)}</span>${badge(l.status)}</li>`).join('')}</ul>` : '<p class="muted">Aucune annonce.</p>'}
     <h4 class="pn-h">Derniers paiements</h4>
     ${ps.length ? `<ul class="mini">${ps.map(p => `<li><span>${p.label}<small class="block muted">${dFr(p.at)}</small></span><span class="num">${fmt(p.amount)} F</span></li>`).join('')}</ul>` : '<p class="muted">Aucun paiement.</p>'}`;
-  const foot = `${u.suspended ? '<button class="btn btn--ghost" type="button" data-u="unsuspend">Réactiver</button>' : '<button class="btn btn--ghost btn--danger-text" type="button" data-u="suspend"><i data-lucide="ban"></i> Suspendre</button>'}
+  const foot = `<button class="btn btn--ghost btn--danger-text" type="button" data-u="delete"><i data-lucide="trash-2"></i> Supprimer</button>
+    ${u.suspended ? '<button class="btn btn--ghost" type="button" data-u="unsuspend">Réactiver</button>' : '<button class="btn btn--ghost btn--danger-text" type="button" data-u="suspend"><i data-lucide="ban"></i> Suspendre</button>'}
     ${u.id_status === 'pending' ? '<button class="btn btn--ghost" type="button" data-u="reject">Refuser la pièce</button><button class="btn btn--dark" type="button" data-u="verify"><i data-lucide="badge-check"></i> Valider l’identité</button>' : ''}`;
   openPanel('Utilisateur', body, foot);
   $$('[data-u]', panel).forEach(b => b.addEventListener('click', () => {
@@ -673,6 +701,7 @@ function openUser(id) {
       } });
     if (a === 'verify') upd({ p_id_status: 'verified' }, 'Identité validée : badge « Profil vérifié » ajouté', `Identité validée : ${u.name}`);
     if (a === 'reject') upd({ p_id_status: 'none' }, 'Pièce refusée, l’utilisateur sera invité à la renvoyer', `Pièce refusée : ${u.name}`);
+    if (a === 'delete') return deleteUser(id);
     if (a === 'unsuspend') upd({ p_suspended: false }, 'Compte réactivé', `Compte réactivé : ${u.name}`);
     if (a === 'suspend') confirmBox({ title: 'Suspendre le compte', danger: true, ok: 'Suspendre',
       body: `<p>${esc(u.name)} ne pourra plus publier ni débloquer de contact. Ses annonces seront masquées.</p>`,
@@ -1008,11 +1037,11 @@ function photoToDataUrl(file) {
 }
 
 /* ---- Équipe : administrateurs du centre de contrôle ---- */
-async function teamCall(body) {
+async function teamCall(body, fn = 'admin-team') {
   const s = await COLOC_AUTH.refresh(false);
   if (!s) { location.replace('connexion-admin.html?expired=1'); return { error: 'session' }; }
   try {
-    const r = await fetch(`${SB_URL}/functions/v1/admin-team`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch(`${SB_URL}/functions/v1/${fn}`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return await r.json().catch(() => ({ error: 'server' }));
   } catch { return { error: 'network' }; }
 }
