@@ -1034,7 +1034,7 @@ function creditNote() {
   const tel = formTel(), w = wallet(tel), own = isOwner();
   if (!tel && !giftLeft(tel)) return '';
   if (own && w.ownUntil > Date.now()) return `Pack professionnel actif jusqu’au ${dateFr(w.ownUntil)} : publication incluse.`;
-  if (giftLeft(tel)) return 'Cadeau de Noël : toutes vos annonces sont gratuites jusqu’au 10 janvier. Aucun paiement.';
+  if (giftLeft(tel)) return 'Cadeau de Noël : toutes vos annonces sont gratuites jusqu’au 20 janvier. Aucun paiement.';
   const n = own ? w.own : w.sk;
   return n ? `Il vous reste ${plural2(n, 'annonce')} dans votre pack. Une seule sera décomptée, au moment de la publication.` : '';
 }
@@ -2155,7 +2155,7 @@ suForm.addEventListener('submit', async e => {
     if (!acc) { suDlg.showModal(); suSet('new'); return err(SU_ERR.no_account); }
     store.set('mc_tel', suForm.suTel.value);
     suDlg.close();
-    toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! ${giftLeft(tel) ? 'Vos annonces sont gratuites jusqu’au 10 janvier.' : 'Votre compte gratuit est créé.'}` : `Bon retour ${acc.prenom} !`, 'user-round-check');
+    toast(mode === 'new' ? `Bienvenue ${acc.prenom.split(' ')[0]} ! ${giftLeft(tel) ? 'Vos annonces sont gratuites jusqu’au 20 janvier.' : 'Votre compte gratuit est créé.'}` : `Bon retour ${acc.prenom} !`, 'user-round-check');
     if (window.MOTION) { const btn = $('#accountBtn'); mode === 'new' ? MOTION.celebrate(btn) : MOTION.pop(btn); }
     if (mode === 'new' && !suThen) setTimeout(() => { if (!document.querySelector('dialog[open]')) verifPop(true); }, 1600);
     const t = suThen; suThen = null; if (t) t();
@@ -2190,7 +2190,7 @@ function renderAccount() {
   $('#accPlan').innerHTML = `
     <div class="plan-card__top"><span class="plan-card__badge"><i data-lucide="wallet"></i> Mes crédits</span><span>Compte gratuit</span></div>
     <ul class="credits">
-      ${gift ? row('gift', 'Annonces jusqu’au 10 janvier', 'Gratuites') : ''}
+      ${gift ? row('gift', 'Annonces jusqu’au 20 janvier', 'Gratuites') : ''}
       ${row('key-round', 'Annonces propriétaire', w.ownUntil > now ? `illimitées jusqu’au ${dateFr(w.ownUntil)}` : w.own)}
       ${row('users', 'Annonces colocation', w.sk)}
       ${row('ticket', 'Contacts', w.weekUntil > now ? `illimités jusqu’au ${dateFr(w.weekUntil)}` : w.contacts)}

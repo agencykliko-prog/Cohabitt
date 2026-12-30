@@ -134,13 +134,13 @@ $indexable = $ville === null || $n > 0 || ($ville === 'Abidjan' && !$commune);
 $crumbs = [['Cohabitt', SITE . '/'], $T ? [$T['menu'] . ' à louer', SITE . type_url($type)] : ['Colocation', SITE . '/colocation']];
 if ($ville) $crumbs[] = [$ville, SITE . $link($ville)];
 if ($commune) $crumbs[] = [$commune, $url];
-// Cadeau de Noël : publication offerte jusqu'au 10 janvier 2027 minuit (Abidjan = UTC) ; la mention disparaît ensuite d'elle-même
-$gift = time() < gmmktime(0, 0, 0, 1, 11, 2027);
+// Cadeau de Noël : publication offerte jusqu'au 20 janvier 2027 minuit (Abidjan = UTC) ; la mention disparaît ensuite d'elle-même
+$gift = time() < gmmktime(0, 0, 0, 1, 21, 2027);
 $faq = [];   // réponses en HTML écrit ici ; les noms de lieux viennent des listes ci-dessus
 if ($T) $faq[] = ['Comment trouver un' . ($type === 'maison' ? 'e maison' : ($type === 'chambre' ? 'e chambre' : ' ' . $type)) . " à louer $at ?",
   'Filtrez les annonces par commune, budget et date d’arrivée, puis contactez directement l’annonceur sur WhatsApp. Visitez toujours avant de payer, et vérifiez que la caution et l’avance respectent les plafonds légaux (deux mois chacune). <a href="/conseils/caution-avance-frais-agence-cote-divoire.html">Ce que dit la loi</a>.'];
 $faq[] = ["Comment trouver une colocation $at ?", 'Parcourez les annonces de logements et de chambres ' . h($at) . ', ou publiez votre recherche de colocataires. Chaque annonce indique le prix par personne, la disponibilité et le niveau de vérification de l’annonceur.'];
-$faq[] = ["Combien coûte une annonce $at ?", ($gift ? 'Rien jusqu’au 10 janvier 2027 : publier est gratuit et sans limite, c’est le cadeau de Noël de Cohabitt. Ensuite, comptez' : 'Comptez') . ' 1 000 F pour 3 annonces de propriétaire ou 2 annonces de recherche de colocataires, payés par Wave. Une annonce reste en ligne 30 jours.'];
+$faq[] = ["Combien coûte une annonce $at ?", ($gift ? 'Rien jusqu’au 20 janvier 2027 : publier est gratuit et sans limite, c’est le cadeau de Noël de Cohabitt. Ensuite, comptez' : 'Comptez') . ' 1 000 F pour 3 annonces de propriétaire ou 2 annonces de recherche de colocataires, payés par Wave. Une annonce reste en ligne 30 jours.'];
 $faq[] = ['Comment contacter un annonceur ?', 'Ouvrez l’annonce puis touchez « Contacter » : vous obtenez le WhatsApp de l’annonceur dès 1 000 F, payés par Wave. L’inscription est gratuite et sans mot de passe.'];
 $faq[] = ['Comment éviter les arnaques ?', 'Privilégiez les comptes certifiés (badge orange) et les photos vérifiées, visitez toujours le logement avant de payer et ne versez jamais de caution ou d’avance avant la visite. <a href="/conseils/eviter-arnaques-logement-abidjan.html">Nos conseils pour éviter les arnaques</a>.'];
 $graph = [['@type' => 'BreadcrumbList', 'itemListElement' => array_map(fn($c, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => $c[1]], $crumbs, array_keys($crumbs))]];
