@@ -287,7 +287,8 @@ function revWindow(k) {
   if (k === 'month') { const m = new Date(sod); m.setDate(1); const pm = new Date(m); pm.setMonth(pm.getMonth() - 1); return { from: m.getTime(), to: now, pf: pm.getTime(), pt: pm.getTime() + (now - m.getTime()), vs: 'par rapport au mois dernier à la même date' }; }
   return { from: 0, to: now };
 }
-function finCards() {
+const REV_AUD = [['own', '#1F3D2B'], ['sk', '#7F9A3A'], ['contact', '#C9E07A']];
+function finCard() {
   const w = revWindow(revPeriod);
   const inW = (p, a, b) => p.at >= a && p.at < b;
   const paid = DB.payments.filter(p => p.status === 'paid');
@@ -297,122 +298,111 @@ function finCards() {
   const refunded = DB.payments.filter(p => p.status === 'refunded' && inW(p, w.from, w.to)).reduce((a, p) => a + p.amount, 0);
   const total = paid.reduce((a, p) => a + p.amount, 0);
   const pending = DB.payments.filter(p => p.status === 'pending');
-  const label = (REV_P.find(x => x[0] === revPeriod) || [])[1];
   const trend = prev == null ? '' : prev === 0 ? (ca ? '<span class="fin-chip is-up" title="Aucune vente sur la période précédente">Premières ventes</span>' : '')
     : `<span class="fin-chip ${delta >= 0 ? 'is-up' : 'is-down'}" title="${esc(w.vs)}"><i data-lucide="${delta >= 0 ? 'trending-up' : 'trending-down'}"></i>${delta >= 0 ? '+' : ''}${delta} %</span>`;
-  const head = (ico, title, sub) => `<div class="fin-card__top"><span class="fin-card__ico"><i data-lucide="${ico}"></i></span><span class="fin-card__name"><strong>${title}</strong><small>${sub}</small></span></div>`;
-  return `<section class="fin" aria-labelledby="finTitle">
-    <header class="fin__head"><div><h2 id="finTitle">Finances</h2><p>Paiements confirmés par SasPay</p></div>
+  // Répartition par public : un segment par public, zone hachurée quand il n'y a rien
+  const audOf = id => (PRODUCTS.find(p => p[0] === id) || [])[3];
+  const seg = REV_AUD.map(([k, color]) => ({ k, color, v: cur.filter(p => audOf(p.product) === k).reduce((a, p) => a + p.amount, 0) }));
+  const tile = (ico, label, value, unit, note) => `<a class="tile" href="#paiements"><span class="tile__ico"><i data-lucide="${ico}"></i></span><span class="tile__label">${label}</span><span class="tile__value fin-card__value"><span>${value}</span>${unit ? `<small>${unit}</small>` : ''}</span><small class="tile__note">${note}</small></a>`;
+  return `<section class="card bd-fin" aria-labelledby="finTitle">
+    <header class="bd-head"><h2 id="finTitle"><i data-lucide="wallet"></i> Chiffre d’affaires</h2>
       <div class="rev__tabs" role="tablist" aria-label="Période">${REV_P.map(([k, t]) => `<button type="button" role="tab" data-rp="${k}" aria-selected="${k === revPeriod}">${t}</button>`).join('')}</div></header>
-    <div class="fin__grid">
-      <article class="fin-card fin-card--main">
-        ${head('wallet', 'Chiffre d’affaires', esc(label))}
-        <p class="fin-card__value"><span>${fmt(ca)}</span><small>FCFA</small>${trend}</p>
-        ${trend && delta != null ? `<p class="fin-card__note">${esc(w.vs.replace(/^par rapport /, 'Par rapport '))}</p>` : '<p class="fin-card__note">Montant encaissé sur la période choisie</p>'}
-        <a class="fin-card__foot" href="#paiements">Voir les paiements <i data-lucide="arrow-right"></i></a>
-      </article>
-      <article class="fin-card">
-        ${head('receipt', 'Ventes', esc(label))}
-        <p class="fin-card__value"><span>${fmt(cur.length)}</span><small>${cur.length > 1 ? 'ventes' : 'vente'}</small></p>
-        <p class="fin-card__note">Panier moyen : <strong>${fmt(cur.length ? ca / cur.length : 0)} F</strong>${refunded ? ` · remboursé : ${fmt(refunded)} F` : ''}</p>
-        <a class="fin-card__foot" href="#paiements">Détail des ventes <i data-lucide="arrow-right"></i></a>
-      </article>
-      <article class="fin-card">
-        ${head('landmark', 'Total encaissé', 'Depuis le lancement')}
-        <p class="fin-card__value"><span>${fmt(total)}</span><small>FCFA</small></p>
-        <p class="fin-card__note">${fmt(paid.length)} paiement${paid.length > 1 ? 's' : ''} confirmé${paid.length > 1 ? 's' : ''}</p>
-        ${pending.length ? `<a class="fin-card__foot is-alert" href="#paiements"><span><span class="dot-coral" aria-hidden="true"></span>${pending.length} en attente · ${fmt(pending.reduce((a, p) => a + p.amount, 0))} F</span><i data-lucide="arrow-right"></i></a>`
-          : '<span class="fin-card__foot is-quiet">Aucun paiement en attente</span>'}
-      </article>
+    <div class="bd-fin__top"><p class="big flow__value">${fmt(ca)} <small>FCFA</small></p>${trend}<p class="muted bd-fin__src">${trend && delta != null ? esc(w.vs.replace(/^par rapport /, 'Par rapport ')) : 'Paiements confirmés par SasPay'}</p></div>
+    <div class="split" role="img" aria-label="Répartition : ${seg.map(s => `${AUD[s.k]} ${fmt(s.v)} FCFA`).join(', ')}">${ca ? seg.filter(s => s.v).map(s => `<i style="flex:${s.v};background:${s.color}"></i>`).join('') : '<i class="is-empty"></i>'}</div>
+    <ul class="split__key">${seg.map(s => `<li><i style="background:${s.color}"></i>${AUD[s.k]} <strong>${fmt(s.v)} F</strong></li>`).join('')}</ul>
+    <div class="tiles">
+      ${tile('receipt', 'Ventes', fmt(cur.length), '', `Panier moyen ${fmt(cur.length ? ca / cur.length : 0)} F${refunded ? ` · remboursé ${fmt(refunded)} F` : ''}`)}
+      ${tile('landmark', 'Total encaissé', fmt(total), 'F', 'Depuis le lancement')}
+      ${tile('hourglass', 'En attente', fmt(pending.length), '', pending.length ? `${fmt(pending.reduce((a, p) => a + p.amount, 0))} F à confirmer` : 'Aucun paiement en attente')}
     </div>
   </section>`;
 }
-// Graphique : 30 derniers jours ou 12 derniers mois
-let chartMode = 'd30', CH = [];
+
+/* Courbe lissée : ne descend jamais sous zéro et passe par chaque point */
+const CURVES = {};
+function curve(id, D, { label, unit, count, ticks, W = 420 }) {
+  CURVES[id] = { D, unit, count };
+  const H = 178, px = 8, pt = 30, pb = 26, n = D.length, bw = (W - 2 * px) / n;
+  const max = Math.max(...D.map(d => d.total)), base = H - pb;
+  const X = i => px + i * bw + bw / 2, Y = v => (max ? base - (base - pt) * v / max : base);
+  const line = D.map((d, i) => { if (!i) return `M${X(0).toFixed(1)},${Y(d.total).toFixed(1)}`; const m = ((X(i - 1) + X(i)) / 2).toFixed(1); return `C${m},${Y(D[i - 1].total).toFixed(1)} ${m},${Y(d.total).toFixed(1)} ${X(i).toFixed(1)},${Y(d.total).toFixed(1)}`; }).join('');
+  const top = max ? D.map(d => d.total).lastIndexOf(max) : -1;
+  const cols = D.map((d, i) => `<g class="ch-col" data-i="${i}"><rect x="${(px + i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" class="ch-hit"/><line class="ch-cross" x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${pt - 12}" y2="${base}"/><circle class="ch-dot" cx="${X(i).toFixed(1)}" cy="${Y(d.total).toFixed(1)}" r="4.5"/></g>`).join('');
+  const cx = top >= 0 ? X(top) : 0;
+  return `<div class="chart curve" data-chart="${id}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+    <defs><pattern id="${id}P" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#1F3D2B" opacity=".3"/></pattern>
+      <radialGradient id="${id}R" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${base - 55}" r="95"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient><mask id="${id}M"><rect width="${W}" height="${H}" fill="url(#${id}R)"/></mask>
+      <linearGradient id="${id}A" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9E07A" stop-opacity=".5"/><stop offset="1" stop-color="#C9E07A" stop-opacity="0"/></linearGradient></defs>
+    ${top >= 0 ? `<rect width="${W}" height="${base}" fill="url(#${id}P)" mask="url(#${id}M)"/>` : ''}
+    <line class="ch-grid" x1="${px}" x2="${W - px}" y1="${base}" y2="${base}"/>
+    <path class="ch-area" d="${line}L${X(n - 1).toFixed(1)},${base}L${X(0).toFixed(1)},${base}Z" fill="url(#${id}A)"/><path class="ch-line" pathLength="1" d="${line}"/>
+    ${top >= 0 ? `<circle class="ch-peak" cx="${cx}" cy="${Y(max)}" r="4"/><text class="ch-top" x="${Math.min(W - 40, Math.max(40, cx))}" y="${pt - 14}" text-anchor="middle">${fmt(max)}${unit === 'FCFA' ? ' F' : ''}</text>` : ''}
+    ${ticks.map(i => `<text x="${Math.min(W - 16, Math.max(18, X(i)))}" y="${H - 6}" class="ch-tick" text-anchor="middle">${esc(D[i].short)}</text>`).join('')}${cols}</svg><div class="ch-tip" hidden></div></div>`;
+}
+const last30 = pick => Array.from({ length: 30 }, (_, i) => {
+  const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (29 - i));
+  const from = d.getTime(), e = new Date(d); e.setDate(e.getDate() + 1);
+  return { from, label: dFr(from, { weekday: 'long', day: 'numeric', month: 'long' }), short: i === 29 ? 'Auj.' : dFr(from), ...pick(from, e.getTime()) };
+});
+const T30 = [0, 7, 14, 21, 29];
+
+// Évolution du chiffre d'affaires : 30 derniers jours ou 12 derniers mois
+let chartMode = 'd30';
 function flowCard() {
-  const paid = DB.payments.filter(p => p.status === 'paid');
-  const now = new Date();
-  if (chartMode === 'm12') {
-    CH = Array.from({ length: 12 }, (_, i) => {
-      const from = new Date(now.getFullYear(), now.getMonth() - (11 - i), 1).getTime();
-      const to = new Date(now.getFullYear(), now.getMonth() - (10 - i), 1).getTime();
-      const ps = paid.filter(p => p.at >= from && p.at < to);
-      return { from, label: new Date(from).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }), short: new Date(from).toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''), total: ps.reduce((a, p) => a + p.amount, 0), n: ps.length };
-    });
-  } else {
-    CH = Array.from({ length: 30 }, (_, i) => {
-      const d = new Date(NOW - (29 - i) * DAY); d.setHours(0, 0, 0, 0);
-      const from = d.getTime(), ps = paid.filter(p => p.at >= from && p.at < from + DAY);
-      return { from, label: dFr(from, { weekday: 'long', day: 'numeric', month: 'long' }), short: i === 29 ? 'Auj.' : dFr(from), total: ps.reduce((a, p) => a + p.amount, 0), n: ps.length };
-    });
-  }
-  const sum = CH.reduce((a, d) => a + d.total, 0);
-  const max = Math.max(...CH.map(d => d.total), 1);
-  const step = max <= 5000 ? 1000 : max <= 20000 ? 5000 : max <= 100000 ? 20000 : 100000;
-  const top = Math.ceil(max / step) * step;
-  const W = 760, H = 240, pl = 44, pb = 28, pt = 12, n = CH.length, bw = (W - pl) / n, gap = n > 12 ? 4 : 14;
-  const y = v => pt + (H - pt - pb) * (1 - v / top);
-  const kfmt = v => v >= 1000 ? `${fmt(v / 1000)} k` : fmt(v);
-  const grid = [0, .5, 1].map(f => `<g><line x1="${pl}" x2="${W}" y1="${y(top * f)}" y2="${y(top * f)}" class="ch-grid"/><text x="${pl - 10}" y="${y(top * f) + 4}" class="ch-tick" text-anchor="end">${kfmt(top * f)}</text></g>`).join('');
-  const bars = CH.map((d, i) => {
-    const x = pl + i * bw + gap / 2, w = bw - gap, h = Math.max(d.total ? 3 : 0, y(0) - y(d.total));
-    const r = Math.min(n > 12 ? 4 : 10, w / 2, h);
-    const path = h ? `M${x},${y(0)} V${y(0) - h + r} q0,-${r} ${r},-${r} H${x + w - r} q${r},0 ${r},${r} V${y(0)} Z` : '';
-    return `<g class="ch-col" data-i="${i}"><rect x="${pl + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" class="ch-hit"/>${path ? `<path d="${path}" class="ch-bar${i === n - 1 ? ' is-today' : ''}"/>` : ''}</g>`;
-  }).join('');
-  const ticks = chartMode === 'm12' ? CH.map((_, i) => i) : [0, 7, 14, 21, 29];
-  const xt = ticks.map(i => `<text x="${pl + i * bw + bw / 2}" y="${H - 6}" class="ch-tick" text-anchor="middle">${esc(CH[i].short)}</text>`).join('');
-  const defs = `<defs><linearGradient id="barG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCE8B4"/><stop offset="1" stop-color="#F1F5E1"/></linearGradient>
-    <linearGradient id="barHi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F3D2B"/><stop offset="1" stop-color="#2E5A3D" stop-opacity=".55"/></linearGradient></defs>`;
-  return `<section class="card flow" aria-labelledby="flowTitle">
-    <header class="flow__head"><div><h2 class="flow__label" id="flowTitle">Évolution du chiffre d’affaires</h2>
-      <p class="flow__value">${fmt(sum)} <small>FCFA</small></p><p class="flow__sub">${chartMode === 'm12' ? '12 derniers mois' : '30 derniers jours'}</p></div>
-      <div class="flow__tabs" role="tablist" aria-label="Échelle du graphique"><button type="button" role="tab" data-cm="d30" aria-selected="${chartMode === 'd30'}">30 jours</button><button type="button" role="tab" data-cm="m12" aria-selected="${chartMode === 'm12'}">12 mois</button></div></header>
-    <div class="chart flow__chart" id="chart">
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chiffre d’affaires, ${chartMode === 'm12' ? '12 derniers mois' : '30 derniers jours'} : ${fmt(sum)} FCFA">${defs}${grid}${bars}${xt}</svg>
-      <div class="ch-tip" id="tip" hidden></div>
-    </div>
-    <details class="rev__data"><summary>Voir les données en tableau</summary>
+  const paid = DB.payments.filter(p => p.status === 'paid'), now = new Date();
+  const sumOf = (from, to) => { const ps = paid.filter(p => p.at >= from && p.at < to); return { total: ps.reduce((a, p) => a + p.amount, 0), n: ps.length }; };
+  const D = chartMode === 'm12' ? Array.from({ length: 12 }, (_, i) => {
+    const from = new Date(now.getFullYear(), now.getMonth() - (11 - i), 1).getTime(), to = new Date(now.getFullYear(), now.getMonth() - (10 - i), 1).getTime();
+    return { from, label: new Date(from).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }), short: new Date(from).toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''), ...sumOf(from, to) };
+  }) : last30(sumOf);
+  const sum = D.reduce((a, d) => a + d.total, 0), span = chartMode === 'm12' ? '12 derniers mois' : '30 derniers jours';
+  return `<section class="card bd-flow" aria-labelledby="flowTitle">
+    <header class="bd-head"><h2 id="flowTitle"><i data-lucide="trending-up"></i> Évolution des ventes</h2>
+      <div class="rev__tabs" role="tablist" aria-label="Échelle du graphique"><button type="button" role="tab" data-cm="d30" aria-selected="${chartMode === 'd30'}">30 jours</button><button type="button" role="tab" data-cm="m12" aria-selected="${chartMode === 'm12'}">12 mois</button></div></header>
+    <p class="big flow__value">${fmt(sum)} <small>FCFA</small></p><p class="muted bd-sub">${span}</p>
+    ${curve('cvCa', D, { label: `Chiffre d’affaires, ${span} : ${fmt(sum)} FCFA`, unit: 'FCFA', count: true, ticks: chartMode === 'm12' ? [0, 3, 6, 9, 11] : T30 })}
+    <details class="rev__data"><summary>Voir en tableau</summary>
       <table class="tbl tbl--compact"><thead><tr><th>${chartMode === 'm12' ? 'Mois' : 'Jour'}</th><th class="num">Paiements</th><th class="num">Montant (FCFA)</th></tr></thead>
-      <tbody>${CH.slice().reverse().map(d => `<tr><td>${esc(d.label)}</td><td class="num">${d.n}</td><td class="num">${fmt(d.total)}</td></tr>`).join('')}</tbody></table>
+      <tbody>${D.slice().reverse().map(d => `<tr><td>${esc(d.label)}</td><td class="num">${d.n}</td><td class="num">${fmt(d.total)}</td></tr>`).join('')}</tbody></table>
     </details>
   </section>`;
 }
-VIEWS.vue = () => {
-  const c = counts();
-  const paid = DB.payments.filter(p => p.status === 'paid');
-  const inRange = (p, from, to) => p.at >= NOW - from * DAY && p.at < NOW - to * DAY;
-  const rev30 = paid.filter(p => inRange(p, 30, 0)).reduce((a, p) => a + p.amount, 0);
-  const rev7 = paid.filter(p => inRange(p, 7, 0)).reduce((a, p) => a + p.amount, 0);
-  const revPrev7 = paid.filter(p => inRange(p, 14, 7)).reduce((a, p) => a + p.amount, 0);
-  const delta = revPrev7 ? Math.round((rev7 - revPrev7) / revPrev7 * 100) : 0;
-  const pub = DB.listings.filter(l => l.status === 'published' && !isExpired(l));
-  const active = pub.filter(l => avail(l).s !== 'loue').length;
-  const resas = pub.filter(l => avail(l).s === 'reserve').sort((a, b) => avail(a).until - avail(b).until);
-  const rented = pub.filter(l => avail(l).s === 'loue').length;
-  const cPays = paid.filter(p => ['c3', 'week'].includes(p.product) && inRange(p, 30, 0));
-  const unlocks = cPays.length;
-
-  // by product
-  const byProd = PRODUCTS.map(([k, , name, aud]) => [k, `${AUD[aud]} · ${name}`]).map(([k, label]) => { const ps = paid.filter(p => p.product === k && inRange(p, 30, 0)); return { label, n: ps.length, total: ps.reduce((a, p) => a + p.amount, 0) }; });
-
-  // indicateurs de pilotage
-  const since = d => NOW - d * DAY;
-  const signups30 = DB.users.filter(u => u.since >= since(30)).length, signups7 = DB.users.filter(u => u.since >= since(7)).length;
-  const unlocks30 = DB.unlocks.filter(u => u.at >= since(30)).length;
-  const pendingPays = DB.payments.filter(p => p.status === 'pending').length;
-  const expiring = DB.listings.filter(l => l.status === 'published' && expiresSoon(l));
-  const rentedMonth = DB.resa.filter(r => r.state === 'rented' && r.closedAt >= since(30)).length;
-
-  // to-do queue
-  const todo = [
+function signupCard() {
+  const D = last30((a, b) => ({ total: DB.users.filter(u => u.since >= a && u.since < b).length }));
+  const sum = D.reduce((a, d) => a + d.total, 0), since = NOW - 30 * DAY;
+  const unlocks = DB.unlocks.filter(u => u.at >= since).length, rented = DB.resa.filter(r => r.state === 'rented' && r.closedAt >= since).length;
+  return `<section class="card bd-sign" aria-labelledby="sgTitle">
+    <header class="bd-head"><h2 id="sgTitle"><i data-lucide="users"></i> Inscriptions</h2><a class="round-link" href="#utilisateurs" aria-label="Voir les utilisateurs"><i data-lucide="arrow-up-right"></i></a></header>
+    <p class="big flow__value">${fmt(sum)} </p><p class="muted bd-sub">30 derniers jours</p>
+    ${curve('cvSg', D, { label: `Inscriptions, 30 derniers jours : ${sum}`, unit: 'inscription(s)', ticks: [0, 10, 20, 29], W: 300 })}
+    <ul class="duo"><li><strong>${fmt(unlocks)}</strong> contact${unlocks > 1 ? 's' : ''} débloqué${unlocks > 1 ? 's' : ''}</li><li><strong>${fmt(rented)}</strong> logement${rented > 1 ? 's' : ''} loué${rented > 1 ? 's' : ''}</li></ul>
+  </section>`;
+}
+const onlineListings = () => DB.listings.filter(l => l.status === 'published' && !isExpired(l));
+const openResas = () => onlineListings().filter(l => avail(l).s === 'reserve').sort((a, b) => avail(a).until - avail(b).until);
+// Tout ce qui attend une décision de l'équipe
+function todoList() {
+  return [
     ...DB.verifs.filter(v => v.status === 'pending').map(v => ({ at: v.at, ico: 'id-card', tone: 'wait', text: `${VKIND[v.kind]} à vérifier`, sub: `${v.prenom}${v.listingTitle ? ` · ${v.listingTitle}` : ''}`, go: '#verifications' })),
-    ...expiring.filter(l => l.until - NOW < 3 * DAY).map(l => ({ at: l.until, ico: 'clock-3', tone: 'wait', text: `Annonce qui expire dans ${leftTxt(l.until)}`, sub: l.title, go: `#annonces/${l.id}` })),
-    ...resas.filter(l => avail(l).until - NOW < 12 * 36e5).map(l => ({ at: NOW, ico: 'hourglass', tone: 'wait', text: `Réservation qui expire dans ${leftTxt(avail(l).until)}`, sub: l.title, go: `#annonces/${l.id}` })),
-    ...DB.reports.filter(r => r.status === 'open').map(r => ({ at: r.at, ico: 'flag', tone: 'bad', text: `Signalement « ${r.reason} »`, sub: listing(r.listing)?.title, go: `#signalements` })),
+    ...DB.listings.filter(l => l.status === 'published' && expiresSoon(l) && l.until - NOW < 3 * DAY).map(l => ({ at: l.until, ico: 'clock-3', tone: 'wait', text: `Annonce qui expire dans ${leftTxt(l.until)}`, sub: l.title, go: `#annonces/${l.id}` })),
+    ...openResas().filter(l => avail(l).until - NOW < 12 * 36e5).map(l => ({ at: NOW, ico: 'hourglass', tone: 'wait', text: `Réservation qui expire dans ${leftTxt(avail(l).until)}`, sub: l.title, go: `#annonces/${l.id}` })),
+    ...DB.reports.filter(r => r.status === 'open').map(r => ({ at: r.at, ico: 'flag', tone: 'bad', text: `Signalement « ${r.reason} »`, sub: listing(r.listing)?.title, go: '#signalements' })),
     ...DB.users.filter(u => u.id_status === 'pending').map(u => ({ at: u.since, ico: 'id-card', tone: 'wait', text: 'Pièce d’identité à valider', sub: u.name, go: `#utilisateurs/${u.id}` })),
     ...DB.payments.filter(p => p.status === 'pending').map(p => ({ at: p.at, ico: 'wallet', tone: 'wait', text: 'Paiement en attente de confirmation', sub: `${fmt(p.amount)} FCFA · ${p.label || ''}`, go: '#paiements' })),
   ].sort((a, b) => (b.tone === 'bad') - (a.tone === 'bad') || b.at - a.at);
+}
+// Grands chiffres du bandeau, visibles sur toutes les sections
+function bandStats() {
+  const wk = NOW - 7 * DAY, on = onlineListings(), nl = on.filter(l => l.created >= wk).length, nu = DB.users.filter(u => u.since >= wk).length;
+  const st = (n, label, chip) => `<div><dt>${label}</dt><dd>${loaded ? fmt(n) : '–'}${loaded && chip ? `<em title="7 derniers jours">+${chip}</em>` : ''}</dd></div>`;
+  $('#bandStats').innerHTML = st(on.length, 'Annonces en ligne', nl) + st(DB.users.length, 'Utilisateurs', nu) + st(loaded ? todoList().length : 0, 'À traiter');
+}
+VIEWS.vue = () => {
+  const paid30 = DB.payments.filter(p => p.status === 'paid' && p.at >= NOW - 30 * DAY), rev30 = paid30.reduce((a, p) => a + p.amount, 0);
+  const active = onlineListings().filter(l => avail(l).s !== 'loue').length, resas = openResas(), todo = todoList();
+  const byProd = PRODUCTS.map(([k, , name, aud]) => { const ps = paid30.filter(p => p.product === k); return { label: `${AUD[aud]} · ${name}`, n: ps.length, total: ps.reduce((a, p) => a + p.amount, 0) }; });
+  const recent = DB.listings.slice().sort((a, b) => b.created - a.created).slice(0, 6);
+  const KICO = { recherche: 'users', location: 'home', coloc: 'bed-double' };
 
   // Priorité du jour : la carte mise en avant en haut de page
   const feeOpen = DB.reports.filter(r => r.status === 'open' && r.reason === 'Demande d’argent avant la visite');
@@ -420,82 +410,74 @@ VIEWS.vue = () => {
   const repOpen = DB.reports.filter(r => r.status === 'open');
   const oldest = list => list.length ? Math.min(...list.map(x => x.at)) : 0;
   const nbw = (n, one, many) => `${n} ${n > 1 ? many : one}`;
-  const focus = feeOpen.length ? { kicker: 'Priorité absolue', title: `${nbw(feeOpen.length, 'signalement', 'signalements')} de frais de visite`, meta: `Le plus ancien date de ${ago(oldest(feeOpen)).replace('il y a ', '')} · règle : masquer, rembourser, suspendre`, go: '#signalements', cta: 'Traiter les signalements', icon: 'flag' }
-    : verifPending.length ? { kicker: 'À traiter aujourd’hui', title: `${nbw(verifPending.length, 'vérification attend', 'vérifications attendent')} votre décision`, meta: `La plus ancienne date de ${ago(oldest(verifPending)).replace('il y a ', '')} · objectif : sous 24 h`, go: '#verifications', cta: 'Ouvrir les vérifications', icon: 'shield-check' }
-    : repOpen.length ? { kicker: 'À traiter aujourd’hui', title: `${nbw(repOpen.length, 'signalement ouvert', 'signalements ouverts')}`, meta: `Le plus ancien date de ${ago(oldest(repOpen)).replace('il y a ', '')}`, go: '#signalements', cta: 'Voir les signalements', icon: 'flag' }
-    : { kicker: 'Tout est à jour', title: 'Rien ne vous attend', meta: `${nbw(active, 'annonce en ligne', 'annonces en ligne')} · ${nbw(resas.length, 'réservation en cours', 'réservations en cours')}`, go: '#annonces', cta: 'Voir les annonces', icon: 'circle-check' };
+  const focus = feeOpen.length ? { kicker: 'Priorité absolue', n: feeOpen.length, title: `Signalement${feeOpen.length > 1 ? 's' : ''} de frais de visite`, meta: `Le plus ancien date de ${ago(oldest(feeOpen)).replace('il y a ', '')} · règle : masquer, rembourser, suspendre`, go: '#signalements', cta: 'Traiter les signalements', icon: 'flag' }
+    : verifPending.length ? { kicker: 'À traiter aujourd’hui', n: verifPending.length, title: `Vérification${verifPending.length > 1 ? 's' : ''} en attente de votre décision`, meta: `La plus ancienne date de ${ago(oldest(verifPending)).replace('il y a ', '')} · objectif : sous 24 h`, go: '#verifications', cta: 'Ouvrir les vérifications', icon: 'shield-check' }
+    : repOpen.length ? { kicker: 'À traiter aujourd’hui', n: repOpen.length, title: `Signalement${repOpen.length > 1 ? 's' : ''} ouvert${repOpen.length > 1 ? 's' : ''}`, meta: `Le plus ancien date de ${ago(oldest(repOpen)).replace('il y a ', '')}`, go: '#signalements', cta: 'Voir les signalements', icon: 'flag' }
+    : { kicker: 'Tout est à jour', n: 0, title: 'Rien ne vous attend', meta: `${nbw(active, 'annonce en ligne', 'annonces en ligne')} · ${nbw(resas.length, 'réservation en cours', 'réservations en cours')}`, go: '#annonces', cta: 'Voir les annonces', icon: 'circle-check' };
   const secondary = [verifPending.length && focus.go !== '#verifications' ? ['#verifications', `Vérifications · ${verifPending.length}`] : null,
     repOpen.length && focus.go !== '#signalements' ? ['#signalements', `Signalements · ${repOpen.length}`] : null].filter(Boolean);
 
-  const kpi = (icon, value, unit, label, chip, tone = '') => `<article class="kpi2"><header><span class="kpi2__ico"><i data-lucide="${icon}"></i></span>${chip ? `<span class="chip2${tone ? ` chip2--${tone}` : ''}">${chip}</span>` : ''}</header><p class="kpi2__value">${value}${unit ? ` <small>${unit}</small>` : ''}</p><p class="kpi2__label">${label}</p></article>`;
   return `
-  <div class="ov">
-    <div class="ov__main">
-      ${finCards()}
-      ${flowCard()}
+  <div class="bd">
+    ${signupCard()}
+    ${finCard()}
+    ${flowCard()}
 
-      <section class="kpis2" aria-label="Indicateurs clés">
-        ${kpi('receipt', fmt(paid.filter(p => inRange(p, 30, 0)).length), '', 'Ventes, 30 jours', rev7 ? `${fmt(rev7)} F / 7 j` : '', delta >= 0 ? '' : 'down')}
-        ${kpi('home', active, '', 'Annonces en ligne', resas.length ? `${resas.length} réservée${resas.length > 1 ? 's' : ''}` : '', 'mute')}
-        ${kpi('user-round-check', signups30, '', 'Inscriptions, 30 jours', signups7 ? `+${signups7} / 7 j` : '')}
-        ${kpi('key-round', unlocks30, '', 'Contacts débloqués, 30 jours', rentedMonth ? `${rentedMonth} loué${rentedMonth > 1 ? 's' : ''}` : '', 'mute')}
-      </section>
+    <section class="card bd-ann" aria-labelledby="raTitle">
+      <header class="bd-head"><h2 id="raTitle"><i data-lucide="home"></i> Dernières annonces</h2><a class="round-link" href="#annonces" aria-label="Voir toutes les annonces"><i data-lucide="arrow-up-right"></i></a></header>
+      ${recent.length ? `<table class="tbl tbl--rows"><thead><tr><th>Annonce</th><th>Annonceur</th><th>Publiée</th><th>Statut</th></tr></thead><tbody>${recent.map(l => `<tr>
+        <td><a class="cell-row" href="#annonces/${l.id}"><span class="cell-row__ico"><i data-lucide="${KICO[l.kind] || 'home'}"></i></span><span><strong>${esc(l.title)}</strong><small>${esc(l.lieu)}</small></span></a></td>
+        <td>${esc(user(l.owner).name)}</td><td>${dFr(l.created)}</td><td>${l.status === 'published' ? (isExpired(l) ? badge('expired') : availBadge(l, false)) : badge(l.status)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty-line muted">Les nouvelles annonces s’afficheront ici.</p>'}
+    </section>
 
+    <section class="card bd-todo" aria-labelledby="tdTitle">
+      <header class="bd-head"><h2 id="tdTitle"><i data-lucide="inbox"></i> À traiter</h2>${todo.length ? `<span class="chip2">${todo.length}</span>` : ''}</header>
+      ${todo.length ? `<ul class="todo2">${todo.slice(0, 6).map(t => `<li><a href="${t.go}"><span class="todo2__ico todo2__ico--${t.tone}"><i data-lucide="${t.ico}"></i></span><span class="todo2__main"><strong>${esc(t.text)}</strong><small>${esc(t.sub || '')}</small></span><span class="todo2__at">${t.at > NOW + 36e5 ? `dans ${leftTxt(t.at)}` : ago(t.at).replace('il y a ', '')}</span></a></li>`).join('')}</ul>${todo.length > 6 ? `<p class="card__more muted">+ ${todo.length - 6} autre${todo.length - 6 > 1 ? 's' : ''}</p>` : ''}` : '<p class="empty-line muted"><i data-lucide="circle-check"></i> Tout est à jour.</p>'}
+    </section>
 
-      ${channelCard()}
-    </div>
+    <section class="night" aria-labelledby="heroTitle">
+      <p class="night__kick"><i class="night__dot${focus.n ? '' : ' is-calm'}" aria-hidden="true"></i>${focus.kicker}</p>
+      <p class="night__num">${focus.n}<small>en attente</small></p>
+      <h2 class="night__title" id="heroTitle">${focus.title}</h2>
+      <p class="night__meta">${esc(focus.meta)}</p>
+      <div class="night__acts">${secondary.map(([h, t]) => `<a class="cc-pill" href="${h}">${t}</a>`).join('')}<a class="btn btn--lime btn--sm" href="${focus.go}">${focus.cta} <i data-lucide="arrow-right"></i></a></div>
+    </section>
 
-    <aside class="ov__side">
-      <section class="focus${focus.go === '#annonces' ? ' is-calm' : ''}" aria-labelledby="heroTitle">
-        <h2 class="focus__title" id="heroTitle"><span class="focus__dot" aria-hidden="true"></span>${focus.title}</h2>
-        <p class="focus__meta">${esc(focus.meta)}</p>
-        <div class="focus__acts">
-          <a class="btn ${focus.go === '#annonces' ? 'btn--ghost' : 'btn--coral'} btn--sm" href="${focus.go}">${focus.cta} <i data-lucide="arrow-right"></i></a>
-          ${secondary.map(([h, t]) => `<a class="btn btn--ghost btn--sm" href="${h}">${t}</a>`).join('')}
-        </div>
-      </section>
-      <section class="card">
-        <header class="card__head"><h2>À traiter</h2>${todo.length ? `<span class="chip2 chip2--warn">${todo.length}</span>` : ''}</header>
-        ${todo.length ? `<ul class="todo2">${todo.slice(0, 7).map(t => `<li><a href="${t.go}"><span class="todo2__ico todo2__ico--${t.tone}"><i data-lucide="${t.ico}"></i></span><span class="todo2__main"><strong>${esc(t.text)}</strong><small>${esc(t.sub || '')}</small></span><span class="todo2__at">${t.at > NOW + 36e5 ? `dans ${leftTxt(t.at)}` : ago(t.at).replace('il y a ', '')}</span></a></li>`).join('')}</ul>${todo.length > 7 ? `<p class="card__more muted">+ ${todo.length - 7} autre${todo.length - 7 > 1 ? 's' : ''}</p>` : ''}` : '<p class="empty-line muted"><i data-lucide="circle-check"></i> Tout est à jour.</p>'}
-      </section>
-
-      <section class="card">
-        <header class="card__head"><h2>Réservations en cours</h2>${resas.length ? `<span class="chip2 chip2--mute">${resas.length}</span>` : ''}</header>
-        ${resas.length ? `<ul class="resas">${resas.map(l => { const a = avail(l); return `<li><a href="#annonces/${l.id}"><span class="resas__main"><strong>${esc(l.title)}</strong><small>${esc(l.lieu)} · ${(a.final && (a.final.tenant ? 1 : 0) + (a.final.owner ? 1 : 0)) || 0}/2 confirmations</small>${resaMeter(a)}</span><span class="resas__left">${leftTxt(a.until)}</span></a></li>`; }).join('')}</ul>` : `<p class="empty-line muted">Aucune réservation en cours. Elles expirent après ${RESA_H} h sans confirmation.</p>`}
-      </section>
-
-      <section class="card">
-        <header class="card__head"><h2>Revenus par service</h2><p class="muted">30 jours</p></header>
-        <ul class="svc">${byProd.filter(p => p.n).sort((a, b) => b.total - a.total).map(p => `<li><span><strong>${esc(p.label)}</strong><small>${p.n} vente${p.n > 1 ? 's' : ''}</small></span><span class="svc__val">${fmt(p.total)} F<span class="svc__bar"><i style="width:${rev30 ? Math.max(4, Math.round(p.total / rev30 * 100)) : 0}%"></i></span></span></li>`).join('') || '<li class="muted">Aucune vente sur la période.</li>'}</ul>
-      </section>
-
-      <section class="card">
-        <header class="card__head"><h2>Activité récente</h2></header>
-        ${DB.log.length ? `<ul class="log">${DB.log.slice(0, 6).map(l => `<li><span>${esc(l.text)}${l.email ? `<small class="block muted">${esc(l.email)}</small>` : ''}</span><time>${ago(l.at).replace('il y a ', '')}</time></li>`).join('')}</ul>` : '<p class="empty-line muted">Vos actions (masquages, remboursements…) s’afficheront ici.</p>'}
-      </section>
-    </aside>
+    <section class="card bd-q" aria-labelledby="rsTitle">
+      <header class="bd-head"><h2 id="rsTitle"><i data-lucide="calendar-clock"></i> Réservations en cours</h2>${resas.length ? `<span class="chip2">${resas.length}</span>` : ''}</header>
+      ${resas.length ? `<ul class="resas">${resas.map(l => { const a = avail(l); return `<li><a href="#annonces/${l.id}"><span class="resas__main"><strong>${esc(l.title)}</strong><small>${esc(l.lieu)} · ${(a.final && (a.final.tenant ? 1 : 0) + (a.final.owner ? 1 : 0)) || 0}/2 confirmations</small>${resaMeter(a)}</span><span class="resas__left">${leftTxt(a.until)}</span></a></li>`; }).join('')}</ul>` : `<p class="empty-line muted">Aucune réservation en cours. Elles expirent après ${RESA_H} h sans confirmation.</p>`}
+    </section>
+    <section class="card bd-q" aria-labelledby="svTitle">
+      <header class="bd-head"><h2 id="svTitle"><i data-lucide="tags"></i> Revenus par service</h2><p class="muted">30 jours</p></header>
+      <ul class="svc">${byProd.filter(p => p.n).sort((a, b) => b.total - a.total).map(p => `<li><span><strong>${esc(p.label)}</strong><small>${p.n} vente${p.n > 1 ? 's' : ''}</small></span><span class="svc__val">${fmt(p.total)} F<span class="svc__bar"><i style="width:${rev30 ? Math.max(4, Math.round(p.total / rev30 * 100)) : 0}%"></i></span></span></li>`).join('') || '<li class="muted">Aucune vente sur la période.</li>'}</ul>
+    </section>
+    ${channelCard()}
+    <section class="card bd-q" aria-labelledby="acTitle">
+      <header class="bd-head"><h2 id="acTitle"><i data-lucide="history"></i> Activité récente</h2></header>
+      ${DB.log.length ? `<ul class="log">${DB.log.slice(0, 6).map(l => `<li><span>${esc(l.text)}${l.email ? `<small class="block muted">${esc(l.email)}</small>` : ''}</span><time>${ago(l.at).replace('il y a ', '')}</time></li>`).join('')}</ul>` : '<p class="empty-line muted">Vos actions (masquages, remboursements…) s’afficheront ici.</p>'}
+    </section>
   </div>`;
 };
 VIEWS.vue.after = () => {
   $$('[data-rp]').forEach(b => b.addEventListener('click', () => { revPeriod = b.dataset.rp; render(); }));
-  $$('[data-goto-tab]').forEach(a => a.addEventListener('click', () => { annFilter = a.dataset.gotoTab; }));
   $('#chSend')?.addEventListener('click', e => channelSend(e.currentTarget));
   $$('[data-cm]').forEach(b => b.addEventListener('click', () => { chartMode = b.dataset.cm; render(); }));
-  const svg = $('#chart svg'), tip = $('#tip');
-  if (!svg) return;
-  $$('.ch-col', svg).forEach(g => {
-    const d = CH[+g.dataset.i]; if (!d) return;
-    const show = () => {
-      tip.innerHTML = `<strong>${esc(d.label)}</strong><span>${fmt(d.total)} FCFA</span><small>${d.n} paiement${d.n > 1 ? 's' : ''}</small>`;
-      tip.hidden = false;
-      const r = g.getBoundingClientRect(), c = $('#chart').getBoundingClientRect();
-      tip.style.left = `${Math.min(c.width - 180, Math.max(0, r.left - c.left + r.width / 2 - 90))}px`;
-      $$('.ch-col', svg).forEach(x => x.classList.toggle('is-hover', x === g));
-    };
-    g.addEventListener('mouseenter', show);
-    g.addEventListener('click', show);
+  $$('.rev__tabs').forEach(t => { const a = $('[aria-selected="true"]', t); if (a && t.scrollWidth > t.clientWidth) t.scrollLeft = a.offsetLeft - t.offsetLeft - (t.clientWidth - a.offsetWidth) / 2; });
+  $$('[data-chart]').forEach(box => {
+    const { D, unit, count } = CURVES[box.dataset.chart], tip = $('.ch-tip', box), cols = $$('.ch-col', box);
+    cols.forEach((g, i) => {
+      const show = () => {
+        const d = D[i];
+        tip.innerHTML = `<strong>${esc(d.label)}</strong><span>${fmt(d.total)} ${unit}</span>${count ? `<small>${d.n} paiement${d.n > 1 ? 's' : ''}</small>` : ''}`;
+        tip.hidden = false;
+        const r = g.getBoundingClientRect(), c = box.getBoundingClientRect();
+        tip.style.left = `${Math.min(c.width - tip.offsetWidth, Math.max(0, r.left - c.left + r.width / 2 - tip.offsetWidth / 2))}px`;
+        cols.forEach(x => x.classList.toggle('is-hover', x === g));
+      };
+      g.addEventListener('mouseenter', show); g.addEventListener('click', show);
+    });
+    box.addEventListener('mouseleave', () => { tip.hidden = true; cols.forEach(x => x.classList.remove('is-hover')); });
   });
-  svg.addEventListener('mouseleave', () => { tip.hidden = true; $$('.ch-col', svg).forEach(x => x.classList.remove('is-hover')); });
 };
 
 /* ---- Annonces ---- */
@@ -1115,13 +1097,14 @@ function render() {
     $('#sub').hidden = true;
   }
   document.title = `${TITLES[v]} — Cohabitt`;
+  bandStats();
   if (!loaded) { $('#view').innerHTML = `<section class="card"><p class="empty-line">${loadError ? `<i data-lucide="circle-alert"></i> ${loadError}` : '<i data-lucide="refresh-cw"></i> Chargement des données…'}</p></section>`; icons(); return id; }
   $('#view').innerHTML = VIEWS[v]();
   VIEWS[v].after && VIEWS[v].after();
   // Mobile : chaque cellule reçoit l'intitulé de sa colonne (tableaux affichés en cartes)
   $$('#view table.tbl').forEach(t => { const heads = $$('thead th', t).map(th => th.textContent.trim()); $$('tbody tr', t).forEach(tr => [...tr.children].forEach((td, i) => { if (!heads[i] || td.classList.contains('act')) return; td.dataset.label = heads[i]; const w = document.createElement('span'); w.className = 'td__v'; while (td.firstChild) w.appendChild(td.firstChild); td.appendChild(w); })); });
-  // Mobile : l'onglet actif reste visible dans la barre de navigation
-  const cur = $(`#nav a[data-view="${v}"]`); if (cur && matchMedia('(max-width: 860px)').matches) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // L'onglet actif reste visible quand la rangée d'onglets défile
+  const nav = $('#nav'), cur = $(`#nav a[data-view="${v}"]`); if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
   paintMe();
   icons();
   return id;
@@ -1138,6 +1121,11 @@ if (window.COLOC_SESSION) {
   $('#meRole').textContent = COLOC_SESSION.role;
 }
 $$('[data-logout]').forEach(b => b.addEventListener('click', () => COLOC_AUTH.logout()));
+$('#ccRefresh').addEventListener('click', async e => {
+  const b = e.currentTarget; b.disabled = true; b.classList.add('is-loading');
+  await load(); render(); b.disabled = false; b.classList.remove('is-loading');
+  toast(loadError ? 'Connexion impossible, réessayez' : 'Données à jour', loadError ? 'circle-alert' : 'circle-check');
+});
 // session expirée pendant l'utilisation
 setInterval(() => { if (!COLOC_AUTH.session()) location.replace('connexion-admin.html?expired=1'); }, 60000);
 

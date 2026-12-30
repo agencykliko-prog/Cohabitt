@@ -222,7 +222,8 @@
   };
   M.view = el => {
     if (!el) return;
-    const blocks = [...el.children].filter(visible).slice(0, 10);
+    const grid = el.querySelector(':scope > .bd');
+    const blocks = [...(grid || el).children].filter(visible).slice(0, 10);
     g.fromTo(blocks, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .5, stagger: .06, clearProps: 'transform,opacity' });
     const title = $('#title');
     if (title) g.fromTo(title, { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: .45, clearProps: 'transform,opacity' });
@@ -235,6 +236,12 @@
     // Graphique : les barres poussent depuis l'axe, l'une après l'autre
     const bars = $$('.ch-bar', el);
     if (bars.length) g.from(bars, { scaleY: 0, transformOrigin: '50% 100%', duration: .7, ease: 'power3.out', stagger: { amount: .45 }, delay: .2, clearProps: 'transform' });
+    // Courbes : le trait se dessine de gauche à droite, puis la teinte apparaît
+    const lines = $$('.ch-line', el);
+    if (lines.length) {
+      g.fromTo(lines, { strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.1, ease: 'power2.inOut', delay: .2, clearProps: 'strokeDasharray,strokeDashoffset' });
+      g.from($$('.ch-area, .ch-peak, .ch-top', el), { opacity: 0, duration: .5, delay: 1, clearProps: 'opacity' });
+    }
     // Jauges et lignes des tableaux
     const gauges = $$('.stat-bar > span', el);
     if (gauges.length) g.from(gauges, { width: 0, duration: .8, ease: 'power3.out', stagger: .04, delay: .25 });
@@ -260,7 +267,7 @@
     } else {
       g.from(side, { y: -16, opacity: 0, duration: .5, clearProps: 'transform,opacity' });
     }
-    g.from($$('.cc-top__text > *, .cc-top__right > *').filter(visible), { opacity: 0, y: -10, duration: .5, stagger: .06, delay: .1, clearProps: 'transform,opacity' });
+    g.from($$('.cc-top__text > *, .cc-top__stats > *, .cc-tools > *').filter(visible), { opacity: 0, y: -10, duration: .5, stagger: .06, delay: .1, clearProps: 'transform,opacity' });
   }
 
   /* ---------- Page : entrée de l'en-tête, puis apparition des blocs au défilement ---------- */

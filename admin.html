@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Centre de contrôle — Cohabitt</title>
-  <meta name="theme-color" content="#1F3D2B">
+  <meta name="theme-color" content="#12251A">
   <link rel="icon" href="assets/favicon.ico?v=2" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2">
   <link rel="preconnect" href="https://api.fontshare.com">
   <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=153">
-  <link rel="stylesheet" href="admin.css?v=43">
+  <link rel="stylesheet" href="admin.css?v=44">
   <script src="admin-auth.js?v=30"></script>
   <script>document.documentElement.classList.add('auth-check'); var COLOC_SESSION = COLOC_AUTH.guard(); if (COLOC_SESSION) document.documentElement.classList.remove('auth-check');</script>
 </head>
@@ -20,12 +20,13 @@
 <a class="skip" href="#view">Aller au contenu</a>
 
 <div class="cc">
-  <!-- ============ BARRE LATÉRALE ============ -->
-  <aside class="cc-side" aria-label="Navigation du centre de contrôle">
+  <!-- ============ BANDEAU : logo, titre, chiffres du jour, onglets ============ -->
+  <header class="cc-band">
+  <div class="cc-side">
     <a href="index.html" class="cc-side__logo" title="Voir le site"><img src="assets/cohabitt-logo-light.png?v=2" alt="Cohabitt" width="160" height="27"></a>
     <button class="cc-burger" id="ccBurger" type="button" aria-expanded="false" aria-controls="ccMenu" aria-label="Ouvrir le menu"><span class="cc-burger__dot" id="ccBurgerDot" hidden></span><i data-lucide="menu"></i></button>
     <div class="cc-menu" id="ccMenu">
-    <nav class="cc-nav" id="nav">
+    <nav class="cc-nav" id="nav" aria-label="Centre de contrôle">
       <p class="cc-nav__group">Pilotage</p>
       <a href="#vue" data-view="vue"><i data-lucide="layout-dashboard"></i><span>Vue d’ensemble</span></a>
       <a href="#stats" data-view="stats"><i data-lucide="map-pin"></i><span>Statistiques</span></a>
@@ -46,21 +47,27 @@
       <button type="button" class="cc-side__out" data-logout><i data-lucide="log-out"></i> Se déconnecter</button>
     </div>
     </div>
-  </aside>
+  </div>
+  <div class="cc-top">
+    <div class="cc-top__text">
+      <p class="cc-top__crumb" id="crumb">Centre de contrôle</p>
+      <h1 class="cc-top__title" id="title">Vue d’ensemble</h1>
+      <p class="cc-top__sub" id="sub" hidden></p>
+      <div class="cc-top__acts">
+        <button type="button" class="cc-pill" id="ccRefresh"><i data-lucide="refresh-cw"></i> Actualiser</button>
+        <a class="cc-pill cc-pill--site" href="index.html" target="_blank" rel="noopener"><i data-lucide="external-link"></i> Voir le site</a>
+      </div>
+    </div>
+    <dl class="cc-top__stats" id="bandStats" aria-label="Chiffres du jour"></dl>
+  </div>
+  <div class="cc-tools">
+    <a href="#equipe" class="cc-who" title="Mon profil et l’équipe"><span data-me-av="" class="av av--txt" aria-hidden="true"></span><span class="cc-who__txt"><strong data-me-name>Administrateur</strong><small id="meRole">Administrateur</small></span></a>
+    <button type="button" class="cc-tool" data-logout aria-label="Se déconnecter" title="Se déconnecter"><i data-lucide="log-out"></i></button>
+  </div>
+  </header>
 
   <!-- ============ CONTENU ============ -->
   <div class="cc-main">
-    <header class="cc-top">
-      <div class="cc-top__text">
-        <p class="cc-top__crumb" id="crumb">Centre de contrôle</p>
-        <h1 class="cc-top__title" id="title">Vue d’ensemble</h1>
-        <p class="cc-top__sub" id="sub" hidden></p>
-      </div>
-      <div class="cc-top__right">
-        <a href="#equipe" class="cc-who" title="Mon profil et l’équipe"><span data-me-av="" class="av av--txt" aria-hidden="true"></span><span class="cc-who__txt"><strong data-me-name>Administrateur</strong><small id="meRole">Administrateur</small></span></a>
-        <button type="button" class="btn btn--ghost btn--sm cc-top__out" data-logout aria-label="Se déconnecter"><i data-lucide="log-out"></i><span>Déconnexion</span></button>
-      </div>
-    </header>
     <main id="view" class="cc-view" tabindex="-1"></main>
   </div>
 </div>
@@ -97,7 +104,7 @@
 <script src="assets/icons.js?v=10"></script>
 <script src="assets/vendor/gsap.min.js?v=3125"></script>
 <script src="assets/vendor/ScrollToPlugin.min.js?v=3125"></script>
-<script src="assets/motion.js?v=4"></script>
-<script src="admin.js?v=65"></script>
+<script src="assets/motion.js?v=5"></script>
+<script src="admin.js?v=66"></script>
 </body>
 </html>
