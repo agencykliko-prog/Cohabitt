@@ -191,12 +191,13 @@ header('Cache-Control: public, max-age=600');
   <link rel="icon" href="/assets/favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
-  <link href="https://api.fontshare.com/v2/css?f[]=manrope@400,500,600,700,800&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=plus-jakarta-sans@400,500,600,700,800&display=swap" rel="stylesheet">
   <script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
   <style>
     :root { --forest: #1F3D2B; --lime: #C9E07A; --paper: #FFFFFF; --line: rgba(31,61,43,.12); --muted: rgba(31,61,43,.68); }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: "Manrope", system-ui, sans-serif; background: var(--paper); color: var(--forest); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+    * { word-spacing: .07em; }
+    body { margin: 0; font-family: "Plus Jakarta Sans", system-ui, sans-serif; background: var(--paper); color: var(--forest); line-height: 1.55; -webkit-font-smoothing: antialiased; }
     a { color: inherit; }
     .wrap { width: min(980px, 100% - 32px); margin: 0 auto; }
     .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 18px 0; }
@@ -305,6 +306,5 @@ header('Cache-Control: public, max-age=600');
     <a href="/colocation">Colocation par ville</a><a href="/location/appartement">Appartements à louer</a><a href="/location/studio">Studios à louer</a><a href="/location/maison">Maisons à louer</a><a href="/conseils/">Conseils</a><a href="/guide.html">Comment ça marche</a><a href="/conditions.html">Conditions</a><a href="/confidentialite.html">Confidentialité</a>
   </footer>
 <script src="/assets/visites.js?v=1" defer></script>
-<script src="/assets/fetes.js?v=2" defer></script>
 </body>
 </html>
